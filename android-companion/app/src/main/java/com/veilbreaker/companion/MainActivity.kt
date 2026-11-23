@@ -55,6 +55,7 @@ class MainActivity : Activity() {
     private lateinit var reportSummary: TextView
     private lateinit var wifiButton: Button
     private lateinit var gpsButton: Button
+    private lateinit var walkButton: Button
     private lateinit var location: PhoneLocation
     private var choices: List<SubscriptionInfo> = emptyList()
     private var generation=0
@@ -116,7 +117,7 @@ class MainActivity : Activity() {
     private fun openGps() { if(externalActionsEnabled()) startActivity(Intent(this,GpsMapActivity::class.java)) }
     private fun syncExternalActions() {
         val enabled=externalActionsEnabled()
-        wifiButton.isEnabled=enabled;gpsButton.isEnabled=enabled
+        wifiButton.isEnabled=enabled;gpsButton.isEnabled=enabled;walkButton.isEnabled=enabled
         if(::liveCellWorkspace.isInitialized) liveCellWorkspace.setCollectionBlocked(!enabled || !cellularChoice.isChecked)
         liveDashboard.setNavigationEnabled(enabled);surveyWorkspace.setExternalActionsEnabled(enabled)
         val exportAvailable = !::captureDocumentExport.isInitialized || (!captureDocumentExport.busy && !captureDocumentExport.hasPending)
@@ -307,7 +308,18 @@ class MainActivity : Activity() {
         hardwareSection.addView(UsbHardwareWorkspace(this))
 
         val survey=page("Survey", "Organize field captures and inspect GPS positions.",false)
-        gpsButton=button(survey,"Open GPS & map") { openGps() }
+        val surveyActions=LinearLayout(this).apply {
+            orientation=if(resources.configuration.screenWidthDp / resources.configuration.fontScale.coerceAtLeast(1f) >= 320f) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            survey.addView(this,LinearLayout.LayoutParams(-1,-2))
+        }
+        gpsButton=button(surveyActions,"GPS & map") { openGps() }
+        walkButton=button(surveyActions,"Walk / drive test") {
+            if (externalActionsEnabled()) startActivity(Intent(this,WalkTestActivity::class.java))
+        }
+        if(surveyActions.orientation==LinearLayout.HORIZONTAL) {
+            gpsButton.layoutParams=LinearLayout.LayoutParams(0,-2,1f).apply { marginEnd=dp(6) }
+            walkButton.layoutParams=LinearLayout.LayoutParams(0,-2,1f)
+        }
         surveyWorkspace=SurveyWorkspace(this, { capture }, { complete -> takeSnapshot(null, complete) },
             { if(pending && connection==null) cancelPending() }, state?.getBundle("survey_workspace"))
         survey.addView(surveyWorkspace,LinearLayout.LayoutParams(-1,0,1f))

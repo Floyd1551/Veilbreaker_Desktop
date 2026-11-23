@@ -1,0 +1,112 @@
+package com.veilbreaker.companion
+
+import android.content.Context
+import android.util.AtomicFile
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.UUID
+
+/** Private atomic checkpoints. A recording checkpoint remains identifiable after interruption. */
+class WalkSessionStore(context: Context) {
+    private val directory = File(context.filesDir, "walk-sessions")
+    private val totalLimit = 64L * 1024 * 1024
+
+    companion object {
+        private val lock = Any()
+        private val reservations = mutableSetOf<String>()
+        private fun validId(id: String) = runCatching { UUID.fromString(id).toString() == id }.getOrDefault(false)
+
+        /** A recorder owns its session until all queued checkpoints and finalization have finished. */
+        fun reserve(id: String): Boolean = synchronized(lock) {
+            require(validId(id)) { "Invalid walk session ID." }
+            reservations.add(id)
+        }
+        fun release(id: String) = synchronized(lock) {
+            require(validId(id)) { "Invalid walk session ID." }
+            reservations.remove(id)
+            Unit
+        }
+        fun isReserved(id: String): Boolean = synchronized(lock) {
+            require(validId(id)) { "Invalid walk session ID." }
+            id in reservations
+        }
+    }
+
+    private fun file(id: String): File {
+        require(validId(id)) { "Invalid walk session ID." }
+        return File(directory, "$id.json")
+    }
+
+    fun load(id: String): JSONObject = synchronized(lock) {
+        val target = file(id)
+        require(target.exists() || File(target.path + ".bak").exists()) { "Walk session unavailable." }
+        val bytes = AtomicFile(target).openRead().use { input ->
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(65536)
+            var count = 0
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                count += read
+                require(count <= WalkSession.MAX_BYTES) { "Walk session exceeds size limit." }
+                output.write(buffer, 0, read)
+            }
+            output.toByteArray()
+        }
+        val session = try { JSONObject(String(bytes, Charsets.UTF_8)) }
+        catch (_: Exception) { throw IllegalArgumentException("Walk session data is invalid.") }
+        require(session.optString("session_id") == id) { "Walk session identity mismatch." }
+        WalkSession.validate(session)
+    }
+
+    fun save(session: JSONObject) = synchronized(lock) {
+        WalkSession.validate(session)
+        val id = session.getString("session_id")
+        val target = file(id)
+        require(directory.isDirectory || directory.mkdirs()) { "Cannot create walk storage." }
+        val files = directory.listFiles()?.filter { it.isFile && it.name.endsWith(".json") }
+            ?: throw IllegalArgumentException("Cannot read walk storage.")
+        require(target.exists() || File(target.path + ".bak").exists() || files.size < 100) { "Walk session limit reached." }
+        val data = session.toString().toByteArray(Charsets.UTF_8)
+        require(files.sumOf { if (it.name == target.name) 0L else it.length() } + data.size <= totalLimit) { "Walk storage limit reached (64 MiB)." }
+        if (target.exists() || File(target.path + ".bak").exists()) {
+            val previous = load(id)
+            WalkCheckpointPolicy.validateReplacement(previous, session)
+        }
+        val atomic = AtomicFile(target)
+        val stream = atomic.startWrite()
+        try { stream.write(data); atomic.finishWrite(stream) } catch (error: Exception) { atomic.failWrite(stream); throw error }
+    }
+
+    /** Only a finished checkpoint may be deleted; recording checkpoints must first be interrupted. */
+    fun delete(id: String) = synchronized(lock) {
+        val target = file(id)
+        require(id !in reservations) { "The walk is still being saved." }
+        val saved = load(id)
+        WalkCheckpointPolicy.requireDeletable(saved)
+        AtomicFile(target).delete()
+        require(!target.exists() && !File(target.path + ".bak").exists() && !File(target.path + ".new").exists()) { "Walk session could not be fully deleted." }
+    }
+
+    /** Atomically turn an abandoned recording checkpoint into a recoverable final session. */
+    fun recoverInterrupted(id: String, now: String): JSONObject = synchronized(lock) {
+        file(id)
+        require(id !in reservations) { "The walk is still being saved." }
+        val recovered = WalkSession.finish(load(id), now, "interrupted")
+        save(recovered)
+        recovered
+    }
+
+    /** Invalid entries are preserved and cause a visible error instead of being silently omitted. */
+    fun list(): List<JSONObject> = synchronized(lock) {
+        if (!directory.exists()) return@synchronized emptyList()
+        val files = directory.listFiles()?.filter {
+            val base = it.name.removeSuffix(".bak")
+            base.endsWith(".json") && runCatching { UUID.fromString(base.removeSuffix(".json")).toString() == base.removeSuffix(".json") }.getOrDefault(false)
+        } ?: throw IllegalArgumentException("Cannot read walk storage.")
+        val ids = files.map { it.name.removeSuffix(".bak").removeSuffix(".json") }.distinct()
+        require(ids.size <= 100 && files.sumOf { it.length() } <= totalLimit) { "Walk storage exceeds its bounds." }
+        ids.map { load(it) }.sortedByDescending { it.getString("started_utc") }
+    }
+}

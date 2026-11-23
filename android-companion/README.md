@@ -77,6 +77,21 @@ can also be collected and added directly from an open survey, with cancellation
 and partial results clearly indicated. Desktop can attach an exported mobile
 survey to an open Desktop survey while retaining the original source and point
 provenance. Migration from the older Mobile application is not yet supported.
+Survey → Walk / drive test records a separate foreground walk journal with up to
+1,000 samples and a 30-minute session limit. The phone screen stays awake while
+recording; leaving the screen stops the walk and saves an interrupted checkpoint.
+Cellular responses, GPS fixes, and Wi-Fi scan results have separate timestamps or
+ages; sharing a sample does not prove that the readings were taken at the same
+position. Optional scan requests are rate-limited and Android may reject or
+throttle them; the results read may still be cached. Review shows a coordinate-only
+plot of distinct, recent, non-mock fixes and recent radio summaries, not a heat map.
+Sessions are stored locally and may be exported as JSON, finalized after an
+interruption, or deleted after confirmation. This walk JSON is a separate format:
+it is not yet attachable to a Mobile or Desktop survey, and no Desktop importer
+or interpolated coverage surface is implied.
+The offline 2.4 GHz channel explorer lets operators adjust two nominal 20 MHz
+channels in Tools and in the channel-overlap reference. Its diagram illustrates
+channel intervals; it does not measure interference or determine authorization.
 Reports can export the most recent phone capture as PDF or JSON. A survey's
 dashboard presents its saved points together and can export an HTML report;
 export the survey JSON separately to preserve the original captures.
