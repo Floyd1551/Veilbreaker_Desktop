@@ -341,6 +341,15 @@ class SurveyWorkspace(
                 .setNegativeButton("Keep editing", null)
                 .setPositiveButton("Discard drafts") { _, _ -> leave() }.show()
         }
+        button(summary, "View survey dashboard & report") {
+            openSurveyReport(survey)
+        }
+        button(summary, "View survey locations", externalEnabled) {
+            if (!externalEnabled) return@button
+            try {
+                activity.startActivity(Intent(context, GpsMapActivity::class.java).putExtra("mobile_survey_id", survey.getString("survey_id")))
+            } catch (_: Exception) { message = "Unable to open the GPS view."; render() }
+        }
         if (capturing) {
             text(summary, "Capturing a new point. Keep Veilbreaker in the foreground. GPS acquisition may take up to 30 seconds; partial results will be identified.")
             summary.addView(Button(context).apply {
@@ -354,29 +363,23 @@ class SurveyWorkspace(
                 }
             })
         } else if (!externalEnabled) text(summary, "Stop the active Desktop session or capture before adding or exporting.")
-        button(summary, "Capture and add point", externalEnabled && state == "open" && points.length() < MobileSurvey.MAX_POINTS, primary = true) {
-            startCaptureAndAdd(survey.getString("survey_id"))
-        }
-        button(summary, "Add last phone capture", externalEnabled && state == "open" && points.length() < MobileSurvey.MAX_POINTS) {
-            val selected = captureProvider()
-            if (selected == null) { message = "Capture on the phone first, then return here to add it."; render() }
-            else runSurveyMutation(survey.getString("survey_id"), {
-                store.update(survey.getString("survey_id")) { latest -> MobileSurvey.addCapture(latest, selected, Instant.now().toString()) }
-            }) { updated -> current = updated; message = "Capture added as a separate survey point." }
-        }
-        button(summary, "Add archived capture…", externalEnabled && state == "open" && points.length() < MobileSurvey.MAX_POINTS) {
-            pickArchivedCapture(survey.getString("survey_id"))
-        }
-        text(summary, "Archived captures are copied into the survey; the archive and latest phone capture stay unchanged.", 12f)
-        if (state == "open" && points.length() >= MobileSurvey.MAX_POINTS) text(summary, "This survey already has 20 captures.", 12f)
-        button(summary, "View survey locations", externalEnabled) {
-            if (!externalEnabled) return@button
-            try {
-                activity.startActivity(Intent(context, GpsMapActivity::class.java).putExtra("mobile_survey_id", survey.getString("survey_id")))
-            } catch (_: Exception) { message = "Unable to open the GPS view."; render() }
-        }
-        button(summary, "View survey dashboard & report") {
-            openSurveyReport(survey)
+        if (state == "open") {
+            text(summary, "Add captures", 15f, true)
+            button(summary, "Capture and add point", externalEnabled && state == "open" && points.length() < MobileSurvey.MAX_POINTS, primary = true) {
+                startCaptureAndAdd(survey.getString("survey_id"))
+            }
+            button(summary, "Add last phone capture", externalEnabled && state == "open" && points.length() < MobileSurvey.MAX_POINTS) {
+                val selected = captureProvider()
+                if (selected == null) { message = "Capture on the phone first, then return here to add it."; render() }
+                else runSurveyMutation(survey.getString("survey_id"), {
+                    store.update(survey.getString("survey_id")) { latest -> MobileSurvey.addCapture(latest, selected, Instant.now().toString()) }
+                }) { updated -> current = updated; message = "Capture added as a separate survey point." }
+            }
+            button(summary, "Add archived capture…", externalEnabled && state == "open" && points.length() < MobileSurvey.MAX_POINTS) {
+                pickArchivedCapture(survey.getString("survey_id"))
+            }
+            text(summary, "Archived captures are copied into the survey; the archive and latest phone capture stay unchanged.", 12f)
+            if (points.length() >= MobileSurvey.MAX_POINTS) text(summary, "This survey already has 20 captures.", 12f)
         }
         button(summary, if (showMoreActions) "Fewer survey actions ▲" else "More survey actions ▾") {
             showMoreActions = !showMoreActions; render()
