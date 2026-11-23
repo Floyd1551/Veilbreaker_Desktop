@@ -97,9 +97,42 @@ class EngineeringToolsWorkspace(context: Context) : LinearLayout(context) {
         if (!::results.isInitialized) return
         val matches = EngineeringToolCatalog.search(search.text.toString())
             .filter { category == "All categories" || it.category == category }
-        count.text = if (matches.isEmpty()) "No calculators found. Try another search or category."
-            else "${matches.size} calculator${if (matches.size == 1) "" else "s"} · tap to open"
+        val searchTerms = search.text.toString().trim().lowercase(Locale.ROOT).split(Regex("\\s+")).filter { it.isNotBlank() }
+        val explorerKeywords = "interactive wifi wi-fi 2.4 ghz channel overlap planner explorer spectrum 20 mhz"
+        val showExplorer = (category == "All categories" || category == "Wi-Fi") && searchTerms.all { it in explorerKeywords }
+        val found = matches.size + if (showExplorer) 1 else 0
+        count.text = if (found == 0) "No tools found. Try another search or category."
+            else "$found tool${if (found == 1) "" else "s"} · tap to open"
         results.removeAllViews()
+        if (showExplorer) {
+            val tile = LinearLayout(context).apply {
+                orientation = VERTICAL; setPadding(dp(16), dp(10), dp(16), dp(10)); minimumHeight = dp(64)
+                val shape = GradientDrawable().apply { setColor(Color.parseColor("#142a39")); cornerRadius = dp(16).toFloat() }
+                background = RippleDrawable(ColorStateList.valueOf(Color.parseColor("#365b66")), shape, null)
+                isClickable = true; isFocusable = true
+                contentDescription = "Interactive 2.4 GHz channel explorer. Compare two nominal channel widths. Open interactive tool."
+                accessibilityDelegate = object : View.AccessibilityDelegate() {
+                    override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
+                        super.onInitializeAccessibilityNodeInfo(host, info); info.className = Button::class.java.name
+                    }
+                }
+                setOnClickListener {
+                    (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(search.windowToken, 0)
+                    search.clearFocus(); browser.visibility = View.GONE; editor.visibility = View.VISIBLE
+                    editor.removeAllViews()
+                    editor.addView(Button(context).apply {
+                        text = "‹  All tools"; contentDescription = "Back to tools list"; styleFieldButton()
+                        setOnClickListener { closeDetail() }
+                    }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+                    editor.addView(WifiChannelExplorer(context), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+                    revealWorkspace()
+                }
+                results.addView(this, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+            }
+            label(tile, "Wi-Fi · Interactive", 11f, Color.parseColor("#8ce0d5"), true).importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            label(tile, "2.4 GHz channel explorer  ›", 15f, bright, true).importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            label(tile, "Compare two nominal channels with adjustable sliders and a diagram.", 12f).importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
         matches.forEach { tool ->
             val categoryColor = Color.parseColor(when (tool.category) {
                 "Cellular" -> "#a8c9ff"

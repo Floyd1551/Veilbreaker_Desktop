@@ -113,6 +113,9 @@ internal class ReferenceReaderDialog(context: Context, initial: WirelessReferenc
         }
         GuideVisuals.create(context, entry.id)?.let { content.addView(it, LinearLayout.LayoutParams(-1, -2)) }
         ReferenceVisuals.addTo(content, entry.id)
+        if (entry.id == "expanded-wifi-24") {
+            content.addView(WifiChannelExplorer(context), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        }
         ReferenceReaderModel.valueReference(entry.id)?.let { section("Values and context", it) }
         ReferenceReaderModel.expanded(entry).forEach { (title, body) -> section(title, body) }
         if (hasFieldUse) {
