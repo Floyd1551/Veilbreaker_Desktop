@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -88,54 +87,51 @@ class GpsMapActivity : Activity() {
     private fun surface(fill: String, border: String): GradientDrawable = GradientDrawable().apply {
         setColor(Color.parseColor(fill))
         setStroke(dp(1), Color.parseColor(border))
-        cornerRadius = dp(12).toFloat()
+        cornerRadius = dp(16).toFloat()
     }
     private fun styleButton(button: Button, primary: Boolean = false) {
-        val states = arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf())
-        button.backgroundTintList = ColorStateList(states, intArrayOf(Color.parseColor("#1b2935"), Color.parseColor(if (primary) "#2089ee" else "#233b50")))
-        button.setTextColor(ColorStateList(states, intArrayOf(Color.parseColor("#8ca0ae"), Color.WHITE)))
-        button.isAllCaps = false; button.minHeight = dp(48); button.textSize = 13f
+        button.styleFieldButton(primary)
     }
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         location = PhoneLocation(this)
-        window.statusBarColor = Color.parseColor("#0d1520")
-        window.navigationBarColor = Color.parseColor("#0d1520")
-        val scroll = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#0d1520")); isFillViewport = true }
+        window.statusBarColor = Color.parseColor("#09141f")
+        window.navigationBarColor = Color.parseColor("#09141f")
+        val scroll = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#09141f")); isFillViewport = true }
         mapScroll = scroll
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(20), dp(16), dp(24)) }
         scroll.addView(root); setContentView(scroll)
         SystemBarInsets.apply(scroll)
         fun text(value: String, size: Float = 14f, parent: LinearLayout = root) = TextView(this).apply {
-            this.text = value; textSize = size; setTextColor(Color.parseColor("#d4e2ed")); setPadding(0, dp(5), 0, dp(5)); parent.addView(this)
+            this.text = value; textSize = size; setTextColor(Color.parseColor("#b4c8d1")); setPadding(0, dp(5), 0, dp(5)); parent.addView(this)
         }
         fun button(value: String, primary: Boolean = false, parent: LinearLayout = root, click: () -> Unit) = Button(this).apply {
-            this.text = value; styleButton(this, primary); setOnClickListener { click() }; parent.addView(this)
+            this.text = value; styleButton(this, primary); setOnClickListener { click() }
+            parent.addView(this, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
         }
-        text("FIELD POSITION", 11f).apply { setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#63dec8")); letterSpacing = 0.12f }
+        button("‹  Back to workspace") { finish() }
         text("GPS & map", 23f).apply { setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE) }
         val surveyId = intent.getStringExtra("mobile_survey_id")
         text((if (surveyId == null) "Saved points come from the last phone capture. " else "Saved points come from the selected phone survey; each marker is its capture's last valid reported fix. ") +
             "Live GPS stops when you leave this screen. Displayed live fixes are not saved.", 13f)
-        liveButton = button("Start live GPS") { if (started) stopLive() else beginLive() }
+        liveButton = button("Start live GPS", true) { if (started) stopLive() else beginLive() }
         status = text("Live GPS off. Saved points may be old; check their capture timestamps.", 13f).apply {
-            background = surface("#102331", "#294455")
+            background = surface("#142532", "#263c49")
             setPadding(dp(12), dp(10), dp(12), dp(10))
         }
-        text("POSITION KEY", 11f).apply {
-            setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#86d7d3")); setPadding(0, dp(12), 0, dp(2))
+        text("Position key", 15f).apply {
+            setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#edf5f8")); setPadding(0, dp(12), 0, dp(2))
         }
         text("Cyan: live · Purple: saved. Circles indicate approximate location uncertainty, not coverage.", 12f).apply {
             setTextColor(Color.parseColor("#a8bdcb")); setPadding(0, 0, 0, dp(10))
         }
         val onlinePanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = surface("#111f2d", "#2a4050")
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            root.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+            background = surface("#142532", "#263c49")
+            setPadding(dp(16), dp(14), dp(16), dp(16))
         }
-        text("ONLINE STREET MAP", 12f, onlinePanel).apply {
-            setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#63dec8")); letterSpacing = 0.06f
+        text("Online street map", 16f, onlinePanel).apply {
+            setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#edf5f8"))
         }
         text("Optional: the map provider receives your IP address and approximate viewed area. Internet required; this is not an offline map pack. Tile requests stop when you leave.", 12f, onlinePanel).apply {
             setTextColor(Color.parseColor("#bdced9"))
@@ -166,23 +162,24 @@ class GpsMapActivity : Activity() {
         mapInfo = text("Coordinate plot only; no geographic basemap.", 12f).apply {
             setTextColor(Color.parseColor("#a8bdcb")); setPadding(0, dp(8), 0, dp(8))
         }
+        root.addView(onlinePanel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(12) })
         onlineControls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; root.addView(this) }
         val mapControls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; onlineControls.addView(this) }
         fun mapButton(label: String, accessibility: String, action: () -> Unit) = Button(this).apply {
             text = label; contentDescription = accessibility; styleButton(this); setOnClickListener { if (basemapEnabled) action() }
-            mapControls.addView(this, LinearLayout.LayoutParams(0, dp(48), 1f))
+            mapControls.addView(this, LinearLayout.LayoutParams(0, -2, 1f))
         }
         mapButton("−", "Zoom out") { basemap.zoomOut() }
         mapButton("Fit points", "Fit map to saved and live points") { basemap.fitToPoints() }
         mapButton("+", "Zoom in") { basemap.zoomIn() }
         onlineControls.addView(Button(this).apply { text = "Retry street map tiles"; styleButton(this); setOnClickListener { if (basemapEnabled) { basemap.setActive(false); basemap.setActive(true) } } })
         onlineControls.addView(Button(this).apply { text = "Disable street map"; styleButton(this); setOnClickListener { showCoordinatePlot() } })
-        text("SAVED LOCATIONS", 11f).apply {
-            setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#63dec8")); letterSpacing = 0.06f
+        text("Saved locations", 16f).apply {
+            setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#edf5f8"))
             setPadding(0, dp(14), 0, dp(6))
         }
         savedInfo = text("Loading saved locations…", 13f).apply {
-            background = surface("#111f2d", "#2a4050")
+            background = surface("#142532", "#263c49")
             setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         loadSavedFixes(surveyId)
@@ -216,7 +213,6 @@ class GpsMapActivity : Activity() {
             }
         } })
         imageOptions.addView(Button(this).apply { text = "Remove image / show coordinate plot"; styleButton(this); setOnClickListener { cancelMapLoad(); plot.setImage(null, null); imageSource = ""; showCoordinatePlot(); imageInfo.text = "Image removed. Coordinate plot shown." } })
-        button("Back to field workspace") { finish() }
     }
 
     private fun loadSavedFixes(surveyId: String?) {
