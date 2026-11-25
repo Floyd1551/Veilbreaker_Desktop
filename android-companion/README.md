@@ -83,12 +83,13 @@ recording; leaving the screen stops the walk and saves an interrupted checkpoint
 Cellular responses, GPS fixes, and Wi-Fi scan results have separate timestamps or
 ages; sharing a sample does not prove that the readings were taken at the same
 position. Optional scan requests are rate-limited and Android may reject or
-throttle them; the results read may still be cached. Review shows a coordinate-only
-plot of distinct, recent, non-mock fixes and recent radio summaries, not a heat map.
+throttle them; the results read may still be cached. Review provides a sample
+selector and a coordinate-only plot of distinct, recent, non-mock fixes, not a heat map.
 Sessions are stored locally and may be exported as JSON, finalized after an
-interruption, or deleted after confirmation. This walk JSON is a separate format:
-it is not yet attachable to a Mobile or Desktop survey, and no Desktop importer
-or interpolated coverage surface is implied.
+interruption, or deleted after confirmation. In Desktop, an open survey can attach
+the exported walk JSON as a separate, hash-verified source; the map shows recorded
+locations without assigning radio readings to them. It cannot yet be attached to
+a Mobile survey, and no interpolated coverage surface is implied.
 The offline 2.4 GHz channel explorer lets operators adjust two nominal 20 MHz
 channels in Tools and in the channel-overlap reference. Its diagram illustrates
 channel intervals; it does not measure interference or determine authorization.

@@ -148,10 +148,11 @@ class SurveyPage(QWidget):
         self.add_tests_button = button('Add new tests', self.add_to_session)
         self.add_existing_button = button('Add existing diagnostics', self.add_existing)
         self.add_mobile_button = button('Attach mobile survey…', self.add_mobile_survey)
+        self.add_walk_button = button('Attach mobile walk…', self.add_mobile_walk)
         self.restore_mobile_button = button('Recover mobile source…', self.restore_mobile_source)
         self.complete_button = button('Complete survey', self.toggle_complete)
         self.delete_survey_button = button('Delete survey', self.delete_session)
-        for control in (self.configure_button,self.add_tests_button,self.add_existing_button,self.add_mobile_button,self.restore_mobile_button,self.complete_button,self.delete_survey_button): detail_actions.addWidget(control)
+        for control in (self.configure_button,self.add_tests_button,self.add_existing_button,self.add_mobile_button,self.add_walk_button,self.restore_mobile_button,self.complete_button,self.delete_survey_button): detail_actions.addWidget(control)
         layout.addLayout(detail_actions)
         self.attributes = label('', 'muted')
         layout.addWidget(self.attributes)
@@ -370,6 +371,17 @@ class SurveyPage(QWidget):
             self.status.setText('Mobile evidence attached. Original captures remain separate from Desktop diagnostics.')
         except (OSError, ValueError) as exc: self.window.error(str(exc))
 
+    def add_mobile_walk(self):
+        if not self.session or self.window.process is not None: return
+        source, _ = QFileDialog.getOpenFileName(self, 'Attach exported mobile walk', '', 'Mobile walk JSON (*.json)')
+        if not source: return
+        try:
+            from .survey_walk_evidence import attach_walk
+            session = attach_walk(self.window.config, self.session_path, source)
+            self.show_session(session, self.session_path)
+            self.status.setText('Walk evidence attached. The map shows recorded locations only; radio timing and positions remain unverified.')
+        except (OSError, ValueError) as exc: self.window.error(str(exc))
+
     def restore_mobile_source(self):
         if not self.session or self.window.process is not None: return
         source, _ = QFileDialog.getOpenFileName(self, 'Choose the original mobile survey JSON', '', 'Mobile survey JSON (*.json)')
@@ -530,6 +542,7 @@ class SurveyPage(QWidget):
         self.add_tests_button.setEnabled(not completed and len(session['steps'])<20)
         self.add_existing_button.setEnabled(not completed and len(session['steps'])<20)
         self.add_mobile_button.setEnabled(not completed and self.window.process is None)
+        self.add_walk_button.setEnabled(not completed and self.window.process is None)
         self.restore_mobile_button.setEnabled(bool(session.get('mobile_sources')) and self.window.process is None)
         self.configure_button.setEnabled(not completed)
         self.attributes.setText('Lifecycle: '+('Completed' if completed else 'Open')+' | Scenario: '+session.get('scenario','Not recorded')+' | '+session.get('notes',''))
@@ -664,8 +677,10 @@ class SurveyPage(QWidget):
         from .cell_context import saved_context_html
         from .survey_observation_photos import photo_context
         from .survey_mobile_evidence import read_attached_mobile_surveys
+        from .survey_walk_evidence import read_attached_walks
         try:
             session = read_session(self.window.config, self.session_path)
+            read_attached_walks(self.window.config, self.session_path, session)
             self.report_viewer = ReportViewer(self.window, self.session_path,
                 reports=[('survey_report.html', report_html(session, report_context(self.window.config,self.session_path), saved_context_html(self.window.config,self.session_path), photo_context(self.window.config,self.session_path,session), read_attached_mobile_surveys(self.window.config,self.session_path,session)).encode('utf-8'))])
             self.report_viewer.showMaximized()

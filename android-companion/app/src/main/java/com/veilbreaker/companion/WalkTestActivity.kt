@@ -17,6 +17,7 @@ import android.telephony.CellInfo
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import android.view.View
+import android.widget.AdapterView
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
@@ -300,14 +301,15 @@ class WalkTestActivity : Activity() {
             val result = runCatching { store.list() }
             handler.post {
                 if (isFinishing || isDestroyed) return@post
-                result.fold({ sessions -> renderHistory(sessions) }, { status.text = "Could not read saved walk sessions; existing files were retained." })
+                result.fold({ listing -> renderHistory(listing.sessions, listing.unavailable) }, { status.text = "Could not read saved walk sessions; existing files were retained." })
             }
         }
     }
 
-    private fun renderHistory(sessions: List<JSONObject>) {
+    private fun renderHistory(sessions: List<JSONObject>, unavailable: Int) {
         history.removeAllViews()
-        if (sessions.isEmpty()) label(history, "No saved walk sessions yet.", 13f)
+        if (unavailable > 0) label(history, "$unavailable saved walk file(s) could not be read and were preserved. Other sessions are still available.", 13f)
+        if (sessions.isEmpty()) label(history, if (unavailable > 0) "No readable walk sessions." else "No saved walk sessions yet.", 13f)
         sessions.forEach { entry ->
             val id = entry.optString("session_id")
             val count = entry.optJSONArray("samples")?.length() ?: 0
@@ -373,50 +375,29 @@ class WalkTestActivity : Activity() {
             val fix = GpsSpatialModel.fix(location, item.optString("received_utc")) ?: continue
             if (fix.mock == false && fix.ageAtReceiptMs != null && fix.ageAtReceiptMs <= 10_000 && seenFixes.add(timestamp)) fixes.add(fix)
         }
-        val lines = mutableListOf("Saved walk · ${samples.length()} samples. Location and radio timestamps differ; alignment is not verified.")
-        for (index in (samples.length() - 1) downTo maxOf(0, samples.length() - 20)) {
-            val item = samples.optJSONObject(index) ?: continue
-            val fix = item.optJSONObject("location")
-            val cell = item.optJSONObject("cellular")
-            val networks = item.optJSONObject("wifi")
-            val locationText = fix?.let(LocationEvidence::describeCaptured) ?: "Location unavailable"
-            val cellularText = if (cell?.optString("status") == "available") {
-                val cells = cell.optJSONArray("cells") ?: JSONArray()
-                val observation = JSONObject().put("cells", cells)
-                val modern = MobileSurvey.signalSummary(JSONObject().put("observations", JSONArray().put(observation)))
-                val legacy = (0 until cells.length()).mapNotNull { cells.optJSONObject(it) }.filter {
-                    it.optBoolean("registered") && it.optString("radio") in setOf("GSM", "WCDMA", "TDSCDMA", "CDMA")
-                }.take(4).map { radio ->
-                    val measurements = radio.optJSONObject("signal")
-                    val measurement = listOf("rscp", "rssi", "cdma_rssi").firstNotNullOfOrNull { key ->
-                        measurements?.optJSONObject(key)?.let { metric ->
-                            val value = metric.opt("value") as? Number
-                            if (value == null) null else "$key $value ${metric.optString("unit")}"
-                        }
-                    } ?: "signal unavailable"
-                    "${radio.optString("radio")} · $measurement"
-                }
-                val ages = (0 until cells.length()).mapNotNull { cells.optJSONObject(it) }.filter { it.optBoolean("registered") }.take(4).map { radio ->
-                    val age = (radio.opt("age_ms") as? Number)?.let { "${it.toLong()} ms old at response" } ?: "age unavailable"
-                    "${radio.optString("radio")} · $age"
-                }
-                (listOf(modern) + legacy + ages).joinToString("\n")
-            } else "Cellular ${cell?.optString("status") ?: "unavailable"}"
-            val wifiRows = networks?.optJSONArray("results") ?: JSONArray()
-            val wifiText = (0 until minOf(wifiRows.length(), 3)).mapNotNull { wifiRows.optJSONObject(it) }.joinToString("; ") { row ->
-                val name = (row.opt("ssid") as? String) ?: "Name unavailable"
-                val bssid = (row.opt("bssid") as? String) ?: "BSSID unavailable"
-                val signal = (row.opt("rssi_dbm") as? Number)?.let { "$it dBm" } ?: "signal unavailable"
-                val age = (row.opt("age_ms") as? Number)?.let { "${it.toLong() / 1000}s old" } ?: "age unavailable"
-                "$name · $bssid · $signal · $age"
-            }.ifBlank { "Wi-Fi ${networks?.optString("status") ?: "unavailable"}" }
-            lines.add("${item.optString("received_utc")}\n$locationText\n$cellularText\nCached Wi-Fi: $wifiText")
-        }
         val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(8)) }
+        label(container, "Saved walk · ${samples.length()} samples. Location and radio timestamps differ; alignment is not verified.", 13f)
         label(container, "Coordinate plot · latest ${minOf(fixes.size, 100)} distinct, non-mock fixes no more than 10 seconds old at receipt. No basemap or radio heat map.", 12f)
         if (fixes.isNotEmpty()) container.addView(GpsPlotView(this).apply { setFixes(fixes.takeLast(100), null) }, LinearLayout.LayoutParams(-1, dp(220)))
         else label(container, "No fresh non-mock fixes are available for this plot.", 12f)
-        label(container, lines.joinToString("\n\n") + if (samples.length() > 20) "\n\nShowing latest 20; export JSON for all samples." else "", 13f)
+        if (samples.length() > 0) {
+            label(container, "Inspect a sample", 16f, true)
+            val selector = Spinner(this).apply {
+                contentDescription = "Choose a saved walk sample"
+                adapter = FieldSpinnerAdapter(this@WalkTestActivity, (0 until samples.length()).map { index ->
+                    "Sample ${index + 1} · ${samples.optJSONObject(index)?.optString("received_utc") ?: "time unavailable"}"
+                })
+                container.addView(this, LinearLayout.LayoutParams(-1, -2))
+            }
+            val detail = label(container, "", 13f).apply { setTextIsSelectable(true) }
+            selector.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: AdapterView<*>?) { detail.text = "Choose a sample to inspect." }
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    detail.text = samples.optJSONObject(position)?.let(WalkSampleReview::describe) ?: "Sample unavailable."
+                }
+            }
+            selector.setSelection(samples.length() - 1)
+        } else label(container, "No samples were recorded.", 13f)
         android.app.AlertDialog.Builder(this).setTitle("Walk session review")
             .setView(ScrollView(this).apply { addView(container) })
             .setPositiveButton("Done", null).show()
