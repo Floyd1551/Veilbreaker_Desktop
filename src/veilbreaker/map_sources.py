@@ -81,7 +81,7 @@ def load_survey_map_data(config,survey_path):
     store=core.VeilbreakerStore(config.db_path)
     try:
         runs=[_run(config,store,str(s['run_id']),s.get('label')) for s in steps]
-        metadata={}; aligned={}; mobile_warnings=[]
+        metadata={}; aligned={}; mobile_warnings=[]; walk_metadata={}; walk_warnings=[]
         if path.resolve().parent == (config.root / 'surveys').resolve():
             from .survey_mobile_evidence import read_attached_mobile_surveys_for_map
             from .mobile_survey_metrics import aligned_mobile_metrics
@@ -96,20 +96,38 @@ def load_survey_map_data(config,survey_path):
                     metadata[key]=dict(source_kind='mobile_survey_capture', mobile_capture_id=capture['capture_id'],
                         mobile_survey_id=source['survey']['survey_id'], mobile_survey_sha256=source['sha256'],
                         attached_utc=point['attached_utc'], operator_note=point.get('operator_note'))
+            from .survey_walk_evidence import read_attached_walks_for_map
+            walks, walk_warnings = read_attached_walks_for_map(config, path, session)
+            for source in walks:
+                walk = source['walk']; key = 'walk-' + source['sha256']; locations = []; seen = set()
+                for index, sample in enumerate(walk['samples'], 1):
+                    fix = sample.get('location')
+                    if not isinstance(fix, dict) or fix.get('status') != 'available': continue
+                    tick = fix.get('fix_elapsed_realtime_ms')
+                    if tick in seen: continue
+                    seen.add(tick)
+                    locations.append(dict(fix, observation_id='sample-'+str(index), received_utc=sample['received_utc']))
+                runs.append(dict(run_id=key, label='Mobile walk · '+walk['started_utc'], locations=locations,
+                                 metrics={}, context={}, cell_groups=[]))
+                walk_metadata[key] = dict(source_kind='mobile_walk', walk_session_id=walk['session_id'],
+                                          walk_sha256=source['sha256'], walk_status=walk['status'])
         model=_build(runs)
-        model['warnings'][:0] = mobile_warnings
+        model['warnings'][:0] = mobile_warnings + walk_warnings
         model['mobile_evidence_warnings'] = mobile_warnings
         for row in model['rows']:
-            row.update(metadata.get(row['run_id'], {}))
+            row.update(metadata.get(row['run_id'], {})); row.update(walk_metadata.get(row['run_id'], {}))
             match=aligned.get(row['run_id'], {}).get(row['observation_id'])
             if match: row['mobile_aligned']=match
         for feature in model['features']['features']:
             feature['properties'].update(metadata.get(feature['properties']['run_id'], {}))
+            feature['properties'].update(walk_metadata.get(feature['properties']['run_id'], {}))
             props=feature['properties']
             match=aligned.get(props['run_id'], {}).get(props['observation_id'])
             if match: props['mobile_aligned']=match
         if metadata:
             model['warnings'].append('Mobile location and cellular times may differ; eligible same-observation readings appear in point details, not on manual placements or an estimated surface.')
+        if walk_metadata:
+            model['warnings'].append('Walk map shows recorded phone locations only. Cellular and Wi-Fi readings may be cached and are not assigned to these positions or used as a heat map.')
         from .survey_spatial import load_spatial, add_manual_features
         if path.resolve().parent == (config.root / 'surveys').resolve():
             mobile_steps=[dict(run_id=r['run_id'], label=r['label'], **metadata[r['run_id']])

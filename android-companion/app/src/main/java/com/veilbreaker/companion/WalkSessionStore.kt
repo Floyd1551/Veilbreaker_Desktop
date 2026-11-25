@@ -9,6 +9,7 @@ import java.util.UUID
 
 /** Private atomic checkpoints. A recording checkpoint remains identifiable after interruption. */
 class WalkSessionStore(context: Context) {
+    data class Listing(val sessions: List<JSONObject>, val unavailable: Int)
     private val directory = File(context.filesDir, "walk-sessions")
     private val totalLimit = 64L * 1024 * 1024
 
@@ -98,15 +99,26 @@ class WalkSessionStore(context: Context) {
         recovered
     }
 
-    /** Invalid entries are preserved and cause a visible error instead of being silently omitted. */
-    fun list(): List<JSONObject> = synchronized(lock) {
-        if (!directory.exists()) return@synchronized emptyList()
+    /** Invalid entries remain on disk and are counted without hiding valid sessions. */
+    fun list(): Listing = synchronized(lock) {
+        if (!directory.exists()) return@synchronized Listing(emptyList(), 0)
         val files = directory.listFiles()?.filter {
             val base = it.name.removeSuffix(".bak")
             base.endsWith(".json") && runCatching { UUID.fromString(base.removeSuffix(".json")).toString() == base.removeSuffix(".json") }.getOrDefault(false)
         } ?: throw IllegalArgumentException("Cannot read walk storage.")
         val ids = files.map { it.name.removeSuffix(".bak").removeSuffix(".json") }.distinct()
-        require(ids.size <= 100 && files.sumOf { it.length() } <= totalLimit) { "Walk storage exceeds its bounds." }
-        ids.map { load(it) }.sortedByDescending { it.getString("started_utc") }
+        require(ids.size <= 100) { "Walk storage exceeds its session bound." }
+        var loadedBytes = 0L
+        val results = WalkSessionListing.collect(ids, { id ->
+            val target = file(id)
+            // AtomicFile restores its legacy backup before opening the base file.
+            val backup = File(target.path + ".bak")
+            val source = if (backup.exists()) backup else target
+            val size = source.length()
+            require(size <= WalkSession.MAX_BYTES && size <= totalLimit - loadedBytes) { "Walk listing exceeds its read limit." }
+            loadedBytes += size
+            load(id)
+        }, { it.getString("started_utc") })
+        Listing(results.sessions, results.unavailable)
     }
 }

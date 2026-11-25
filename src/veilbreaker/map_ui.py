@@ -71,7 +71,7 @@ class MapWindow(QDialog):
         use_pack=QPushButton('Use selected map');use_pack.clicked.connect(self.use_saved_pack);packs.addWidget(use_pack)
         remove_pack=QPushButton('Remove registration');remove_pack.clicked.connect(self.remove_saved_pack);packs.addWidget(remove_pack)
         outer.addLayout(packs);self.refresh_catalog()
-        self.run_filter=QComboBox();self.run_filter.addItem('Survey overview · first qualified fix per point' if model.get('mobile_survey_preview') else 'Survey overview · first qualified fix per run',None)
+        self.run_filter=QComboBox();self.run_filter.addItem('Survey overview · walk fixes and first qualified fix per run' if any(r.get('source_kind') == 'mobile_walk' for r in model['rows']) else ('Survey overview · first qualified fix per point' if model.get('mobile_survey_preview') else 'Survey overview · first qualified fix per run'),None)
         seen=set()
         for row in model['rows']:
             if row['run_id'] not in seen:
@@ -167,7 +167,7 @@ class MapWindow(QDialog):
         return [f for f in self.model['features']['features'] if (run is None or f['properties']['run_id']==run) and
                 (mobile or source is None or (key in clean_metrics(self.model.get('run_metrics',{}).get(f['properties']['run_id'],{})) and
                                     source_matches(self.model,f['properties']['run_id'],key,source))) and
-                (f['properties'].get('manual') or (f['properties']['quality']['qualified'] and (run is not None or f['id'] in self.model['representatives'])) or (questionable and not f['properties']['quality']['qualified']))]
+                (f['properties'].get('manual') or (f['properties']['quality']['qualified'] and (run is not None or f['id'] in self.model['representatives'] or f['properties'].get('source_kind') == 'mobile_walk')) or (questionable and not f['properties']['quality']['qualified']))]
     def change_metric(self):
         key=self.metric_selector.currentData()
         mobile=isinstance(key,str) and key.startswith(MOBILE_OBSERVATION_PREFIX)
@@ -265,7 +265,7 @@ class MapWindow(QDialog):
         else:self.update_view()
     def cell_references(self):
         from .cell_reference_ui import CellReferenceDialog
-        self.reference_dialog=CellReferenceDialog(self,self.config,[r['run_id'] for r in self.model['rows'] if r.get('source_kind') != 'mobile_survey_capture'],self.model.get('survey_path'),self.show_cell_candidate)
+        self.reference_dialog=CellReferenceDialog(self,self.config,[r['run_id'] for r in self.model['rows'] if r.get('source_kind') not in ('mobile_survey_capture', 'mobile_walk')],self.model.get('survey_path'),self.show_cell_candidate)
         self.reference_dialog.show()
     def show_cell_candidate(self,row,candidate):
         location=row['location']
@@ -284,7 +284,7 @@ class MapWindow(QDialog):
         self.structure_dialog.show()
     @staticmethod
     def _structure_receiver_allowed(row):
-        return bool(isinstance(row,dict) and row.get('renderable') and
+        return bool(isinstance(row,dict) and row.get('source_kind') != 'mobile_walk' and row.get('renderable') and
                     (row.get('manual') is True or row.get('quality',{}).get('qualified') is True))
     def show_structure_candidate(self,receiver,candidate):
         from .map_data import finite
@@ -305,7 +305,7 @@ class MapWindow(QDialog):
         for i,row in enumerate(self.visible_rows):
             if row['id']==feature_id:
                 self.table.blockSignals(True);self.table.selectRow(i);self.table.blockSignals(False)
-                self.selected=row;self.open_button.setEnabled(self.open_run_callback is not None and row.get('source_kind') != 'mobile_survey_capture')
+                self.selected=row;self.open_button.setEnabled(self.open_run_callback is not None and row.get('source_kind') not in ('mobile_survey_capture', 'mobile_walk'))
                 self.structures_button.setEnabled(bool(self.config and not self.pick_callback and self._structure_receiver_allowed(row)))
                 def val(key):return str(row[key]) if row.get(key) is not None else 'Not exposed'
                 metric_key=self.metric_selector.currentData()
@@ -342,7 +342,7 @@ class MapWindow(QDialog):
         i=self.table.currentRow()
         if 0<=i<len(self.visible_rows):self.select_feature(self.visible_rows[i]['id'])
     def open_diagnostic(self):
-        if self.selected and self.selected.get('source_kind') != 'mobile_survey_capture' and self.open_run_callback is not None:self.open_run_callback(self.selected['run_id'])
+        if self.selected and self.selected.get('source_kind') not in ('mobile_survey_capture', 'mobile_walk') and self.open_run_callback is not None:self.open_run_callback(self.selected['run_id'])
     def load_pack(self,path,persist=True):
         pack=self.server.set_pack(Path(path))
         self.pack_status.setText(f"{pack['name']} · {pack['size']/1024/1024:.1f} MiB · {pack['attribution']}")

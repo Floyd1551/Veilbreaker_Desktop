@@ -117,6 +117,17 @@ def mobile_sources_html(session, mobiles=None):
     return result
 
 
+def walk_sources_html(session):
+    sources = session.get('walk_sources', [])
+    if not sources: return ''
+    return ('<h2>Attached mobile walk evidence</h2>'
+            '<p>Original walk sessions are preserved separately from diagnostic runs. '
+            'Phone location, cellular and Wi-Fi observations have independent timestamps; '
+            'their positions are not verified and no heat map is inferred.</p>' +
+            table(['Session ID', 'Status', 'Samples', 'Attached UTC', 'Original SHA-256'],
+                  [[s.get('session_id'), s.get('status'), s.get('sample_count'), s.get('attached_utc'), s.get('sha256')] for s in sources]))
+
+
 def report_html(session, imagery=None, cell_context="", photos=None, mobiles=None):
     steps = session.get('steps', [])
     states = Counter(s.get('status', 'unknown') for s in steps)
@@ -127,7 +138,7 @@ def report_html(session, imagery=None, cell_context="", photos=None, mobiles=Non
              '<h1>Site survey report</h1>', f'<h2>{text(session.get("name", "Survey"))}</h2>',
              table(['Site', 'Scenario', 'Created (UTC)', 'Survey ID', 'Session state'], [[session.get(k, 'Unknown') for k in ('site_id', 'scenario', 'created_utc', 'survey_id', 'status')]]),
              '<p>Operator lifecycle: ' + text(session.get('lifecycle', 'completed' if session.get('status')=='complete' else 'open')) + '. ' + text(session.get('notes','')) + '</p>',
-             imagery_html(imagery), cell_context, observations_html(session, photos), calculations_html(session), mobile_sources_html(session, mobiles),
+             imagery_html(imagery), cell_context, observations_html(session, photos), calculations_html(session), mobile_sources_html(session, mobiles), walk_sources_html(session),
              '<h2>Collection overview</h2>',
              f'<p>{states.get("complete", 0)} / {len(steps)} tests complete. ' + text(', '.join(f'{n} {s}' for s, n in sorted(states.items()))) + '.</p>',
              '<p>Collection completion is separate from service health. Missing measurements remain unknown. '
