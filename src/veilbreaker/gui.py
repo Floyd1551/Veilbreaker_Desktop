@@ -26,40 +26,41 @@ from .scenarios import SCENARIOS, scenario_help
 from .ui_icons import ui_icon, brand_icon
 
 STYLE = """
-QWidget { background: #101722; color: #dee7f2; font-family: 'Segoe UI', 'DejaVu Sans'; font-size: 13px; }
+QWidget { background: #0d151c; color: #dce8ed; font-family: 'Segoe UI', 'DejaVu Sans'; font-size: 13px; }
 QWidget#surfaceContainer { background: transparent; }
 QLabel { background: transparent; }
-QMainWindow { background: #101722; }
-QFrame#sidebar { background: #0b111b; border-right: 1px solid #243145; }
+QMainWindow { background: #0d151c; }
+QFrame#sidebar { background: #080f15; border-right: 1px solid #263944; }
 QLabel#brand { color: #f4f8ff; font-size: 17px; font-weight: 700; letter-spacing: 1px; }
-QLabel#eyebrow { color: #55d7c0; font-size: 11px; font-weight: 700; letter-spacing: 2px; }
-QLabel#title { font-size: 29px; font-weight: 600; color: #f4f8ff; }
-QLabel#muted { color: #98aac0; }
-QLabel#metric { font-size: 29px; color: #6be0ca; font-weight: 600; }
-QFrame#card { background: #172131; border: 1px solid #2a394e; border-radius: 10px; }
+QLabel#eyebrow { color: #65dbe7; font-size: 11px; font-weight: 700; letter-spacing: 1px; }
+QLabel#title { font-size: 27px; font-weight: 600; color: #f4f8ff; }
+QLabel#muted { color: #adbec8; }
+QLabel#metric { font-size: 29px; color: #72e2ed; font-weight: 600; }
+QFrame#card { background: #121e27; border: 1px solid #304653; border-radius: 8px; }
 QFrame#card QLabel { background: transparent; border: none; }
 QFrame#card QCheckBox { background: transparent; }
-QFrame#collectorCard { background: #172131; border: 1px solid #2a394e; border-radius: 8px; }
+QFrame#collectorCard { background: #121e27; border: 1px solid #304653; border-radius: 8px; }
 QFrame#collectorCard QLabel, QFrame#collectorCard QCheckBox { background: transparent; border: none; }
 QLabel#collectorState { color: #98aac0; font-size: 11px; }
 QLabel#collectorState[severity="missing"] { color: #ff929c; }
 QLabel#collectorState[severity="untested"] { color: #f5c46b; }
 QFrame#taskBanner { background: #1c3540; border-bottom: 1px solid #3b6b6c; }
 QLabel#section { font-size: 18px; font-weight: 600; color: #f4f8ff; }
+QLabel#workflowStep { color: #c8dce5; background: #142630; border: 1px solid #31505e; border-radius: 5px; padding: 7px 12px; }
 QListWidget { background: transparent; border: none; outline: none; }
-QListWidget::item { padding: 14px 12px; margin: 3px 0; border-radius: 7px; color: #aebdd1; }
-QListWidget::item:selected { background: #1c3540; color: #77ead3; }
-QListWidget::item:hover { background: #1b283a; }
-QPushButton { background: #223249; border: 1px solid #354960; border-radius: 6px; padding: 9px 14px; }
-QPushButton:hover { background: #2c425d; border-color: #7390ae; }
-QPushButton:focus { border: 2px solid #72deca; }
-QPushButton:checked { background: #243b46; border-color: #65d7c0; color: #84e4d2; }
+QListWidget::item { padding: 12px 12px; margin: 2px 0; border-radius: 6px; color: #b4c6d0; }
+QListWidget::item:selected { background: #12404c; color: #8debf2; }
+QListWidget::item:hover { background: #172c36; }
+QPushButton { background: #1a2d38; border: 1px solid #3a5663; border-radius: 5px; padding: 8px 13px; }
+QPushButton:hover { background: #24404c; border-color: #72bac9; }
+QPushButton:focus { border: 2px solid #73e1ec; }
+QPushButton:checked { background: #19424a; border-color: #65dbe7; color: #9debf2; }
 QPushButton:disabled { color: #63738a; background: #192232; border-color: #263247; }
-QPushButton#primary { background: #5bd7bd; color: #09241f; font-weight: 700; border: 1px solid #5bd7bd; }
-QPushButton#primary:hover { background: #87ecd5; }
+QPushButton#primary { background: #65dbe7; color: #07232a; font-weight: 700; border: 1px solid #65dbe7; }
+QPushButton#primary:hover { background: #9cecf2; }
 QPushButton#primary:disabled { background: #31564f; color: #a6bab6; }
 QLineEdit, QComboBox, QSpinBox, QPlainTextEdit, QTextBrowser { background: #111b29; border: 1px solid #35465e; border-radius: 5px; padding: 8px; selection-background-color: #28574e; }
-QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QPlainTextEdit:focus, QTableWidget:focus { border-color: #65d7c0; }
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QPlainTextEdit:focus, QTableWidget:focus { border-color: #65dbe7; }
 QComboBox::drop-down { border: none; width: 24px; }
 QComboBox::down-arrow { image: url(ASSET_ROOT/chevron-down.svg); width: 12px; height: 12px; }
 QSpinBox { padding: 2px 24px 2px 8px; min-height: 30px; }
@@ -69,7 +70,7 @@ QSpinBox::up-arrow { image: url(ASSET_ROOT/chevron-up.svg); width: 12px; height:
 QSpinBox::down-arrow { image: url(ASSET_ROOT/chevron-down.svg); width: 12px; height: 12px; }
 QCheckBox { padding: 6px 0; }
 QCheckBox::indicator { width: 17px; height: 17px; background: #111b29; border: 1px solid #71839b; border-radius: 3px; }
-QCheckBox::indicator:checked { background: #5bd7bd; border-color: #5bd7bd; image: url(ASSET_ROOT/check.svg); }
+QCheckBox::indicator:checked { background: #65dbe7; border-color: #65dbe7; image: url(ASSET_ROOT/check.svg); }
 QCheckBox::indicator:disabled { border-color: #35465e; }
 QCheckBox:focus { color: #87ecd5; }
 QToolTip { background: #223249; color: #f4f8ff; border: 1px solid #7390ae; padding: 6px; }
@@ -77,9 +78,9 @@ QTableWidget { background: #131e2d; alternate-background-color: #182536; border:
 QHeaderView::section { background: #1c2a3c; color: #adbed3; padding: 10px; border: none; font-weight: 600; }
 QTabWidget::pane { border: 1px solid #2b3c52; }
 QTabBar::tab { background: #162132; padding: 11px 16px; color: #9cacc2; }
-QTabBar::tab:selected { background: #243b46; color: #84e4d2; }
+QTabBar::tab:selected { background: #19424a; color: #a1eaf1; }
 QProgressBar { background: #18283b; border: none; border-radius: 3px; height: 5px; }
-QProgressBar::chunk { background: #5bd7bd; }
+QProgressBar::chunk { background: #65dbe7; }
 QScrollArea { border: none; }
 QStatusBar { background: #0b111b; color: #a1b4c7; }
 """.replace("ASSET_ROOT", (Path(__file__).parent / "assets").as_posix())
@@ -241,51 +242,9 @@ class MainWindow(QMainWindow):
         self.refresh_history()
 
     def build_overview(self):
-        widget, layout = page("See the evidence. Find the cause.",
-                              "A field workspace for network, cellular, satellite and RF diagnostics.")
-        hero = QFrame()
-        hero.setObjectName("card")
-        box = QVBoxLayout(hero)
-        box.setContentsMargins(25, 24, 25, 24)
-        hero_header = QHBoxLayout()
-        self.overview_mark = QLabel()
-        self.overview_mark.setAccessibleName("Veilbreaker emblem")
-        self.overview_mark.setPixmap(brand_icon().pixmap(58, 58))
-        hero_header.addWidget(self.overview_mark)
-        hero_words = QVBoxLayout()
-        hero_words.addWidget(label("YOUR NEXT INVESTIGATION", "eyebrow"))
-        hero_words.addWidget(label("Start with a snapshot", "title"))
-        hero_header.addLayout(hero_words, 1)
-        box.addLayout(hero_header)
-        box.addWidget(label("Collect host and link information, analyze a saved metric file, or explore a demonstration. Active tests and hardware collectors are selected explicitly.", "muted"))
-        actions = FlowLayout()
-        start_button = button("New diagnostic", lambda: self.nav.setCurrentRow(1), True)
-        start_button.setIcon(ui_icon('investigate'))
-        actions.addWidget(start_button)
-        actions.addWidget(button("Import metrics…", self.import_metrics))
-        actions.addWidget(button("Explore demo", self.show_demo))
-        box.addLayout(actions)
-        layout.addWidget(hero)
-        cards = QHBoxLayout()
-        for title, detail in [
-            ("01  Collect", "Windows and Linux host collectors. Optional modem, Starlink and receive-only SDR evidence."),
-            ("02  Explain", "Ranked hypotheses with supporting and contradicting evidence, data quality and next tests."),
-            ("03  Preserve", "Local run history, site baselines, confirmed cases and portable evidence bundles."),
-        ]:
-            frame = QFrame()
-            frame.setObjectName("card")
-            col = QVBoxLayout(frame)
-            col.setContentsMargins(20, 22, 20, 22)
-            col.addWidget(label(title, "eyebrow"))
-            col.addWidget(label(detail, "muted"))
-            cards.addWidget(frame)
-        layout.addLayout(cards)
-        layout.addWidget(label("WORKSPACE STATUS", "eyebrow"))
-        self.overview_status = label("No saved runs yet.", "muted")
-        layout.addWidget(self.overview_status)
-        layout.addWidget(label("Hardware support depends on drivers, permissions and available tools. A hypothesis score expresses the engine's ranking, not a calibrated probability of root cause.", "muted"))
-        layout.addStretch()
-        self.add_scroll_page(widget)
+        from .overview_ui import OverviewWorkspace
+        self.overview_panel = OverviewWorkspace(self)
+        self.add_scroll_page(self.overview_panel)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -355,6 +314,16 @@ class MainWindow(QMainWindow):
     def build_diagnostics(self):
         widget, layout = page("Investigate", "Configure, collect and analyze a snapshot; preserve the evidence when finished.")
         self.diagnostic_heading = [layout.itemAt(0).widget(), layout.itemAt(1).widget()]
+        self.workflow_strip = QWidget()
+        self.workflow_strip.setObjectName("surfaceContainer")
+        self.workflow_strip.setAccessibleName("Investigation workflow: configure, collect, analyze, preserve")
+        self.workflow_strip.setToolTip("Workflow guide only; these steps do not indicate completion status.")
+        workflow = FlowLayout()
+        for number, title in enumerate(("Configure", "Collect", "Analyze", "Preserve"), 1):
+            workflow.addWidget(label(f"{number}  {title}", "workflowStep"))
+        self.workflow_strip.setLayout(workflow)
+        layout.addWidget(self.workflow_strip)
+        self.diagnostic_heading.append(self.workflow_strip)
         page_layout = layout
         self.show_setup = QCheckBox("Configure next run")
         self.show_setup.setChecked(True)
@@ -1084,6 +1053,7 @@ class MainWindow(QMainWindow):
 
     def set_busy(self, busy):
         self.workspace_busy = busy
+        self.overview_panel.update_task(busy)
         self.clear_workspace_button.setEnabled(not busy)
         from .followup import guidance
         test = self.selected_followup()
@@ -1551,6 +1521,7 @@ class MainWindow(QMainWindow):
         self.history_empty.setVisible(total == 0)
         self.update_history_actions()
         self.overview_status.setText(f"Saved evidence: {self.config.root}")
+        self.overview_panel.refresh()
 
     def update_history_actions(self):
         selected = bool(self.history.selectedItems())

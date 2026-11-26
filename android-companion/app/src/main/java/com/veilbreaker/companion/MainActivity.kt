@@ -87,9 +87,9 @@ class MainActivity : Activity() {
         pages.forEachIndexed { index, view -> view.visibility=if(index==page.ordinal) View.VISIBLE else View.GONE }
         navItems.forEachIndexed { index, item ->
             val selected=index==page.ordinal
-            item.background=background(if(selected) "#1b3c47" else "#0d1b26")
-            navLabels[index].setTextColor(Color.parseColor(if(selected) "#8de2e1" else "#b0c1ca"))
-            navIcons[index].setColorFilter(Color.parseColor(if(selected) "#8de2e1" else "#b0c1ca"))
+            item.background=background(if(selected) "#123e4a" else "#0b1921")
+            navLabels[index].setTextColor(Color.parseColor(if(selected) "#77e6ef" else "#b0c1ca"))
+            navIcons[index].setColorFilter(Color.parseColor(if(selected) "#77e6ef" else "#b0c1ca"))
             item.isSelected=selected
             item.contentDescription=navLabels[index].text.toString() + if(selected) ", selected" else ""
         }
@@ -172,12 +172,12 @@ class MainActivity : Activity() {
         val shell=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setBackgroundColor(Color.parseColor("#09141f")) }
         setContentView(shell)
         SystemBarInsets.apply(shell)
-        val header=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(14),dp(7),dp(14),dp(7));setBackgroundColor(Color.parseColor("#0d1c27")) }
+        val header=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(14),dp(7),dp(14),dp(7));setBackgroundColor(Color.parseColor("#0a171e")) }
         header.addView(ImageView(this).apply { setImageResource(R.drawable.ic_launcher_foreground);contentDescription=null },LinearLayout.LayoutParams(dp(38),dp(38)))
         val branding=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
-        branding.addView(TextView(this).apply { text="Veilbreaker";textSize=17f;letterSpacing=0.01f;setTypeface(null,Typeface.BOLD);setTextColor(Color.parseColor("#edf5f8")) })
+        branding.addView(TextView(this).apply { text="VEILBREAKER";textSize=16f;letterSpacing=0.04f;setTypeface(null,Typeface.BOLD);setTextColor(Color.parseColor("#edf5f8")) })
         val installedVersion=runCatching { packageManager.getPackageInfo(packageName,0).versionName }.getOrNull() ?: "unknown"
-        branding.addView(TextView(this).apply { text="Mobile  ·  $installedVersion";textSize=10f;setTextColor(Color.parseColor("#b2c7ce")) })
+        branding.addView(TextView(this).apply { text="OUTPOST RELAY  ·  $installedVersion";textSize=10f;setTextColor(Color.parseColor("#b2c7ce")) })
         header.addView(branding);shell.addView(header)
         val content=FrameLayout(this)
         shell.addView(content,LinearLayout.LayoutParams(-1,0,1f))
@@ -223,7 +223,7 @@ class MainActivity : Activity() {
                 }
             }
         }
-        val live=page("Live", "Your connections and latest field evidence.")
+        val live=page("Overview", "Your connections and latest field evidence.")
         val captureCard=card(live,"Phone capture")
         text(captureCard,"Collect cellular and optional GPS evidence on this device.",12f)
         inputReadiness=text(captureCard,"Checking phone inputs…",12f).apply {
@@ -401,10 +401,10 @@ class MainActivity : Activity() {
             }
         }
         tabs.forEachIndexed { i, tab -> tab.setOnClickListener { showTools(i) } };showTools(0)
-        val bar=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(dp(6),dp(6),dp(6),dp(6));setBackgroundColor(Color.parseColor("#0d1b26")) }
+        val bar=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(dp(6),dp(6),dp(6),dp(6));setBackgroundColor(Color.parseColor("#0b1921")) }
         val navColumns=WorkspaceNavigation.bottomColumns(resources.configuration.screenWidthDp,resources.configuration.fontScale)
         var navRow:LinearLayout?=null
-        val labels=listOf("Live","Diagnose","Survey","Reports","Tools")
+        val labels=listOf("Overview","Diagnose","Survey","Reports","Tools")
         val icons=listOf(R.drawable.ic_nav_live,R.drawable.ic_nav_diagnose,R.drawable.ic_nav_survey,R.drawable.ic_nav_reports,R.drawable.ic_nav_tools)
         WorkspacePage.entries.forEachIndexed { index, page ->
             val item=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;isClickable=true;isFocusable=true;contentDescription=labels[index];minimumHeight=dp(54);setOnClickListener { showPage(page) } }

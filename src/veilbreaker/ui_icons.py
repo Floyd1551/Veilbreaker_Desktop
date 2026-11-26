@@ -7,7 +7,7 @@ from PySide6.QtGui import QIcon
 ICON_NAMES = frozenset({
     'overview', 'investigate', 'evidence', 'surveys', 'configuration',
     'tools', 'settings', 'network', 'guided', 'cellular', 'starlink',
-    'sdr', 'throughput',
+    'sdr', 'throughput', 'wifi',
 })
 ASSETS = Path(__file__).parent / 'assets'
 

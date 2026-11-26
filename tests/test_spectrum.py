@@ -81,6 +81,16 @@ class SpectrumTests(unittest.TestCase):
             self.assertGreater(view.plot_rect().height(), 250)
             view.close()
 
+    def test_marker_labels_relative_saved_power_without_dbm_claim(self):
+        view = SpectrumView()
+        view.cursor = (2437.0, -63.25, -58.0)
+        self.assertEqual(view.marker_text(), '2,437.000 MHz\nMedian −63.2 dB relative')
+        view.reference_points = [(2437.0, -67.0, -64.0)]
+        self.assertEqual(view.marker_text(), '2,437.000 MHz\nAfter median −63.2 dB relative')
+        view.cursor = None
+        self.assertEqual(view.marker_text(), '')
+        view.close()
+
     def test_small_window_compacts_spectrum_and_expands(self):
         with tempfile.TemporaryDirectory() as folder:
             window = MainWindow(core.AppConfig(data_dir=folder))

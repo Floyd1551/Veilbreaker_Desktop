@@ -11,10 +11,10 @@ internal fun Button.styleFieldButton(primary: Boolean = false) {
     val states = arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf())
     background = GradientDrawable().apply {
         setColor(Color.WHITE)
-        cornerRadius = 14 * density
+        cornerRadius = 9 * density
     }
     backgroundTintList = ColorStateList(states, intArrayOf(
-        Color.parseColor("#1b2933"), Color.parseColor(if (primary) "#78d8db" else "#29414d")))
+        Color.parseColor("#1b2933"), Color.parseColor(if (primary) "#62dce8" else "#203843")))
     setTextColor(ColorStateList(states, intArrayOf(
         Color.parseColor("#91a5af"), Color.parseColor(if (primary) "#09272c" else "#edf5f8"))))
     isAllCaps = false
