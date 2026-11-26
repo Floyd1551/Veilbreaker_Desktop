@@ -10,7 +10,7 @@ start a scan, export Wi-Fi data, or send Wi-Fi observations to Desktop. Stop a
 USB session before opening it. See [the consolidation plan](../docs/android-mobile-unification.md)
 for remaining migration and reporting work.
 
-Live, Diagnose, Survey, Reports and Tools pages remain inside the same foreground
+Overview, Diagnose, Survey, Reports and Tools pages remain inside the same foreground
 workspace. Tools offers 38 searchable offline engineering calculators, two
 additional two-way converters, 53 reference entries and 10 field guides.
 Calculator input drafts are retained while switching tools or filtering during
@@ -59,7 +59,7 @@ The Cellular workspace offers capture readiness, a direct capture action and a
 shortcut to review the latest saved capture. The live monitor also offers a
 separate snapshot action; taking a snapshot stops the transient live monitor.
 While visible, the live cellular monitor requests an update every five seconds;
-Android may rate-limit requests or return cached data. The Live Wi-Fi card checks
+Android may rate-limit requests or return cached data. The Overview Wi-Fi card checks
 current system connection information every three seconds without starting a
 Wi-Fi scan; its sample age is not exposed. The Live GPS control starts an
 explicit foreground-only GPS and GNSS satellite view, stops when hidden, and
@@ -67,7 +67,7 @@ does not save its readings as evidence.
 Expandable offline explanations for RSRP, RSRQ and SINR include field-use notes,
 limitations and source information.
 Capturing replaces the latest phone
-capture, so export earlier evidence when needed. Live offers a direct input-configuration
+capture, so export earlier evidence when needed. Overview offers a direct input-configuration
 shortcut; SIM selection follows the subscription identity when the list changes. The optional network test sends one bounded HTTPS request to the
 operator's chosen URL over an explicitly selected Android network; a short
 download is an estimate, not a sustained capacity test. Upload, jitter and

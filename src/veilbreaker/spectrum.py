@@ -74,6 +74,15 @@ class SpectrumView(QWidget):
             self.inspected.emit("No samples available")
         self.update()
 
+    def marker_text(self):
+        """Describe only the selected saved trace value, never calibrated power."""
+        if self.cursor is None:
+            return ""
+        frequency, median = self.cursor[:2]
+        value = f"{median:.1f}".replace('-', '−')
+        caption = 'After median' if self.reference_points else 'Median'
+        return f"{frequency:,.3f} MHz\n{caption} {value} dB relative"
+
     def set_bounds(self, low, high):
         a, b = self.full_bounds
         span = min(b - a, high - low)
@@ -141,12 +150,13 @@ class SpectrumView(QWidget):
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.fillRect(self.rect(), QColor("#111b29"))
-        painter.setPen(QColor("#b6c8dc"))
+        painter.fillRect(self.rect(), QColor("#0d1822"))
+        painter.setPen(QColor("#d4e2e8"))
         painter.drawText(QRectF(16, 10, self.width() - 32, 44), Qt.TextFlag.TextWordWrap, self.caption)
         if not self.points:
             return
         plot = self.plot_rect()
+        painter.fillRect(plot, QColor("#07131a"))
         xlow, xhigh = self.bounds
         visible = [p for p in self.points if xlow <= p[0] <= xhigh]
         values = [v for p in (visible or self.points) for v in (p[1:2] if self.reference_points else p[1:])]
@@ -160,16 +170,18 @@ class SpectrumView(QWidget):
         for i in range(6):
             value = low + (high - low) * i / 5
             y = ycoord(value)
-            painter.setPen(QPen(QColor("#293b50"), 1))
+            painter.setPen(QPen(QColor("#243945"), 1))
             painter.drawLine(plot.left(), y, plot.right(), y)
-            painter.setPen(QColor("#93a9c2"))
+            painter.setPen(QColor("#a9bdc8"))
             painter.drawText(QRectF(0, y - 9, 55, 20), Qt.AlignmentFlag.AlignRight, f"{value:.0f}")
         for i in range(ticks + 1):
             frequency = xlow + (xhigh - xlow) * i / ticks
-            painter.setPen(QPen(QColor("#293b50"), 1))
+            painter.setPen(QPen(QColor("#243945"), 1))
             painter.drawLine(xcoord(frequency), plot.top(), xcoord(frequency), plot.bottom())
-            painter.setPen(QColor("#93a9c2"))
+            painter.setPen(QColor("#a9bdc8"))
             painter.drawText(QRectF(xcoord(frequency) - 40, plot.bottom() + 7, 80, 20), Qt.AlignmentFlag.AlignCenter, f"{frequency:.2f}")
+        painter.setPen(QPen(QColor("#38515d"), 1))
+        painter.drawRect(plot)
         painter.save()
         painter.setClipRect(plot)
         if self.show_bands:
@@ -192,7 +204,7 @@ class SpectrumView(QWidget):
                     text = painter.fontMetrics().elidedText(band['label'], Qt.TextElideMode.ElideRight, int(rect.width())-8)
                     painter.drawText(QRectF(rect.left()+4, plot.top()+3+lane*18, rect.width()-8, 18), Qt.AlignmentFlag.AlignLeft, text)
                     label_ends[lane] = rect.right()
-        series = ((1, "#5bd7bd", 1.8),) if self.reference_points else ((2, "#e9b86e", 1.4), (1, "#5bd7bd", 1.8))
+        series = ((1, "#36dce4", 2.0),) if self.reference_points else ((2, "#e9b86e", 1.4), (1, "#36dce4", 2.0))
         for index, color, width in series:
             path = QPainterPath()
             for i, point in enumerate(self.points):
@@ -200,6 +212,12 @@ class SpectrumView(QWidget):
                     path.moveTo(xcoord(point[0]), ycoord(point[index]))
                 else:
                     path.lineTo(xcoord(point[0]), ycoord(point[index]))
+            if index == 1 and not self.reference_points and len(self.points) > 1:
+                area = QPainterPath(path)
+                area.lineTo(xcoord(self.points[-1][0]), plot.bottom())
+                area.lineTo(xcoord(self.points[0][0]), plot.bottom())
+                area.closeSubpath()
+                painter.fillPath(area, QColor(54, 220, 228, 25))
             pen = QPen(QColor(color), width)
             if index == 2:
                 pen.setStyle(Qt.PenStyle.DashLine)
@@ -214,10 +232,29 @@ class SpectrumView(QWidget):
                     path.lineTo(xcoord(point[0]), ycoord(point[1]))
             painter.setPen(QPen(QColor("#bd9cff"), 1.8, Qt.PenStyle.DashLine))
             painter.drawPath(path)
-        if self.cursor:
-            painter.setPen(QPen(QColor("#ffffff"), 1, Qt.PenStyle.DotLine))
-            painter.drawLine(xcoord(self.cursor[0]), plot.top(), xcoord(self.cursor[0]), plot.bottom())
+        if self.cursor and xlow <= self.cursor[0] <= xhigh:
+            px, py = xcoord(self.cursor[0]), ycoord(self.cursor[1])
+            painter.setPen(QPen(QColor("#e7c66b"), 1, Qt.PenStyle.DashLine))
+            painter.drawLine(px, plot.top(), px, plot.bottom())
+            painter.drawLine(plot.left(), py, plot.right(), py)
+            painter.setPen(QPen(QColor("#07131a"), 1.5))
+            painter.setBrush(QColor("#f3d06e"))
+            painter.drawEllipse(QRectF(px - 4, py - 4, 8, 8))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            lines = self.marker_text().splitlines()
+            metrics = painter.fontMetrics()
+            width = min(plot.width() - 8, max(metrics.horizontalAdvance(line) for line in lines) + 18)
+            height = metrics.height() * len(lines) + 12
+            left = min(max(px + 10, plot.left() + 4), plot.right() - width - 4)
+            top = min(max(py - height - 8, plot.top() + 4), plot.bottom() - height - 4)
+            box = QRectF(left, top, width, height)
+            painter.setPen(QPen(QColor("#d5b65c"), 1))
+            painter.setBrush(QColor("#17232a"))
+            painter.drawRoundedRect(box, 5, 5)
+            painter.setPen(QColor("#f5e6af"))
+            painter.drawText(box.adjusted(9, 5, -9, -5), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, self.marker_text())
+            painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.restore()
-        painter.setPen(QColor("#93a9c2"))
+        painter.setPen(QColor("#a9bdc8"))
         painter.drawText(16, 63, "Relative power (dB; uncalibrated)")
-        painter.drawText(QRectF(16, self.height() - 24, self.width() - 32, 20), Qt.AlignmentFlag.AlignCenter, "Frequency (MHz)  •  Teal: after median  •  Purple: before median" if self.reference_points else "Frequency (MHz)  •  Teal: median  •  Amber dashed: maximum")
+        painter.drawText(QRectF(16, self.height() - 24, self.width() - 32, 20), Qt.AlignmentFlag.AlignCenter, "Frequency (MHz)  •  Cyan: after median  •  Purple: before median" if self.reference_points else "Frequency (MHz)  •  Cyan: median  •  Amber dashed: maximum")

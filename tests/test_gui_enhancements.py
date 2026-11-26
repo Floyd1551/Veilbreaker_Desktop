@@ -77,6 +77,14 @@ class WorkspaceTests(unittest.TestCase):
             self.assertEqual(check.parentWidget().objectName(), 'collectorCard')
             self.assertTrue(check.parentWidget().findChildren(type(self.window.run_plan)))
 
+    def test_investigation_workflow_guide_does_not_claim_progress(self):
+        from PySide6.QtWidgets import QLabel
+        strip = self.window.workflow_strip
+        self.assertEqual([item.text() for item in strip.findChildren(QLabel)],
+                         ['1  Configure', '2  Collect', '3  Analyze', '4  Preserve'])
+        self.assertIn('do not indicate completion', strip.toolTip())
+        self.assertIn(strip, self.window.diagnostic_heading)
+
     def test_readiness_badges_distinguish_missing_and_untested(self):
         self.assertEqual(self.window.collector_badges['sdr'].text(), 'Not checked')
         self.window.flags['sdr'].setChecked(True)

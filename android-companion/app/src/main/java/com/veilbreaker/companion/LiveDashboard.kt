@@ -67,8 +67,9 @@ class LiveDashboard(context: Context, private val onWifi: () -> Unit, private va
             parent.addView(this)
         }
 
-    private fun surface(fill: String, radius: Int = 16) = GradientDrawable().apply {
+    private fun surface(fill: String, radius: Int = 12, border: String? = null) = GradientDrawable().apply {
         setColor(color(fill)); cornerRadius = dp(radius).toFloat()
+        if (border != null) setStroke(dp(1), color(border))
     }
 
     /** Decorative section icon; measurement values remain in accessible text. */
@@ -109,22 +110,34 @@ class LiveDashboard(context: Context, private val onWifi: () -> Unit, private va
         }
     }
 
-    private fun panel(title: String, contextLabel: String, kind: String, accent: String): LinearLayout = LinearLayout(context).apply {
-        orientation = VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(16))
-        background = surface("#142532", 16)
-        this@LiveDashboard.addView(this, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+    private fun panel(title: String, contextLabel: String, kind: String, accent: String, sourceLabel: String): LinearLayout = LinearLayout(context).apply {
+        orientation = VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(14))
+        background = surface("#0d1d26", 12, "#28434e")
+        this@LiveDashboard.addView(this, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
         val header = LinearLayout(context).apply {
             orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
         }
         addView(header, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         header.addView(SectionIcon(context, kind, color(accent)).apply {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(10) })
+        }, LayoutParams(dp(30), dp(30)).apply { marginEnd = dp(9) })
         val titles = LinearLayout(context).apply {
             orientation = VERTICAL; header.addView(this, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         }
-        text(titles, title, 17f, "#edf5f8", true)
-        text(titles, contextLabel, 12f, "#a7c5d3")
+        text(titles, title, 16f, "#edf5f8", true)
+        text(titles, contextLabel, 12f, "#b4c8d1")
+        // Badges identify provenance, not health or a live-connection verdict.
+        if (resources.configuration.screenWidthDp / resources.configuration.fontScale.coerceAtLeast(1f) >= 310f) {
+            TextView(context).apply {
+                text = sourceLabel; textSize = 10f; setTypeface(null, Typeface.BOLD)
+                setTextColor(color("#9de8ee")); gravity = Gravity.CENTER
+                setPadding(dp(8), dp(4), dp(8), dp(4))
+                background = surface("#102d37", 7, "#315966")
+                header.addView(this, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(6) })
+            }
+        }
+        addView(View(context).apply { setBackgroundColor(color("#25414c")); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO },
+            LayoutParams(LayoutParams.MATCH_PARENT, dp(1)).apply { topMargin = dp(9) })
     }
 
     // A saved capture is separate from the current network state. Do not imply that
@@ -144,8 +157,8 @@ class LiveDashboard(context: Context, private val onWifi: () -> Unit, private va
 
     private fun metric(parent: LinearLayout, label: String, value: String, available: Boolean = true): TextView {
         val metric = LinearLayout(context).apply {
-            orientation = VERTICAL; setPadding(dp(10), dp(8), dp(8), dp(8))
-            background = surface("#10212d", 10)
+            orientation = VERTICAL; setPadding(dp(9), dp(7), dp(7), dp(7))
+            background = surface("#0b1921", 8, "#25404b")
             parent.addView(this, if (parent.orientation == HORIZONTAL) LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginEnd = dp(4)
             } else LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(4) })
@@ -173,7 +186,7 @@ class LiveDashboard(context: Context, private val onWifi: () -> Unit, private va
     fun showCapture(capture: JSONObject?, plan: JSONObject?) {
         removeAllViews(); wifiButton = null; gpsButton = null; navigationStatus = null; wifiSummary = null; wifiName = null; wifiFrequency = null; wifiValues.clear(); wifiChecked = null
         val model = runCatching { LiveOverviewModel.build(capture, plan) }.getOrElse { LiveOverviewModel.Overview(null, emptyList(), null) }
-        val overview = panel("Cellular", "Latest saved capture", "cellular", "#86baff")
+        val overview = panel("Cellular", "Latest saved capture", "cellular", "#63dbe9", "SAVED")
         text(overview, model.receivedUtc?.let { "Received $it · sample ages at receipt" }
             ?: "No recorded phone capture yet. Select Capture to collect.", 12f, "#a7c0cc").apply { setPadding(0, dp(10), 0, dp(2)) }
         if (model.cells.isEmpty()) text(overview, "No registered LTE or NR cells in the latest capture.", 13f)
@@ -193,7 +206,7 @@ class LiveDashboard(context: Context, private val onWifi: () -> Unit, private va
             if (cell.receivedUtc != null && cell.receivedUtc != model.receivedUtc)
                 text(card, "Received ${cell.receivedUtc}", 11f, "#a8bfcd")
         }
-        val wifi = panel("Wi-Fi", "Current connection", "wifi", "#78d8db")
+        val wifi = panel("Wi-Fi", "Current connection", "wifi", "#63dbe9", "CURRENT")
         val wifiCard = details(wifi)
         wifiSummary = text(wifiCard, wifiDetails.status, 15f, "#edf5f8", true)
         wifiName = text(wifiCard, wifiDetails.name, 13f, "#78d8db")
@@ -211,7 +224,7 @@ class LiveDashboard(context: Context, private val onWifi: () -> Unit, private va
         }
         wifiButton = action(wifi, "Open Wi-Fi", onWifi)
 
-        val gps = panel("Location", "Latest saved capture and live GPS", "location", "#c0b5ff")
+        val gps = panel("Location", "Latest saved capture and on-demand GPS", "location", "#63dbe9", "GPS")
         text(gps, model.gps ?: "No location in the latest saved capture.", 13f, "#e0edf5").apply {
             setPadding(0, dp(6), 0, dp(4))
         }
