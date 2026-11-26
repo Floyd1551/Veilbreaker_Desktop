@@ -85,6 +85,23 @@ class WorkspaceTests(unittest.TestCase):
         self.assertIn('do not indicate completion', strip.toolTip())
         self.assertIn(strip, self.window.diagnostic_heading)
 
+    def test_investigation_separates_collection_from_input_management(self):
+        from PySide6.QtWidgets import QPushButton, QWidget
+        collection = self.window.findChild(QWidget, 'diagnosticCollectionActions')
+        inputs = self.window.findChild(QWidget, 'diagnosticInputActions')
+        self.assertIsNotNone(collection)
+        self.assertIsNotNone(inputs)
+        self.assertTrue(collection.isAncestorOf(self.window.run_button))
+        self.assertTrue(inputs.isAncestorOf(self.window.import_button))
+        self.assertTrue(inputs.isAncestorOf(self.window.clear_workspace_button))
+        self.assertIn('Live Android USB…', [button.text() for button in inputs.findChildren(QPushButton)])
+
+    def test_spectrum_identifies_saved_uncalibrated_data_and_opens_report(self):
+        self.assertIn('Saved sweep', self.window.spectrum_context.text())
+        self.assertIn('uncalibrated', self.window.spectrum_context.text())
+        self.window.spectrum_report_button.click()
+        self.assertEqual(self.window.tabs.tabText(self.window.tabs.currentIndex()), 'SDR report')
+
     def test_readiness_badges_distinguish_missing_and_untested(self):
         self.assertEqual(self.window.collector_badges['sdr'].text(), 'Not checked')
         self.window.flags['sdr'].setChecked(True)
