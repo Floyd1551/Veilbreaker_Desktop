@@ -34,11 +34,16 @@ class ToolboxPage(QWidget):
         self.global_search = QLineEdit()
         self.global_search.setPlaceholderText('Search tools and references: RSRP, Fresnel, dBm, subnet…')
         self.global_search.setAccessibleName('Search all tools and references')
+        self.global_search.setClearButtonEnabled(True)
         filters.addWidget(self.global_search, 1)
         self.category_filter = QComboBox()
         self.category_filter.addItems(('All', *CATEGORIES))
         self.category_filter.setAccessibleName('Tool category')
         filters.addWidget(self.category_filter)
+        self.clear_filters_button = QPushButton('Clear filters')
+        self.clear_filters_button.setToolTip('Show all tools and references; open tabs are kept.')
+        self.clear_filters_button.clicked.connect(self.clear_discovery_filters)
+        filters.addWidget(self.clear_filters_button)
         layout.addLayout(filters)
         self.result_count = QLabel()
         layout.addWidget(self.result_count)
@@ -124,6 +129,7 @@ class ToolboxPage(QWidget):
         self.global_search.textChanged.connect(self.refresh_discovery)
         self.global_search.textChanged.connect(self._show_browse_for_search)
         self.category_filter.currentTextChanged.connect(self.refresh_discovery)
+        self.category_filter.currentTextChanged.connect(self._show_browse_for_search)
         self.refresh_discovery()
 
     def _workspace_tab_changed(self, index):
@@ -135,6 +141,11 @@ class ToolboxPage(QWidget):
     def _show_browse_for_search(self, *_):
         if self.workspace_tabs.currentIndex() != 0:
             self.workspace_tabs.setCurrentIndex(0)
+
+    def clear_discovery_filters(self):
+        self.global_search.clear()
+        self.category_filter.setCurrentIndex(0)
+        self._show_browse_for_search()
 
     def refresh_discovery(self, *_):
         while self.discovery_layout.count():
@@ -148,7 +159,10 @@ class ToolboxPage(QWidget):
             card.activated.connect(self.open_record_tab)
             self.discovery_layout.addWidget(card)
             self.result_cards.append(card)
-        self.result_count.setText(f'{len(matches)} result' + ('' if len(matches) == 1 else 's'))
+        category = self.category_filter.currentText()
+        scope = '' if category == 'All' else f' · {category}'
+        self.result_count.setText(f'{len(matches)} result' + ('' if len(matches) == 1 else 's') + scope)
+        self.clear_filters_button.setEnabled(bool(self.global_search.text()) or category != 'All')
         self.empty_state.setVisible(not matches and self.workspace_tabs.currentIndex() == 0)
         self.discovery_widget.updateGeometry()
 

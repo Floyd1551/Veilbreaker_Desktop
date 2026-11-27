@@ -108,6 +108,48 @@ class OverviewWorkspaceTests(unittest.TestCase):
         self.assertEqual(self.window.nav.currentRow(), 1)
         self.assertIsNotNone(self.window.payload)
 
+    def test_recent_evidence_opens_selected_run_independent_of_history_filter(self):
+        store = core.VeilbreakerStore(self.config.db_path)
+        try:
+            store.db.execute('INSERT INTO runs VALUES (?,?,?,?,?,?,?,?)',
+                ('recent-run', '2026-11-03T00:00:00Z', 'Site', 'field_validation', '{}', '{}', None, None))
+            store.db.commit()
+        finally:
+            store.close()
+        self.window.history_search.setText('another site')
+        overview = self.window.overview_panel
+        overview.refresh()
+        self.assertFalse(overview.open_recent_button.isEnabled())
+        overview.recent.selectRow(0)
+        self.assertTrue(overview.open_recent_button.isEnabled())
+        with patch.object(self.window, 'open_map_run') as open_run:
+            overview.open_recent_button.click()
+            open_run.assert_called_once_with('recent-run')
+
+    def test_spectrum_shortcut_finds_tab_after_tabs_are_reordered(self):
+        tabs = self.window.tabs
+        spectrum = tabs.widget(6)
+        tabs.removeTab(6)
+        tabs.addTab(spectrum, 'Spectrum')
+        self.window.overview_panel._open_spectrum()
+        self.assertIs(tabs.currentWidget(), spectrum)
+
+    def test_recent_evidence_reports_corrupt_run_without_crashing(self):
+        store = core.VeilbreakerStore(self.config.db_path)
+        try:
+            store.db.execute('INSERT INTO runs VALUES (?,?,?,?,?,?,?,?)',
+                ('bad-run', '2026-11-03T00:00:00Z', 'Site', 'field_validation', '{invalid', '{}', None, None))
+            store.db.commit()
+        finally:
+            store.close()
+        overview = self.window.overview_panel
+        overview.refresh()
+        overview.recent.selectRow(0)
+        with patch.object(self.window, 'error') as error:
+            overview.open_recent_button.click()
+            error.assert_called_once()
+            self.assertIn('could not be opened', error.call_args.args[0])
+
 
 if __name__ == '__main__':
     unittest.main()

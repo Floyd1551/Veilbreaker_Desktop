@@ -85,6 +85,30 @@ class VisualToolboxTests(unittest.TestCase):
         self.assertTrue(page.empty_state.isVisibleTo(page))
         page.close()
 
+    def test_discovery_filters_can_be_reset_without_closing_open_work(self):
+        from veilbreaker.toolbox_ui import ToolboxPage
+        page = ToolboxPage()
+        try:
+            page.open_record_tab('calculator:fspl')
+            calculator = page.workspace_tabs.currentWidget()
+            calculator.inputs['frequency'].setText('5800')
+            page.category_filter.setCurrentText('Networking')
+            self.assertEqual(page.workspace_tabs.currentIndex(), 0)
+            page.global_search.setText('fresnel')
+            self.assertEqual(len(page.result_cards), 0)
+            self.assertIn('Networking', page.result_count.text())
+            self.assertTrue(page.clear_filters_button.isEnabled())
+            page.clear_filters_button.click()
+            self.assertEqual(page.global_search.text(), '')
+            self.assertEqual(page.category_filter.currentText(), 'All')
+            self.assertEqual(len(page.result_cards), len(page.records))
+            self.assertFalse(page.clear_filters_button.isEnabled())
+            page.open_record_tab('calculator:fspl')
+            self.assertIs(page.workspace_tabs.currentWidget(), calculator)
+            self.assertEqual(calculator.inputs['frequency'].text(), '5800')
+        finally:
+            page.close()
+
     def test_rf_calculators_search_open_and_fit_field_width(self):
         from veilbreaker.toolbox_ui import ToolboxPage
         page=ToolboxPage()
