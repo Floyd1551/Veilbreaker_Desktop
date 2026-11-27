@@ -135,6 +135,9 @@ class OverviewWorkspace(QWidget):
         recent_box.setContentsMargins(14, 12, 14, 12)
         title_row = QHBoxLayout()
         title_row.addWidget(_label('Recent evidence', 'section'), 1)
+        self.open_recent_button = _action('Open selected', self._open_recent, 'investigate')
+        self.open_recent_button.setEnabled(False)
+        title_row.addWidget(self.open_recent_button)
         title_row.addWidget(_action('View history', lambda: window.nav.setCurrentRow(2), 'evidence'))
         recent_box.addLayout(title_row)
         self.recent_notice = _label('No saved diagnostics yet. Start an investigation or import metrics.', 'muted')
@@ -145,7 +148,10 @@ class OverviewWorkspace(QWidget):
         self.recent.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.recent.verticalHeader().hide()
         self.recent.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.recent.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
+        self.recent.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.recent.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self.recent.itemSelectionChanged.connect(self._update_recent_action)
+        self.recent.itemActivated.connect(lambda *_: self._open_recent())
         self.recent.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.recent.setMinimumHeight(120)
         self.recent.setMaximumHeight(180)
@@ -162,7 +168,17 @@ class OverviewWorkspace(QWidget):
 
     def _open_spectrum(self):
         self.window.nav.setCurrentRow(1)
-        self.window.tabs.setCurrentIndex(6)
+        self.window.tabs.setCurrentWidget(self.window.spectrum_panel)
+
+    def _update_recent_action(self):
+        self.open_recent_button.setEnabled(bool(self.recent.selectedItems()))
+
+    def _open_recent(self):
+        item = self.recent.item(self.recent.currentRow(), 0)
+        run_id = item.data(Qt.ItemDataRole.UserRole) if item and self.recent.selectedItems() else None
+        if run_id:
+            # Resolve the ID again: the run may have been moved to Trash since refresh.
+            self.window.open_map_run(run_id)
 
     def update_task(self, busy):
         self.task_state.setText('Task in progress · see progress banner' if busy else 'Idle · no collection running')
@@ -213,6 +229,8 @@ class OverviewWorkspace(QWidget):
         self.latest_time.setText(('Saved ' + str(latest.get('ts_utc', 'time unavailable'))) if latest else
                                  ('History unavailable' if error else 'No diagnostic saved yet'))
         self.recent.setRowCount(len(rows))
+        self.recent.clearSelection()
+        self.open_recent_button.setEnabled(False)
         for index, row in enumerate(rows):
             try:
                 report = json.loads(row.get('report_json') or '{}')
@@ -223,6 +241,7 @@ class OverviewWorkspace(QWidget):
                                             readable_text(row.get('scenario', 'Not recorded')), assessment)):
                 cell = QTableWidgetItem(str(value))
                 cell.setToolTip(str(value))
+                cell.setData(Qt.ItemDataRole.UserRole, row.get('run_id'))
                 self.recent.setItem(index, column, cell)
         self.recent.setVisible(bool(rows))
         self.recent_notice.setText('Could not read saved evidence. Open Evidence to retry.' if error else

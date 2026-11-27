@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shutil
 import signal
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -536,6 +537,7 @@ class MainWindow(QMainWindow):
         except (OSError, ValueError) as exc:
             QTimer.singleShot(0, lambda message=str(exc): QMessageBox.warning(self, 'Using built-in U.S. reference', 'Saved band plan could not be loaded: ' + message))
         spectrum_panel = QWidget()
+        self.spectrum_panel = spectrum_panel
         spectrum_layout = QVBoxLayout(spectrum_panel)
         self.spectrum_context = label("Saved sweep · Relative power (uncalibrated) · Not a live display", "muted")
         self.spectrum_context.setWordWrap(True)
@@ -605,19 +607,19 @@ class MainWindow(QMainWindow):
 
     def build_tools(self):
         widget, layout = page("Configuration", "Prepare equipment, configure receive presets and check field readiness.")
-        layout.addWidget(label("CONNECTIONS AND HARDWARE", "eyebrow"))
+        self.configuration_tabs = QTabWidget()
+        self.configuration_tabs.setAccessibleName("Configuration sections")
+        layout.addWidget(self.configuration_tabs)
+        connections = QWidget()
+        connections_layout = QVBoxLayout(connections)
         self.connection_host = QWidget()
         self.connection_host.setObjectName("surfaceContainer")
         self.connection_layout = QVBoxLayout(self.connection_host)
         self.connection_layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self.connection_host)
-        layout.addWidget(label("REGIONAL DATA AND RECEIVERS", "eyebrow"))
-        layout.addWidget(button("Regional terrain and structure packs…", self.open_regional_packs))
-        actions = FlowLayout()
-        for title, action in [("Check readiness", "doctor"), ("List serial ports", "ports"),
-                              ("Modem driver matrix", "drivers"), ("Engine self-test", "selftest")]:
-            actions.addWidget(button(title, lambda checked=False, a=action: self.start_job(a)))
-        layout.addLayout(actions)
+        connections_layout.addWidget(self.connection_host)
+        self.configuration_tabs.addTab(connections, "Connections")
+        receiver = QWidget()
+        receiver_layout = QVBoxLayout(receiver)
         sdr_actions = FlowLayout()
         sdr_actions.addWidget(button("Discover HackRF", lambda: self.start_job("hackrf_info")))
         capture = button("Capture selected preset", self.capture_preset, True)
@@ -626,7 +628,7 @@ class MainWindow(QMainWindow):
         capture.setToolTip("Receive-only capture using the settings below. RF amplifier and antenna power stay off.")
         sdr_actions.addWidget(capture)
         sdr_actions.addWidget(label("Receive-only • RF amplifier and antenna power off", "muted"))
-        layout.addLayout(sdr_actions)
+        receiver_layout.addLayout(sdr_actions)
         from .rf_workflow import PRESETS, BIN_WIDTHS
         preset_form = QFormLayout()
         self.rf_preset = QComboBox()
@@ -649,16 +651,32 @@ class MainWindow(QMainWindow):
                                ("Requested bin width", self.rf_bins), ("LNA gain", self.rf_lna), ("VGA gain", self.rf_vga)]:
             control.setAccessibleName(title)
             preset_form.addRow(title, control)
-        layout.addLayout(preset_form)
-        layout.addWidget(label("Smaller bins resolve finer frequency detail and produce more data. Record antenna and placement changes when comparing captures. These controls apply to Capture selected preset; diagnostic SDR sweeps use Settings.", "muted"))
-        layout.addWidget(label("Readiness can query hardware enabled in Settings. Serial-port listing does not open ports. Additional CLI commands remain available for targeted modem, Starlink, SDR and path tests.", "muted"))
-        layout.addWidget(button("Check selected diagnostic prerequisites", self.check_selected_readiness))
+        receiver_layout.addLayout(preset_form)
+        receiver_layout.addWidget(label("Smaller bins resolve finer frequency detail and produce more data. Record antenna and placement changes when comparing captures. These controls apply to Capture selected preset; diagnostic SDR sweeps use Settings.", "muted"))
+        self.configuration_tabs.addTab(receiver, "RF receiver")
+        readiness = QWidget()
+        readiness_layout = QVBoxLayout(readiness)
+        readiness_layout.addWidget(label("Readiness can query hardware enabled in Settings. Serial-port listing does not open ports. Results are snapshots, not live connection status.", "muted"))
+        actions = FlowLayout()
+        for title, action in [("Check readiness", "doctor"), ("List serial ports", "ports"),
+                              ("Modem driver matrix", "drivers"), ("Engine self-test", "selftest")]:
+            actions.addWidget(button(title, lambda checked=False, a=action: self.start_job(a)))
+        readiness_layout.addLayout(actions)
+        readiness_layout.addWidget(button("Check selected diagnostic prerequisites", self.check_selected_readiness))
         self.readiness_caption = label("No selected-test check yet. Results are snapshots; recheck after changing settings or devices.", "muted")
-        layout.addWidget(self.readiness_caption)
+        readiness_layout.addWidget(self.readiness_caption)
         self.readiness_table = table(["Prerequisite", "State", "Details / next action"])
         self.readiness_table.setMinimumHeight(200)
-        layout.addWidget(self.readiness_table)
-        layout.addWidget(button("Open settings", lambda: self.nav.setCurrentRow(6)))
+        readiness_layout.addWidget(self.readiness_table)
+        readiness_layout.addWidget(button("Open settings", lambda: self.nav.setCurrentRow(6)))
+        self.configuration_tabs.addTab(readiness, "Readiness")
+        offline = QWidget()
+        offline_layout = QVBoxLayout(offline)
+        offline_layout.addWidget(label("Prepare and manage regional terrain and structure packs for offline field work.", "muted"))
+        offline_layout.addWidget(button("Regional terrain and structure packs…", self.open_regional_packs))
+        offline_layout.addStretch(1)
+        self.configuration_tabs.addTab(offline, "Offline data")
+        layout.addWidget(label("CHECK OUTPUT", "eyebrow"))
         self.tool_output = QPlainTextEdit()
         self.tool_output.setReadOnly(True)
         self.tool_output.setPlaceholderText("Choose a check above. Missing optional hardware does not prevent offline analysis.")
@@ -787,6 +805,7 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage("Wait for the current task or cancel it before checking readiness.")
             return
         self.nav.setCurrentRow(4)
+        self.configuration_tabs.setCurrentIndex(2)
         self.readiness_caption.setText("Checking selected prerequisites… No acquisition or connectivity tests will run.")
         self.readiness_table.setRowCount(0)
         self.reset_readiness_badges()
@@ -1058,6 +1077,7 @@ class MainWindow(QMainWindow):
                     fill(self.readiness_table, [[r['item'], r['state'], r['detail']] for r in check['rows']])
                     self.readiness_caption.setText(f"Snapshot checked {check['checked_utc']} • Site: {check['site_id']} • Scenario: {check['scenario']} • Selected: {', '.join(check['selected']) or 'passive only'}. Recheck after changing settings or devices.")
                     self.nav.setCurrentRow(4)
+                    self.configuration_tabs.setCurrentIndex(2)
                     self.statusBar().showMessage('Prerequisite check complete. Review missing and untested items; acquisition has not started.')
                 elif "survey" in obj["result"]:
                     self.nav.setCurrentRow(3)
@@ -1067,11 +1087,13 @@ class MainWindow(QMainWindow):
                     self.display_payload(obj["result"])
                     self.nav.setCurrentRow(1)
                     if obj["result"].get("sweeps"):
-                        self.tabs.setCurrentIndex(6)
+                        self.tabs.setCurrentWidget(self.spectrum_panel)
                     self.statusBar().showMessage("Partial collection • Review Collection tab • Evidence saved locally"
                         if obj["result"].get("collection", {}).get("status") in ("partial", "interrupted") else "Diagnostic complete • Evidence saved locally")
                 else:
                     self.tool_output.setPlainText(obj["result"]["text"])
+                    if self.nav.currentRow() == 4:
+                        self.pages.widget(4).ensureWidgetVisible(self.tool_output)
                     self.statusBar().showMessage("Check complete" if not obj["result"].get("returncode") else "Check completed with issues • Review the output")
             else:
                 stderr = bytes(self.process.readAllStandardError()).decode("utf-8", errors="replace")
@@ -1582,12 +1604,16 @@ class MainWindow(QMainWindow):
         self.show_report_file(pack if pack.exists() else Path(row.get('artifact_dir') or self.config.artifacts_dir / row['run_id']))
 
     def open_map_run(self, run_id):
-        store = core.VeilbreakerStore(self.config.db_path)
         try:
-            row = store.get_run(run_id)
-            if row: self.display_saved_run(dict(row))
-            else: self.error('This diagnostic is unavailable or in Trash.')
-        finally: store.close()
+            store = core.VeilbreakerStore(self.config.db_path)
+            try:
+                row = store.get_run(run_id)
+                if row: self.display_saved_run(dict(row))
+                else: self.error('This diagnostic is unavailable or in Trash.')
+            finally:
+                store.close()
+        except (OSError, ValueError, TypeError, KeyError, sqlite3.Error):
+            self.error('This saved diagnostic could not be opened. Its evidence may be incomplete or unreadable.')
 
     def show_map(self, model):
         from .map_ui import MapWindow

@@ -2,9 +2,24 @@
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QFormLayout, QLabel, QLineEdit, QComboBox, QSpinBox
 
 
+BACKEND_EXPLANATIONS = {
+    "cellular.backend": {
+        "auto": "Automatic uses read-only serial AT commands when available, with a configured JSON adapter as fallback.",
+        "serial": "Serial AT queries a modem over the selected port using read-only commands.",
+        "json": "External JSON runs the adapter command configured in Advanced JSON; configure that command before saving.",
+    },
+    "starlink.backend": {
+        "auto": "Automatic prefers the Python integration and can fall back to grpcurl when available.",
+        "grpcurl": "External grpcurl must be installed and available on the system PATH.",
+        "python": "Python integration requires the starlink_grpc module in Veilbreaker's Python environment.",
+    },
+}
+
+
 class HardwareSettings:
     def __init__(self, tabs, config):
         self.fields = {}
+        self.backend_help = {}
         specs = [
             ("Cellular", "Read-only modem connection. Choose Cellular in Investigate to collect. Automatic discovery only probes likely modem ports.", [
                 ("cellular.port", "Serial port", "text", "auto, COM5 or /dev/ttyUSB2"),
@@ -50,6 +65,22 @@ class HardwareSettings:
                 self.fields[key] = control
                 form.addRow(name, control)
             layout.addLayout(form)
+            backend_key = title.lower() + ".backend"
+            if backend_key in BACKEND_EXPLANATIONS:
+                guidance = QLabel()
+                guidance.setObjectName("muted")
+                guidance.setAccessibleName(title + " backend guidance")
+                guidance.setWordWrap(True)
+                self.backend_help[backend_key] = guidance
+                control = self.fields[backend_key]
+
+                def update_guidance(_index=None, key=backend_key, field=control, target=guidance):
+                    target.setText(BACKEND_EXPLANATIONS[key].get(
+                        field.currentData(), "This backend value came from the saved configuration."))
+
+                control.currentIndexChanged.connect(update_guidance)
+                update_guidance()
+                layout.addWidget(guidance)
             note = QLabel(hint)
             note.setWordWrap(True)
             note.setObjectName("muted")

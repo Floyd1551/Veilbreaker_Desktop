@@ -141,6 +141,19 @@ class WorkspaceTests(unittest.TestCase):
         self.assertTrue(settings_page.isAncestorOf(self.window.config_editor))
         self.assertFalse(settings_page.isAncestorOf(self.window.settings_tabs))
 
+    def test_configuration_sections_and_readiness_navigation(self):
+        tabs = self.window.configuration_tabs
+        self.assertEqual([tabs.tabText(i) for i in range(tabs.count())],
+                         ['Connections', 'RF receiver', 'Readiness', 'Offline data'])
+        self.assertTrue(tabs.widget(0).isAncestorOf(self.window.settings_tabs))
+        self.assertTrue(tabs.widget(1).isAncestorOf(self.window.rf_preset))
+        self.assertTrue(tabs.widget(2).isAncestorOf(self.window.readiness_table))
+        with patch.object(self.window, 'start_job') as start:
+            self.window.check_selected_readiness()
+            self.assertEqual(self.window.nav.currentRow(), 4)
+            self.assertEqual(tabs.currentIndex(), 2)
+            start.assert_called_once()
+
     def test_long_configuration_path_does_not_widen_settings_page(self):
         self.window.settings_location.setText('Configuration: C:\\' + 'longpath' * 35 + '\\config.json')
         self.window.resize(760,640)
