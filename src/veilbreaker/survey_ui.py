@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLineEdit, QSpinBox, QComboBox, QCheckBox, QFileDialog, QHeaderView, QPlainTextEdit, QDialog, QInputDialog, QFrame, QMessageBox
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLineEdit, QSpinBox, QComboBox, QCheckBox, QFileDialog, QHeaderView, QPlainTextEdit, QDialog, QInputDialog, QFrame, QMessageBox, QScrollArea
 from .gui import label, button, table, fill
 from .survey_templates import save_template, load_template
 from . import core
@@ -258,7 +258,7 @@ class SurveyPage(QWidget):
             self.landing.hide(); self.detail.hide(); self.back_button.show()
             self.builder_toggle.setChecked(True); self.builder.show()
             self.template_hint.setText("Template loaded into the queue; no tests started. Review every test, current site/scenario, targets and SDR settings, then Save survey. Run next starts acquisition from survey details.")
-            QTimer.singleShot(0, lambda: self.window.pages.widget(5).ensureWidgetVisible(self.queue))
+            QTimer.singleShot(0, lambda: self._ensure_visible(self.queue))
         except (OSError, ValueError) as exc:
             self.window.error(str(exc))
 
@@ -339,6 +339,7 @@ class SurveyPage(QWidget):
             else:
                 result = create_survey(cfg, self.name.text().strip(), steps, self.manual.isChecked())
                 self.show_session(result['survey'], result['survey_path'])
+            QTimer.singleShot(0, self._scroll_to_top)
             self.steps = []
             self.update_queue()
             self.refresh()
@@ -417,8 +418,24 @@ class SurveyPage(QWidget):
     def open_listing(self, *_):
         index = self.session_list.currentRow()
         if 0 <= index < len(self.visible_sessions):
-            path, session = self.visible_sessions[index]
-            self.show_session(session, str(path))
+            path, _ = self.visible_sessions[index]
+            self.open_session_path(path)
+
+    def _scroll_area(self):
+        parent = self.parentWidget()
+        while parent is not None and not isinstance(parent, QScrollArea):
+            parent = parent.parentWidget()
+        return parent
+
+    def _ensure_visible(self, widget):
+        area = self._scroll_area()
+        if area is not None:
+            area.ensureWidgetVisible(widget)
+
+    def _scroll_to_top(self):
+        area = self._scroll_area()
+        if area is not None:
+            area.verticalScrollBar().setValue(0)
 
     def configure_session(self):
         if not self.session or self.window.process is not None: return
@@ -545,10 +562,15 @@ class SurveyPage(QWidget):
     def open_session(self):
         path = self.saved.currentData()
         if path:
-            try:
-                self.show_session(read_session(self.window.config, path), path)
-            except (OSError, ValueError, KeyError) as exc:
-                self.window.error(str(exc))
+            self.open_session_path(path)
+
+    def open_session_path(self, path):
+        try:
+            self.show_session(read_session(self.window.config, path, include_trashed=False), str(path))
+            QTimer.singleShot(0, self._scroll_to_top)
+        except (OSError, ValueError, KeyError) as exc:
+            self.refresh()
+            self.window.error('Could not open survey. It may have changed or been removed: ' + str(exc))
 
     def show_session(self, session, path):
         self.session, self.session_path = session, path
@@ -577,7 +599,6 @@ class SurveyPage(QWidget):
         mobile_count = sum(s.get('point_count', 0) for s in session.get('mobile_sources', []))
         self.status.setText(f"{session['name']} • Site {session['site_id']} • {session['status']} • {len(session['steps'])} tests • {mobile_count} mobile captures")
         fill(self.results, [[i, s["label"], s["status"], s.get("assessment", s.get("error", "—")), s["run_id"]] for i, s in enumerate(session["steps"], 1)])
-        QTimer.singleShot(0, lambda: self.window.pages.widget(5).ensureWidgetVisible(self.continue_button if self.can_continue() else self.comparison))
         self.select_point()
         self.flow.refresh(self.window.process is not None)
         steps = session["steps"]
@@ -626,15 +647,11 @@ class SurveyPage(QWidget):
         index = self.results.currentRow()
         if not 0 <= index < len(self.session["steps"]):
             return
-        store = core.VeilbreakerStore(self.window.config.db_path)
-        try:
-            row = store.get_run(self.session["steps"][index]["run_id"])
-            if row:
-                self.window.display_saved_run(dict(row))
-            else:
-                self.window.error("This step has no saved diagnostic. Recover interrupted captures in Tools if available.")
-        finally:
-            store.close()
+        run_id = self.session["steps"][index].get("run_id")
+        if run_id:
+            self.window.open_map_run(run_id)
+        else:
+            self.window.error("This step has no saved diagnostic. Check Evidence for interrupted captures.")
 
     def view_map(self):
         if not self.session_path: return

@@ -1,7 +1,7 @@
 """The saved evidence workspace and its contextual actions."""
 
-from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QPlainTextEdit, QPushButton, QWidget
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QMenu, QPlainTextEdit, QPushButton, QWidget
 
 from .ui_icons import ui_icon
 from .widgets import FlowLayout
@@ -27,6 +27,42 @@ def _action_group():
     container = QWidget()
     layout = FlowLayout(container)
     return container, layout
+
+
+def build_history_context_menu(window, position):
+    """Build a menu for the clicked run using the existing guarded actions."""
+    row = window.history.indexAt(position).row()
+    if row < 0 or row >= len(window.history_rows):
+        return
+    window.history.selectRow(row)
+    selected = window.selected_run()
+    if not selected:
+        return
+    run_id = selected['run_id']
+    menu = QMenu(window.history)
+
+    def invoke(control):
+        current = window.selected_run()
+        if not current or current.get('run_id') != run_id or not control.isEnabled():
+            window.statusBar().showMessage('Selection changed. Choose the saved run again.')
+            return
+        control.click()
+
+    for control in (window.history_open, window.history_report, window.history_export,
+                    window.history_compare, window.history_survey, window.history_delete):
+        action = menu.addAction(control.text())
+        action.setEnabled(control.isEnabled())
+        action.triggered.connect(lambda _checked=False, target=control: invoke(target))
+    return menu
+
+
+def show_history_context_menu(window, position):
+    menu = build_history_context_menu(window, position)
+    if menu is not None:
+        try:
+            menu.exec(window.history.viewport().mapToGlobal(position))
+        finally:
+            menu.deleteLater()
 
 
 def build_evidence_page(window, page, label, button, table):
@@ -67,8 +103,12 @@ def build_evidence_page(window, page, label, button, table):
     layout.addWidget(more)
 
     window.history = table(["Run", "UTC", "Site", "Scenario", "Collection", "Assessment", "Survey", "Note"])
+    window.history.setToolTip('Select a saved run or right-click it for actions.')
+    window.history.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+    window.history.customContextMenuRequested.connect(lambda position: show_history_context_menu(window, position))
     window.history.itemActivated.connect(lambda *_: window.open_history())
     window.history.itemSelectionChanged.connect(window.update_history_actions)
+    layout.addWidget(label('Right-click a run for actions.', 'muted'))
     layout.addWidget(window.history, 2)
     window.history_empty = label("", "muted")
     layout.addWidget(window.history_empty)

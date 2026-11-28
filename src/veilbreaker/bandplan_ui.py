@@ -75,7 +75,7 @@ class BandPlanDialog(QDialog):
         if bounds is None:
             return
         self.parent().spectrum.set_bounds(*bounds)
-        self.parent().tabs.setCurrentIndex(6)
+        self.parent().tabs.setCurrentWidget(self.parent().spectrum_panel)
         self.close()
 
     def apply(self, plan):

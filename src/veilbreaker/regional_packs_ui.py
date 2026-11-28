@@ -188,7 +188,7 @@ class RegionalPacksDialog(JobDialog):
         prepare_scroll.setWidgetResizable(True)
         prepare_scroll.setWidget(prepare_page)
         self.workspace_tabs.addTab(prepare_scroll, 'Add / download')
-        coverage_page = QWidget()
+        coverage_page = self.coverage_page = QWidget()
         coverage_layout = QVBoxLayout(coverage_page)
         self.workspace_tabs.addTab(coverage_page, 'Area preview')
         coverage_hint = QLabel('Check offline data for a WGS84 area before field work. Extents are indicative; validate terrain, cell identities and site conditions separately.')
@@ -326,6 +326,8 @@ class RegionalPacksDialog(JobDialog):
         catalog_row = QHBoxLayout()
         self.search_button = QPushButton('Find USGS terrain for area')
         self.search_button.clicked.connect(self.search_usgs)
+        self.preview_search_area = QPushButton('Check offline coverage for this area')
+        self.preview_search_area.clicked.connect(self.check_search_area)
         self.catalog_view = QComboBox()
         self.catalog_view.addItem('Suggested tiles', 'suggested')
         self.catalog_view.addItem('All catalog results', 'all')
@@ -344,6 +346,7 @@ class RegionalPacksDialog(JobDialog):
         self.batch_button = QPushButton('Review suggested tiles…')
         self.batch_button.clicked.connect(self.review_suggested_tiles)
         prepare_layout.addWidget(self.search_button)
+        prepare_layout.addWidget(self.preview_search_area)
         prepare_layout.addWidget(self.catalog_view)
         prepare_layout.addWidget(self.catalog_summary)
         catalog_row.addWidget(self.products, 1)
@@ -382,7 +385,7 @@ class RegionalPacksDialog(JobDialog):
         self.controls = [self.table, self.verify_button, self.remove_button, self.records_button,
                          self.kind, self.name, self.source, self.license, self.date, self.datum,
                          self.units, self.bounds, self.url, self.checksum, self.import_button,
-                         self.download_button, self.search_button, self.products, self.use_product_button, self.catalog_view,
+                         self.download_button, self.search_button, self.preview_search_area, self.products, self.use_product_button, self.catalog_view,
                          self.batch_button, self.fcc_import_button, self.bundled_structures_button,
                          self.state_picker, self.move_west, self.move_east, self.move_north, self.move_south]
         self.controls.append(self.huntsville_button)
@@ -454,6 +457,21 @@ class RegionalPacksDialog(JobDialog):
         self.catalog_summary.setText('Search the changed area to review current suggested tiles.')
         self.use_product_button.setEnabled(False)
         self.batch_button.setEnabled(False)
+
+    @Slot()
+    def check_search_area(self):
+        if self.worker is not None:
+            return
+        from .regional_packs import _bounds
+        try:
+            _bounds(self._entered_bounds())
+        except ValueError as exc:
+            self.status.setText(f'Enter valid search bounds before checking offline coverage: {exc}')
+            self.bounds.setFocus()
+            return
+        self.coverage_bounds.setText(self.bounds.text())
+        self.workspace_tabs.setCurrentWidget(self.coverage_page)
+        self.check_coverage()
 
     @Slot()
     def coverage_huntsville(self):

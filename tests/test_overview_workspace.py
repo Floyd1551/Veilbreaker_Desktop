@@ -150,6 +150,85 @@ class OverviewWorkspaceTests(unittest.TestCase):
             error.assert_called_once()
             self.assertIn('could not be opened', error.call_args.args[0])
 
+    def test_history_reports_corrupt_run_and_does_not_open_trashed_selection(self):
+        from veilbreaker.library import trash_run
+        store = core.VeilbreakerStore(self.config.db_path)
+        try:
+            store.db.execute('INSERT INTO runs VALUES (?,?,?,?,?,?,?,?)',
+                ('bad-history', '2026-11-03T00:00:00Z', 'Site', 'field_validation', '{invalid', '{}', None, None))
+            store.db.commit()
+        finally:
+            store.close()
+        self.window.refresh_history()
+        self.window.history.selectRow(0)
+        with patch.object(self.window, 'error') as error:
+            self.window.open_history()
+            self.assertIn('could not be opened', error.call_args.args[0])
+            trash_run(self.config, 'bad-history')
+            self.window.open_history()
+            self.assertIn('Trash', error.call_args.args[0])
+            self.assertIsNone(self.window.payload)
+
+    def test_history_and_startup_tolerate_non_object_saved_json(self):
+        from pathlib import Path
+        shapes = ('[]', 'null', '42', '"invalid object"')
+        store = core.VeilbreakerStore(self.config.db_path)
+        try:
+            for index, raw in enumerate(shapes):
+                folder = Path(self.temp.name) / f'artifacts-{index}'
+                folder.mkdir()
+                (folder / 'collection.json').write_text(raw, encoding='utf-8')
+                store.db.execute('INSERT INTO runs VALUES (?,?,?,?,?,?,?,?)',
+                    (f'invalid-{index}', '2026-11-03T00:00:00Z', 'Site',
+                     'field_validation', '{}', raw, str(folder), None))
+            store.db.commit()
+        finally:
+            store.close()
+        self.window.refresh_history()
+        self.assertEqual(self.window.history.rowCount(), len(shapes))
+        for row in range(self.window.history.rowCount()):
+            self.assertEqual(self.window.history.item(row, 4).text(), 'Unavailable')
+            self.assertEqual(self.window.history.item(row, 5).text(), 'Unavailable')
+        fresh = MainWindow(self.config)
+        try:
+            self.assertEqual(fresh.history.rowCount(), len(shapes))
+        finally:
+            fresh.close()
+
+    def test_bad_nested_evidence_restores_previously_displayed_run(self):
+        self.window.show_demo()
+        previous = self.window.payload
+        previous_caption = self.window.result_caption.text()
+        previous_summary = self.window.summary.toPlainText()
+        previous_metrics = self.window.metrics.rowCount()
+        report = dict(previous['report'], normalized_metrics=[])
+        row = {'run_id': 'bad-nested', 'site_id': 'Another site',
+               'metrics_json': '{}', 'report_json': json.dumps(report)}
+        with patch.object(self.window, 'error') as error:
+            self.window.display_saved_run(row)
+            error.assert_called_once()
+        self.assertIs(self.window.payload, previous)
+        self.assertEqual(self.window.result_caption.text(), previous_caption)
+        self.assertEqual(self.window.summary.toPlainText(), previous_summary)
+        self.assertEqual(self.window.metrics.rowCount(), previous_metrics)
+
+    def test_bad_first_run_clears_only_results_and_preserves_prepared_inputs(self):
+        from pathlib import Path
+        from veilbreaker.jobs import demo_payload
+        self.window.android_input = {'capture_id': 'prepared-input'}
+        self.window.metric_search.setText('latency')
+        (Path(self.temp.name) / 'sdr_summaries.json').write_text('[{}]', encoding='utf-8')
+        row = {'run_id': 'bad-sweep', 'site_id': 'Field', 'artifact_dir': self.temp.name,
+               'metrics_json': '{}', 'report_json': json.dumps(demo_payload()['report'])}
+        with patch.object(self.window, 'error') as error:
+            self.window.display_saved_run(row)
+            error.assert_called_once()
+        self.assertIsNone(self.window.payload)
+        self.assertFalse(self.window.sweep_selector.signalsBlocked())
+        self.assertEqual(self.window.findings.rowCount(), 0)
+        self.assertEqual(self.window.android_input['capture_id'], 'prepared-input')
+        self.assertEqual(self.window.metric_search.text(), 'latency')
+
 
 if __name__ == '__main__':
     unittest.main()
