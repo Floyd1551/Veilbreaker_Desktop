@@ -18,6 +18,32 @@ class RegionalPacksUITests(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
+    def test_check_search_area_runs_local_preview_with_exact_bounds(self):
+        from unittest.mock import patch
+        from veilbreaker.regional_packs_ui import _coverage_job
+        with tempfile.TemporaryDirectory() as folder:
+            dialog = RegionalPacksDialog(None, AppConfig(data_dir=folder))
+            try:
+                dialog.workspace_tabs.setCurrentIndex(1)
+                dialog.coverage_huntsville()
+                previous = dialog.coverage_bounds.text()
+                with patch.object(dialog, 'start_job') as start:
+                    dialog.bounds.setText('invalid')
+                    dialog.preview_search_area.click()
+                    start.assert_not_called()
+                    self.assertEqual(dialog.coverage_bounds.text(), previous)
+                    self.assertEqual(dialog.workspace_tabs.currentIndex(), 1)
+                    dialog.bounds.setText('-87.123456789, 34.3, -86.2, 35.2')
+                    dialog.preview_search_area.click()
+                    start.assert_called_once()
+                    job = start.call_args.args[0]
+                    self.assertIs(job.func, _coverage_job)
+                    self.assertEqual(job.args[2], [-87.123456789, 34.3, -86.2, 35.2])
+                    self.assertEqual(dialog.workspace_tabs.currentIndex(), 2)
+                    self.assertEqual(dialog.coverage_bounds.text(), dialog.bounds.text())
+            finally:
+                dialog.close()
+
     def test_conus_search_presets_and_moving_window_clear_old_results(self):
         with tempfile.TemporaryDirectory() as folder:
             dialog = RegionalPacksDialog(None, AppConfig(data_dir=folder))

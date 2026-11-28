@@ -1,0 +1,118 @@
+"""Offline keyboard navigation to existing workspaces, tools and references."""
+from PySide6.QtCore import QEvent, Qt
+from PySide6.QtWidgets import QDialog, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout, QLabel
+
+from .tool_registry import search_registry
+
+
+CONFIGURATION_KEYWORDS = {
+    'Network': 'targets iperf iperf3 throughput server ping dns',
+    'Cellular': 'serial modem port baud adapter',
+    'Starlink': 'dish endpoint satellite grpcurl',
+    'HackRF': 'hackrf sdr device serial executable sweep path',
+    'RF receiver': 'hackrf sdr discover sweep preset capture gain bin width',
+    'Readiness': 'diagnostic prerequisites doctor serial ports drivers self-test',
+    'Offline data': 'regional terrain structure tower packs',
+}
+
+
+class CommandPalette(QDialog):
+    """Search only actions that are available locally; opening does not collect data."""
+
+    def __init__(self, window):
+        super().__init__(window)
+        self.window = window
+        sections = window.configuration_tabs
+        self.sections = {sections.tabText(i): sections.widget(i) for i in range(sections.count())}
+        connections = window.settings_tabs
+        self.connections = {connections.tabText(i): connections.widget(i) for i in range(connections.count())}
+        self.setWindowTitle('Search Veilbreaker')
+        self.resize(640, 480)
+        layout = QVBoxLayout(self)
+        heading = QLabel('Search workspaces, configuration, tools and references')
+        heading.setWordWrap(True)
+        layout.addWidget(heading)
+        self.search = QLineEdit()
+        self.search.setAccessibleName(heading.text())
+        self.search.setPlaceholderText('Try evidence, iperf, terrain packs, n77 or Fresnel')
+        self.search.setClearButtonEnabled(True)
+        self.search.installEventFilter(self)
+        layout.addWidget(self.search)
+        self.results = QListWidget()
+        self.results.setAccessibleName('Search results')
+        layout.addWidget(self.results, 1)
+        self.notice = QLabel()
+        self.notice.setObjectName('muted')
+        self.notice.setWordWrap(True)
+        layout.addWidget(self.notice)
+        self.search.textChanged.connect(self.refresh)
+        self.search.returnPressed.connect(self.activate_current)
+        self.results.itemActivated.connect(lambda *_: self.activate_current())
+        self.refresh()
+
+    def eventFilter(self, obj, event):
+        if obj is self.search and event.type() == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_Down and self.results.count():
+            self.results.setFocus()
+            return True
+        return super().eventFilter(obj, event)
+
+    def refresh(self, *_):
+        query = self.search.text().strip()
+        tokens = tuple(query.casefold().split())
+        self.results.clear()
+        for index in range(self.window.nav.count()):
+            title = self.window.nav.item(index).text()
+            if all(token in title.casefold() for token in tokens):
+                item = QListWidgetItem(f'{title}  ·  Workspace')
+                item.setIcon(self.window.nav.item(index).icon())
+                item.setData(Qt.ItemDataRole.UserRole, ('workspace', index))
+                self.results.addItem(item)
+        for name, keywords in CONFIGURATION_KEYWORDS.items():
+            is_connection = name in self.connections
+            if not is_connection and name not in self.sections:
+                continue
+            title = f'{name} connection settings' if is_connection else name
+            terms = f'{title} configuration {keywords}'.casefold()
+            if all(token in terms for token in tokens):
+                item = QListWidgetItem(f'{title}  ·  Configuration')
+                item.setData(Qt.ItemDataRole.UserRole, ('configuration', name))
+                self.results.addItem(item)
+        matches = search_registry(self.window.toolbox_page.records, query)
+        if tokens:
+            # Direct names and keywords rank above mentions buried in a reference article.
+            matches = sorted(matches, key=lambda record: (
+                record.title.casefold() != query.casefold(),
+                not all(token in record.title.casefold() for token in tokens),
+                query.casefold() not in (keyword.casefold() for keyword in record.keywords),
+            ))
+        for record in matches[:60]:
+            item = QListWidgetItem(f'{record.title}  ·  {record.category} {record.kind}')
+            item.setToolTip(record.description)
+            item.setData(Qt.ItemDataRole.UserRole, ('tool', record.record_id))
+            self.results.addItem(item)
+        if self.results.count():
+            self.results.setCurrentRow(0)
+            self.notice.setText('Enter opens the selected result. Use the down arrow to browse.' +
+                                (' Refine your search to see more results.' if len(matches) > 60 else ''))
+        else:
+            self.notice.setText('No matching results.')
+
+    def activate_current(self):
+        item = self.results.currentItem()
+        if item is None:
+            return
+        kind, target = item.data(Qt.ItemDataRole.UserRole)
+        self.accept()
+        if kind == 'workspace':
+            self.window.nav.setCurrentRow(target)
+        elif kind == 'configuration':
+            self.window.nav.setCurrentRow(4)
+            if target in self.connections:
+                self.window.configuration_tabs.setCurrentWidget(self.sections['Connections'])
+                self.window.settings_tabs.setCurrentWidget(self.connections[target])
+            else:
+                self.window.configuration_tabs.setCurrentWidget(self.sections[target])
+            self.window.pages.currentWidget().verticalScrollBar().setValue(0)
+        elif kind == 'tool':
+            self.window.nav.setCurrentRow(5)
+            self.window.toolbox_page.open_record_tab(target)

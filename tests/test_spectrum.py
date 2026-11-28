@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QUrl
 from PySide6.QtTest import QTest
 from veilbreaker import core
 from veilbreaker.gui import MainWindow
@@ -59,6 +59,32 @@ class SpectrumTests(unittest.TestCase):
             window.band_plan_dialog.search.setText('Wi-Fi 2.4 GHz Channel 1 (')
             self.assertEqual(window.band_plan_dialog.table.rowCount(), 1)
             window.band_plan_dialog.close()
+            window.close()
+
+    def test_report_and_band_plan_find_spectrum_after_tab_reordering(self):
+        with tempfile.TemporaryDirectory() as folder:
+            csv = Path(folder) / 'sweep.csv'
+            csv.write_text('d,t,2400000000,2404000000,1000000,4,-60,-61,-62,-63\n')
+            window = MainWindow(core.AppConfig(data_dir=folder))
+            payload = demo_payload()
+            payload['sweeps'] = [{'csv_path': str(csv), 'label': 'test', 'min_mhz': 2400,
+                                  'max_mhz': 2404, 'bin_width_hz': 1000000}]
+            window.display_payload(payload)
+            spectrum = window.spectrum_panel
+            window.tabs.removeTab(window.tabs.indexOf(spectrum))
+            window.tabs.addTab(spectrum, 'Spectrum')
+            window.sdr_report_data = {'ranges': [{'strongest_bins': [
+                {'frequency_mhz': 2401.5, 'maximum_db': -60, 'median_db': -65, 'expected_uses': []}],
+                'band_summaries': [{'inspected_min_mhz': 2400, 'inspected_max_mhz': 2403}]}]}
+            for url in ('sdr-bin:0:0', 'sdr-band:0:0'):
+                window.tabs.setCurrentIndex(0)
+                window.inspect_sdr_bin(QUrl(url))
+                self.assertIs(window.tabs.currentWidget(), spectrum)
+            window.open_band_plan()
+            with patch.object(window.band_plan_dialog, 'selected_bounds', return_value=(2400, 2403)):
+                window.tabs.setCurrentIndex(0)
+                window.band_plan_dialog.focus_selected()
+            self.assertIs(window.tabs.currentWidget(), spectrum)
             window.close()
 
     def test_zoom_pan_reset_and_readout(self):

@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 
-from PySide6.QtCore import Qt, QSize, QProcess, QTimer, QUrl
+from PySide6.QtCore import Qt, QSize, QProcess, QSignalBlocker, QTimer, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QIcon, QFontDatabase, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QFrame,
@@ -188,6 +188,9 @@ class MainWindow(QMainWindow):
             action = navigation.addAction(title, lambda checked=False, i=index: self.nav.setCurrentRow(i))
             action.setIcon(self.nav.item(index).icon())
             action.setShortcut(QKeySequence(f"Alt+{index + 1}"))
+        navigation.addSeparator()
+        search_action = navigation.addAction("Search Veilbreaker…", self.open_command_palette)
+        search_action.setShortcut(QKeySequence("Ctrl+K"))
         rail.addWidget(self.nav)
         rail.addWidget(label("FIELD WORKSPACE", "eyebrow"))
         rail.addWidget(label("Evidence first.\nExplain every conclusion.", "muted"))
@@ -247,6 +250,14 @@ class MainWindow(QMainWindow):
         self.overview_panel = OverviewWorkspace(self)
         self.add_scroll_page(self.overview_panel)
 
+    def open_command_palette(self):
+        from .command_palette import CommandPalette
+        if not hasattr(self, 'command_palette'):
+            self.command_palette = CommandPalette(self)
+        self.command_palette.search.clear()
+        self.command_palette.open()
+        self.command_palette.search.setFocus()
+
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self.update_navigation()
@@ -274,7 +285,7 @@ class MainWindow(QMainWindow):
         self.pages.addWidget(scroll)
 
     def compact_diagnostics(self, index):
-        compact = index in (6, 8)
+        compact = self.tabs.widget(index) in (self.spectrum_panel, self.sdr_report_panel)
         self.show_setup.blockSignals(True)
         self.show_setup.setChecked(not compact and not bool(self.payload))
         self.show_setup.blockSignals(False)
@@ -575,6 +586,7 @@ class MainWindow(QMainWindow):
                             ("Metrics", metrics_panel), ("Collection notes", self.notes), ("Spectrum", spectrum_panel), ("Collection", self.collection_table)]:
             self.tabs.addTab(panel, name)
         sdr_panel = QWidget()
+        self.sdr_report_panel = sdr_panel
         sdr_layout = QVBoxLayout(sdr_panel)
         from .report_viewer import OfflineReportBrowser
         self.sdr_report_view = OfflineReportBrowser()
@@ -1160,15 +1172,25 @@ class MainWindow(QMainWindow):
     def clear_workspace(self):
         if getattr(self, 'workspace_busy', False) or self.process is not None:
             return
-        self.payload = None
         self.last_run_request = None
         self.clear_android_input()
         self.android_input_caption = ''
+        self.metric_search.clear()
+        self._clear_result_views()
+        self.retry_button.setEnabled(False)
+        self.retry_button.hide()
+        self.progress.hide()
+        for name in ('spectrum_dialog', 'comparison_dialog'):
+            dialog = getattr(self, name, None)
+            if dialog: dialog.close()
+        self.statusBar().showMessage('Workspace cleared. Saved tests and reports are unchanged.')
+
+    def _clear_result_views(self):
+        self.payload = None
         for view in (self.hypotheses, self.findings, self.next_tests, self.collection_table, self.metrics):
             view.setRowCount(0)
         for view in (self.summary, self.notes, self.followup_details):
             view.clear()
-        self.metric_search.clear()
         self.filter_metrics()
         self.result_caption.setText('Workspace clear. Run a diagnostic or open a saved test.')
         for item in self.stat_labels:
@@ -1181,14 +1203,8 @@ class MainWindow(QMainWindow):
         self.cellular_report_view.setHtml('<p>No Android cellular evidence loaded.</p>')
         self.location_report_view.setHtml('<p>No location evidence loaded.</p>')
         self.select_followup()
-        for control in (self.export_button, self.view_report_button, self.retry_button, self.map_button):
+        for control in (self.export_button, self.view_report_button, self.map_button):
             control.setEnabled(False)
-        self.retry_button.hide()
-        self.progress.hide()
-        for name in ('spectrum_dialog', 'comparison_dialog'):
-            dialog = getattr(self, name, None)
-            if dialog: dialog.close()
-        self.statusBar().showMessage('Workspace cleared. Saved tests and reports are unchanged.')
 
     def display_payload(self, payload):
         self.payload = payload
@@ -1226,11 +1242,10 @@ class MainWindow(QMainWindow):
         self.export_button.setEnabled(bool(payload.get("evidence_zip")))
         self.view_report_button.setEnabled(bool(payload.get("evidence_zip") or payload.get("artifact_dir")))
         self.map_button.setEnabled(bool(payload.get("run_id")))
-        self.sweep_selector.blockSignals(True)
-        self.sweep_selector.clear()
-        for sweep in payload.get("sweeps", []):
-            self.sweep_selector.addItem(sweep["label"], sweep)
-        self.sweep_selector.blockSignals(False)
+        with QSignalBlocker(self.sweep_selector):
+            self.sweep_selector.clear()
+            for sweep in payload.get("sweeps", []):
+                self.sweep_selector.addItem(sweep["label"], sweep)
         self.select_sweep()
         self.refresh_sdr_report()
         from .cellular_report import build_report, report_html as cellular_html
@@ -1401,7 +1416,7 @@ class MainWindow(QMainWindow):
                 self.sweep_selector.setCurrentIndex(range_index)
                 if self.spectrum.points:
                     self.spectrum.set_bounds(band['inspected_min_mhz'], band['inspected_max_mhz'])
-                    self.tabs.setCurrentIndex(6)
+                    self.tabs.setCurrentWidget(self.spectrum_panel)
                 return
             point = self.sdr_report_data['ranges'][range_index]['strongest_bins'][rank]
         except (ValueError, IndexError, KeyError, AttributeError):
@@ -1416,7 +1431,7 @@ class MainWindow(QMainWindow):
         view.set_bounds(frequency-span/2, frequency+span/2)
         view.cursor = min(view.points, key=lambda sample: abs(sample[0]-frequency))
         view.inspected.emit(f"{frequency:.3f} MHz • Maximum {point['maximum_db']:.1f} relative dB • Median {point['median_db']:.1f} relative dB • Reference: " + ('; '.join(point['expected_uses']) or 'No reference entry'))
-        self.tabs.setCurrentIndex(6)
+        self.tabs.setCurrentWidget(self.spectrum_panel)
         view.update()
 
     def export_sdr_report(self, format):
@@ -1483,10 +1498,17 @@ class MainWindow(QMainWindow):
             collection='Not recorded'
             try:
                 folder=Path(row['artifact_dir'] or self.config.artifacts_dir/row['run_id'])
-                collection=json.loads((folder/'collection.json').read_text(encoding='utf-8')).get('status','Not recorded')
-            except (OSError,ValueError,TypeError): pass
-            try: assessment=json.loads(row['report_json']).get('status','Not assessed')
-            except (ValueError,TypeError): assessment='Unavailable'
+                saved_collection = json.loads((folder/'collection.json').read_text(encoding='utf-8'))
+                collection = saved_collection.get('status', 'Not recorded') if isinstance(saved_collection, dict) else 'Unavailable'
+            except OSError:
+                pass
+            except (ValueError, TypeError):
+                collection = 'Unavailable'
+            try:
+                saved_report = json.loads(row['report_json'])
+                assessment = saved_report.get('status', 'Not assessed') if isinstance(saved_report, dict) else 'Unavailable'
+            except (ValueError, TypeError):
+                assessment = 'Unavailable'
             history_values.append([row['run_id'],row['ts_utc'],row['site_id'],row['scenario'],collection,assessment,', '.join(links.get(row['run_id'],[])) or 'Standalone',row['note'] or ''])
         fill(self.history, history_values)
         self.history_previous.setEnabled(self.history_offset > 0)
@@ -1579,7 +1601,7 @@ class MainWindow(QMainWindow):
         if not row:
             self.statusBar().showMessage("Select a saved run first.")
             return
-        self.display_saved_run(row)
+        self.open_map_run(row['run_id'])
 
     def open_report_file(self):
         path, _ = QFileDialog.getOpenFileName(self, 'Open saved report', str(self.config.reports_dir), 'Reports and evidence (*.html *.htm *.zip)')
@@ -1608,12 +1630,15 @@ class MainWindow(QMainWindow):
             store = core.VeilbreakerStore(self.config.db_path)
             try:
                 row = store.get_run(run_id)
-                if row: self.display_saved_run(dict(row))
-                else: self.error('This diagnostic is unavailable or in Trash.')
             finally:
                 store.close()
         except (OSError, ValueError, TypeError, KeyError, sqlite3.Error):
             self.error('This saved diagnostic could not be opened. Its evidence may be incomplete or unreadable.')
+            return
+        if row is None:
+            self.error('This diagnostic is unavailable or in Trash.')
+            return
+        self.display_saved_run(dict(row))
 
     def show_map(self, model):
         from .map_ui import MapWindow
@@ -1637,6 +1662,22 @@ class MainWindow(QMainWindow):
         self.show_report_file(Path(pack) if pack and Path(pack).exists() else Path(folder))
 
     def display_saved_run(self, row):
+        previous = self.payload
+        try:
+            payload = self._read_saved_payload(row)
+            self.display_payload(payload)
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, OverflowError, RecursionError):
+            # Nested report fields can fail after rendering has already changed some views.
+            if self.payload is not previous:
+                if previous is None:
+                    self._clear_result_views()
+                else:
+                    self.display_payload(previous)
+            self.error('This saved diagnostic could not be opened. Its evidence may be incomplete or unreadable.')
+            return
+        self.nav.setCurrentRow(1)
+
+    def _read_saved_payload(self, row):
         pack = self.config.reports_dir / f"{row['run_id']}_evidence.zip"
         notes = Path(row["artifact_dir"]) / "collector_notes.txt" if row.get("artifact_dir") else None
         sweep_file = Path(row["artifact_dir"]) / "sdr_summaries.json" if row.get("artifact_dir") else None
@@ -1647,13 +1688,17 @@ class MainWindow(QMainWindow):
                 collection = json.loads(collection_file.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 self.error("Saved collection details could not be read. The diagnostic report is still available.")
-        self.display_payload({"collection": collection, "report": json.loads(row["report_json"]), "metrics": json.loads(row["metrics_json"]),
-                              "run_id": row["run_id"], "site_id": row["site_id"],
-                              "artifact_dir": row.get("artifact_dir"),
-                              "notes": notes.read_text(encoding="utf-8", errors="replace").splitlines() if notes and notes.exists() else [],
-                              "evidence_zip": str(pack) if pack.exists() else None,
-                              "sweeps": json.loads(sweep_file.read_text(encoding="utf-8")) if sweep_file and sweep_file.exists() else []})
-        self.nav.setCurrentRow(1)
+        report = json.loads(row["report_json"])
+        metrics = json.loads(row["metrics_json"])
+        if not isinstance(report, dict) or not isinstance(metrics, dict):
+            raise ValueError("Expected a saved report and metrics object.")
+        return {
+            "collection": collection, "report": report, "metrics": metrics,
+            "run_id": row["run_id"], "site_id": row["site_id"], "artifact_dir": row.get("artifact_dir"),
+            "notes": notes.read_text(encoding="utf-8", errors="replace").splitlines() if notes and notes.exists() else [],
+            "evidence_zip": str(pack) if pack.exists() else None,
+            "sweeps": json.loads(sweep_file.read_text(encoding="utf-8")) if sweep_file and sweep_file.exists() else [],
+        }
 
     def compare_history(self):
         row = self.selected_run()

@@ -323,7 +323,7 @@ def _run_session(config, path, session, progress, *, android_live=None, cancelle
     return {"survey": read_session(config, path), "survey_path": str(path), "evidence_zip": str(bundle)}
 
 
-def read_session(config, path):
+def read_session(config, path, *, include_trashed=True):
     session = json.loads(Path(path).read_text(encoding="utf-8"))
     if session.get("schema_version") != 1:
         raise ValueError("Unsupported survey format")
@@ -333,6 +333,10 @@ def read_session(config, path):
         session["status"] = "interrupted"
     store = core.VeilbreakerStore(config.db_path)
     try:
+        if not include_trashed and store.db.execute(
+            "SELECT 1 FROM trash_entries WHERE kind = 'survey' AND item_id = ?", (session['survey_id'],)
+        ).fetchone():
+            raise ValueError('Restore this survey from Trash before opening it.')
         for step in session["steps"]:
             row = store.get_run(step["run_id"])
             step["metrics"] = {}
