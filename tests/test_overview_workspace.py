@@ -108,6 +108,30 @@ class OverviewWorkspaceTests(unittest.TestCase):
         self.assertEqual(self.window.nav.currentRow(), 1)
         self.assertIsNotNone(self.window.payload)
 
+    def test_quick_links_open_their_targets(self):
+        window = self.window
+        links = window.overview_panel.quick_links
+        tools = window.toolbox_page.workspace_tabs
+        self.assertEqual(set(links), {'Field calculators', 'Spectrum inspector', 'Cellular channels',
+                                      'Readiness check', 'Offline data packs', 'Evidence history'})
+        with patch.object(window, 'start_job') as start_job:
+            for title, workspace, check in (
+                ('Field calculators', 'Tools', lambda: self.assertIs(tools.currentWidget(), window.toolbox_page.calculators)),
+                ('Spectrum inspector', 'Investigate', lambda: self.assertIs(window.tabs.currentWidget(), window.spectrum_panel)),
+                ('Cellular channels', 'Tools', lambda: self.assertEqual(tools.tabText(tools.currentIndex()), 'Cellular channels')),
+                ('Readiness check', 'Configuration', lambda: self.assertEqual(
+                    window.configuration_tabs.tabText(window.configuration_tabs.currentIndex()), 'Readiness')),
+                ('Offline data packs', 'Configuration', lambda: self.assertEqual(
+                    window.configuration_tabs.tabText(window.configuration_tabs.currentIndex()), 'Offline data')),
+                ('Evidence history', 'Evidence', lambda: None),
+            ):
+                with self.subTest(title=title):
+                    window.show_workspace('Overview')
+                    links[title].click()
+                    self.assertEqual(window.nav.currentItem().text(), workspace)
+                    check()
+            start_job.assert_not_called()
+
     def test_recent_evidence_opens_selected_run_independent_of_history_filter(self):
         store = core.VeilbreakerStore(self.config.db_path)
         try:
