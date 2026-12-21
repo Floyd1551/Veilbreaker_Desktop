@@ -12,7 +12,7 @@ Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest
 
 ## 2026-12-21 (night) — Claude: reconciliation with Codex's handoff
 
-**Source:** the owner gave Claude Codex's `HANDOFF.md`, `PERMISSIONS.md`, `PROJECT_STATE.md` and `FEATURE_MATRIX.md` (prepared 2026-12-20). `PROJECT_STATE.md` confirms they sit uncommitted in Codex's Windows checkout. `AGENTS.md`, `CLAUDE.md`, `docs/handoff/*` (including `CLAUDE_REVIEW.md`) and `docs/planning/MOBILE_MASTER_DIRECTIVE.md` have not reached Claude and are not on GitHub. None of Codex's documents are committed on this branch: they are Codex's lane, and their links would break without the rest. Nothing in `PERMISSIONS.md` changes Claude's lane. Claude has not built, installed, released, rewritten history or operated hardware.
+**Source:** the owner gave Claude Codex's `HANDOFF.md`, `PERMISSIONS.md`, `PROJECT_STATE.md` and `FEATURE_MATRIX.md` (prepared 2026-12-20). `PROJECT_STATE.md` confirms they sit uncommitted in Codex's Windows checkout. `AGENTS.md`, `CLAUDE.md`, `docs/handoff/*` (including `CLAUDE_REVIEW.md`) and `docs/planning/MOBILE_MASTER_DIRECTIVE.md` have not reached Claude and are not on GitHub. At the owner's instruction the four supplied documents were committed verbatim at the repository root (`7c07b25`). Their links to the missing files stay broken until those arrive. Nothing in `PERMISSIONS.md` changes Claude's lane. Claude has not built, installed, released, rewritten history or operated hardware.
 
 **Codex's snapshot versus this branch.** Codex reviewed the candidate as eight commits ending `643b313`. Since then the branch has added the collector work in the evening entry above and the commits below. It is still unmerged. Codex's findings, by status:
 
@@ -35,7 +35,7 @@ Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest
 
 **Possible conflict:** Codex records an owner edit (`SA34Ez`) to the FSPL line of `docs/planning/PROGRESS_CHECKLIST.md` in its local checkout. This branch also edited that file in `643b313`. Whoever integrates should merge the two by hand.
 
-**Ownership declaration (per Codex's handoff):** base `f4f1c68`. Claude's lane remains the files listed for the candidate plus `android_import.py` and `android_usb.py` (text only), and the new tests `test_starlink_collector.py`, `test_hackrf_failures.py`, `test_windows_collectors.py`, `test_json_adapter.py` and `test_ping_parsing.py`. No capture-contract, Mobile, version or release-script change. Claude has not started any of Codex's tasks B–F. The owner chooses.
+**Ownership declaration (per Codex's handoff):** base `f4f1c68`. Claude's lane remains the files listed for the candidate plus `android_import.py` and `android_usb.py` (text only), and the new tests `test_starlink_collector.py`, `test_hackrf_failures.py`, `test_windows_collectors.py`, `test_json_adapter.py` and `test_ping_parsing.py`. No capture-contract, Mobile, version or release-script change. The owner then assigned **task B (independent calculator accuracy audit)** to Claude. Ownership: test modules only (`tests/test_rf_accuracy.py`, `tests/test_engineering_tools.py`, new `tests/test_inspector_accuracy.py`) plus an audit note appended to `docs/rf-calculator-accuracy.md`. No calculator, registry or GUI change in the first pass. Discrepancies are documented before any formula is changed.
 
 ## 2026-12-21 (evening) — Claude: collector honesty fixes after items 1–7
 
