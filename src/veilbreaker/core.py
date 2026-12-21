@@ -3118,13 +3118,17 @@ class StarlinkCollector(Collector):
         down_bps = self._as_float(st.get("downlink_throughput_bps"))
         up_bps = self._as_float(st.get("uplink_throughput_bps"))
 
+        # UNKNOWN is not evidence of a terminal fault: registration stays unknown (None).
+        registered = None if state == "UNKNOWN" else state == "CONNECTED"
+        basis = st.get("state_basis") or ("reported" if st.get("state") else "unavailable")
         out: Dict[str, Any] = {
             "satellite_provider": "starlink",
             "satellite_terminal_type": "starlink_user_terminal",
             "starlink_backend": backend,
             "starlink_target": self.target,
             "starlink_state": state,
-            "satellite_registered": state == "CONNECTED",
+            "starlink_state_basis": basis,
+            "satellite_registered": registered,
         }
 
         simple_map = {
@@ -3228,18 +3232,27 @@ class StarlinkCollector(Collector):
 
         state = body.get("state")
         outage = body.get("outage") if isinstance(body.get("outage"), Mapping) else None
-        if not state:
-            if outage and outage.get("cause"):
-                cause = str(outage.get("cause")).upper()
-                state = "SEARCHING" if cause == "NO_SCHEDULE" else cause
-            else:
-                state = "CONNECTED"
+        # Newer firmware omits "state"; the absence of an outage then implies CONNECTED,
+        # but only for a body that is recognisably a dish status, and it is labelled inferred.
+        recognised = any(key in body for key in (
+            "device_info", "device_state", "pop_ping_latency_ms", "pop_ping_drop_rate", "obstruction_stats"))
+        if state:
+            basis = "reported"
+        elif outage and outage.get("cause"):
+            cause = str(outage.get("cause")).upper()
+            state = "SEARCHING" if cause == "NO_SCHEDULE" else cause
+            basis = "reported_outage"
+        elif recognised:
+            state, basis = "CONNECTED", "inferred_no_outage"
+        else:
+            state, basis = None, "unrecognised"
 
         status = {
             "id": device_info.get("id"),
             "hardware_version": device_info.get("hardware_version"),
             "software_version": device_info.get("software_version"),
             "state": state,
+            "state_basis": basis,
             "uptime": device_state.get("uptime_s"),
             "seconds_to_first_nonempty_slot": body.get("seconds_to_first_nonempty_slot"),
             "pop_ping_drop_rate": body.get("pop_ping_drop_rate"),
@@ -3268,6 +3281,8 @@ class StarlinkCollector(Collector):
             self.target, self.SERVICE,
         ]
         result = run_command(argv, self.config.timeout_s)
+        if result.timed_out:
+            return {}, [f"grpcurl Starlink status timed out after {self.config.timeout_s:g} s at {self.target}"]
         if result.returncode != 0:
             detail = (result.stderr or result.stdout).strip()
             return {}, [f"grpcurl Starlink status failed rc={result.returncode}: {detail}"]
@@ -3276,7 +3291,12 @@ class StarlinkCollector(Collector):
         except Exception as exc:
             return {}, [f"grpcurl returned non-JSON Starlink status: {exc}"]
         status, alerts = self._status_from_grpcurl_json(raw)
-        return self._canonicalize(status, alerts, {}, backend="grpcurl-reflection"), []
+        notes: List[str] = []
+        if status["state_basis"] == "inferred_no_outage":
+            notes.append("Starlink status has no state field; CONNECTED is inferred from the absence of an outage.")
+        elif status["state_basis"] == "unrecognised":
+            notes.append("Starlink status response not recognised; terminal state and registration remain unknown.")
+        return self._canonicalize(status, alerts, {}, backend="grpcurl-reflection"), notes
 
     def collect(self) -> Tuple[Dict[str, Any], List[str]]:
         backend = self._choose_backend()
