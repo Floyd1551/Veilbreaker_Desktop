@@ -4425,6 +4425,11 @@ class ProfessionalVeilbreakerEngine(VeilbreakerLogicEngine):
 # REPORTING / EVIDENCE PACKS
 # =============================================================================
 
+SCORE_NOTICE = ("Scores rank competing hypotheses from heuristic evidence weights. They are not calibrated "
+                "probabilities or proof of cause. Review the supporting and contradicting evidence and the "
+                "collector notes before acting.")
+
+
 def render_professional_console(report: DiagnosticReport, metadata: Optional[Mapping[str, Any]] = None) -> str:
     metadata = dict(metadata or {})
     lines: List[str] = []
@@ -4436,7 +4441,7 @@ def render_professional_console(report: DiagnosticReport, metadata: Optional[Map
         lines.append("-")
     lines += [f"[+] {x}" for x in report.summary]
 
-    lines += ["", "LIKELY CAUSES", "-" * 88]
+    lines += ["", "RANKED HYPOTHESES", "-" * 88, SCORE_NOTICE, ""]
     if not report.hypotheses:
         lines.append("No defensible root-cause hypothesis can be ranked from the available evidence.")
     else:
@@ -4459,7 +4464,7 @@ def render_professional_console(report: DiagnosticReport, metadata: Optional[Map
                 f"  Seen : {f.observation}",
                 f"  Means: {f.interpretation}",
                 f"  Next : {f.recommendation}",
-                f"  Confidence: {f.confidence:.0%}",
+                f"  Heuristic score: {f.confidence:.0%}",
                 "",
             ]
 
@@ -4481,16 +4486,21 @@ def render_professional_console(report: DiagnosticReport, metadata: Optional[Map
 def report_to_html(report: DiagnosticReport, metadata: Mapping[str, Any]) -> str:
     def esc(x: Any) -> str:
         return html.escape(str(x))
+    def evidence_list(h: Hypothesis) -> str:
+        items = "".join(
+            f"<li>{'Supports' if ev.direction == Direction.SUPPORT else 'Contradicts'}: {esc(ev.statement)}</li>"
+            for ev in h.evidence)
+        return f"<ul class='evidence'>{items}</ul>" if items else ""
     hyp_rows = "".join(
-        f"<tr><td>{i}</td><td>{esc(h.title)}</td><td>{h.confidence:.0%}</td><td>{esc(h.status)}</td></tr>"
+        f"<tr><td>{i}</td><td>{esc(h.title)}{evidence_list(h)}</td><td>{h.confidence:.0%}</td><td>{esc(h.status)}</td></tr>"
         for i, h in enumerate(report.hypotheses[:8], 1)
-    )
+    ) or "<tr><td colspan='4'>No defensible hypothesis can be ranked from the available evidence.</td></tr>"
     finding_blocks = "".join(
         f"<section><h3>{esc(f.severity.value.upper())}: {esc(f.title)}</h3>"
         f"<p><b>Observed:</b> {esc(f.observation)}</p>"
         f"<p><b>Interpretation:</b> {esc(f.interpretation)}</p>"
         f"<p><b>Action:</b> {esc(f.recommendation)}</p>"
-        f"<p><b>Confidence:</b> {f.confidence:.0%}</p></section>"
+        f"<p><b>Heuristic score:</b> {f.confidence:.0%}</p></section>"
         for f in report.findings
     )
     test_blocks = "".join(
@@ -4507,9 +4517,9 @@ def report_to_html(report: DiagnosticReport, metadata: Mapping[str, Any]) -> str
     if locations:
         cellular_section += location_html(locations, fragment=True)
     return f"""<!doctype html><html><head><meta charset='utf-8'><title>Veilbreaker {esc(metadata.get('run_id',''))}</title>
-<style>body{{font-family:system-ui,-apple-system,sans-serif;max-width:1100px;margin:40px auto;padding:0 20px;color:#13202b}}h1{{margin-bottom:0}}.muted{{color:#617181}}table{{border-collapse:collapse;width:100%}}td,th{{border-bottom:1px solid #ddd;padding:9px;text-align:left}}section{{border-left:4px solid #778899;padding-left:14px;margin:20px 0}}code{{background:#eef2f4;padding:2px 5px}}</style></head><body>
+<style>body{{font-family:system-ui,-apple-system,sans-serif;max-width:1100px;margin:40px auto;padding:0 20px;color:#13202b}}h1{{margin-bottom:0}}.muted{{color:#617181}}table{{border-collapse:collapse;width:100%}}td,th{{border-bottom:1px solid #ddd;padding:9px;text-align:left}}section{{border-left:4px solid #778899;padding-left:14px;margin:20px 0}}code{{background:#eef2f4;padding:2px 5px}}.evidence{{margin:6px 0 0;padding-left:18px;color:#3d4d5c;font-size:.92em}}.notice{{background:#f3f6f8;border-left:4px solid #2a8f99;padding:10px 14px}}</style></head><body>
 <h1>Veilbreaker Field Diagnostic Report</h1><p class='muted'>Run {esc(metadata.get('run_id'))} · Site {esc(metadata.get('site_id'))} · {esc(metadata.get('timestamp'))}</p>
-<h2>Assessment</h2><ul>{summaries}</ul>{cellular_section}<h2>Likely causes</h2><table><tr><th>#</th><th>Hypothesis</th><th>Score</th><th>Status</th></tr>{hyp_rows}</table>
+<h2>Assessment</h2><ul>{summaries}</ul>{cellular_section}<h2>Ranked hypotheses</h2><p class='notice'>{esc(SCORE_NOTICE)}</p><table><tr><th>#</th><th>Hypothesis and evidence</th><th>Heuristic score</th><th>Status</th></tr>{hyp_rows}</table>
 <h2>Findings</h2>{finding_blocks}<h2>Next best tests</h2><ol>{test_blocks}</ol></body></html>"""
 
 

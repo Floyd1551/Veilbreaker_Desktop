@@ -1215,7 +1215,7 @@ class MainWindow(QMainWindow):
             item.setText(str(value))
         status_color = {"critical": "#ff8585", "impaired": "#ffb36b", "degraded": "#f3d27a", "healthy": "#6be0ca", "unknown": "#a8b8cc"}.get(report["status"].lower(), "#a8b8cc")
         self.stat_labels[-1].setStyleSheet(f"color: {status_color};")
-        self.summary.setPlainText("\n\n".join(readable_text(line) for line in report["summary"]) + "\n\nScores rank competing hypotheses; they are not calibrated probabilities. Review evidence and collector notes before acting.")
+        self.summary.setPlainText("\n\n".join(readable_text(line) for line in report["summary"]) + "\n\n" + core.SCORE_NOTICE)
         fill(self.hypotheses, [[h["title"], f"{h['confidence']:.0%}", h["status"],
                                "\n".join(f"{e['direction']}: {e['statement']}" for e in h["evidence"])] for h in report["hypotheses"]])
         fill(self.findings, [[f["severity"], f["title"], f["observation"], f["recommendation"]] for f in report["findings"]])
