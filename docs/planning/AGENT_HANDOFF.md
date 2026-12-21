@@ -12,7 +12,7 @@ Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest
 
 ## 2026-12-21 (handoff) — Claude: approved plan items 1–7 delivered
 
-**Control:** Claude is handing development back. Nothing is in progress and there is no uncommitted work. Branch `claude/sleepy-maxwell-cb546k` is 8 commits ahead of `main` (`f4f1c68`). CI run 50734232356 is green on both platforms. **The branch has not been merged.** It needs the owner's approval to fast-forward `main`.
+**Control:** Claude is handing development back. Nothing is in progress and there is no uncommitted work. Branch `claude/sleepy-maxwell-cb546k` is 10 commits ahead of `main` (`f4f1c68`). CI run 50734232356 is green on both platforms for `643b313`; the later commits change documentation only. **The branch has not been merged.** It needs the owner's approval to fast-forward `main`.
 
 **Delivered (one commit each)**
 
