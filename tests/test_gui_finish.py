@@ -111,7 +111,9 @@ class InvestigateSectionTests(GuiFinishBase):
         self.window.focus_search()
         QTest.qWait(20)
         self.assertEqual(self.window.tabs.tabText(self.window.tabs.currentIndex()), 'Metrics')
-        self.assertTrue(self.window.metric_search.hasFocus())
+        # focusWidget is the child that gets focus whenever the window is active; hasFocus
+        # also depends on the window manager activating the window (not so under bare xvfb).
+        self.assertIs(self.window.focusWidget(), self.window.metric_search)
 
     def test_workflow_steps_are_a_flat_guide(self):
         strip = self.window.workflow_strip
@@ -195,6 +197,30 @@ class ToolsBrowserTests(GuiFinishBase):
             with self.subTest(record=record_id):
                 page.activate_record(record_id)
                 self.assertIs(page.workspace_tabs.currentWidget(), panel)
+
+
+class CompactSectionTests(GuiFinishBase):
+    size = (760, 640)
+
+    def test_section_lists_become_pickers_below_the_sidebar_breakpoint(self):
+        for navigator in (self.window.tabs, self.window.configuration_tabs):
+            with self.subTest(navigator=navigator.accessibleName()):
+                # Pages other than the current one are hidden, so check each widget's own flag.
+                self.assertTrue(navigator.section_list.isHidden())
+                self.assertFalse(navigator.section_picker.isHidden())
+        self.window.resize(1280, 900)
+        QTest.qWait(30)
+        for navigator in (self.window.tabs, self.window.configuration_tabs):
+            self.assertFalse(navigator.section_list.isHidden())
+            self.assertTrue(navigator.section_picker.isHidden())
+
+    def test_compact_configuration_does_not_clip(self):
+        self.window.show_workspace('Configuration')
+        for name in [n for _g, names in CONFIGURATION_GROUPS for n in names]:
+            with self.subTest(section=name):
+                self.window.configuration_tabs.show_section(name)
+                QTest.qWait(20)
+                self.assertEqual(self.window.pages.currentWidget().horizontalScrollBar().maximum(), 0)
 
 
 class ToolsCompactTests(GuiFinishBase):

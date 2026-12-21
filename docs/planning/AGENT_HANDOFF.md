@@ -37,6 +37,7 @@ New APIs:
 - `MainWindow.show_result(name)` and `MainWindow.show_configuration(name)`: select a section by its displayed name. `show_configuration` also switches to Configuration.
 - `gui.RESULT_GROUPS` and `gui.CONFIGURATION_GROUPS`: the section layout.
 - `gui.path_field()` and `gui.set_path()`.
+- `SectionNavigator.set_compact(bool)`: below the 1050 px sidebar breakpoint, `MainWindow.update_navigation` hides the side list and shows `section_picker`, a drop-down with the same groups, above the panel. This matches the compact workspace drop-down and stops Configuration clipping on Windows at 760 px.
 - `toolbox_ui.PINNED_TAB_COUNT` (7). `ToolboxPage.tabs` is removed; use `workspace_tabs`.
 - `OverviewWorkspace.quick_links`: a dict of the quick-access buttons, by title.
 - `tools/gui_screenshots.py OUT W H [demo]`: renders every workspace and section offscreen.
@@ -47,6 +48,7 @@ Tests:
 
 - New tests: `tests/test_section_nav.py` and `tests/test_gui_finish.py`.
 - `test_overview_workspace.test_quick_links_open_their_targets` was added.
+- The first CI run failed `test_ctrl_f_on_investigate_opens_metrics_filter` on Ubuntu. Under `xvfb` with no window manager, the window never becomes active, so `hasFocus()` stays false. The test now asserts `window.focusWidget() is metric_search`.
 - The first full run failed `test_visual_toolbox`'s 900 px height guard at 922 px. There were two causes. First, `test_gui_finish` applied the app stylesheet and never restored it; its `tearDownClass` now restores it. Second, the new Tools margins added height under that stylesheet. Tools now has no bottom margin, and search sits 4 px above the tabs, giving 888 px against 874 px before the overhaul. `test_gui_finish.ToolsCompactTests.test_styled_tools_page_fits_laptop_height_after_calculation` checks this under the stylesheet. The headroom is only 12 px, so watch the Windows result of this check.
 - Full-suite runtime: Qt re-polishes every live widget on each `QApplication.setStyleSheet` call, even when the sheet is unchanged (about 0.7 s per 1,000 widgets). Many GUI test modules only `close()` their windows, so widgets pile up over the run. In one process the suite reached about 3 GB, and the stylesheet calls dominated the runtime. `test_gui_finish` and `test_section_nav` now delete their windows and skip unchanged stylesheet calls, so they leave no widgets behind. The other GUI modules still leak; `test_gui` alone leaves about 27,000 widgets. A shared test base that deletes windows would shorten CI considerably. This needs an owner decision, because it touches many existing tests.
 - Tests that selected tabs by index now select by name or panel identity and assert the same behaviour, in these modules: `test_gui_enhancements`, `test_spectrum`, `test_overview_workspace`, `test_visual_toolbox` and `test_command_palette`. None was deleted or loosened.
