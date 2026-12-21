@@ -195,3 +195,13 @@ No physical Samsung survey capture or user installation change was performed.
 - Production installer: `dist/Veilbreaker-0.43.0rc1-Setup-x64.exe`, 182366012 bytes. SHA-256 independently matched its sidecar: `06396bd9cfd16a2e2e1d4f978fdd84165e982b67bbdac1f76283abf42daeba18`.
 - Build log: `test-artifacts/build-0.43.0rc1.log`; lifecycle log: `test-artifacts/installer-0.43.0rc1-validation.log`.
 - This unsigned Windows x64 preview includes manual survey placement and searchable Tools. Linux packaging and new physical hardware qualification were not performed for this build.
+
+## December 21, 2026 — 0.77.0rc1 reliability and honesty fixes (Claude)
+
+Verification for 0.44.0rc1 through 0.77.0rc1 is recorded in the individual plan files under `docs/superpowers/plans/` and in GitHub Actions, not in this file. This entry covers branch `claude/sleepy-maxwell-cb546k`.
+
+- Windows CI had failed on `main` from 2026-11-25 on one test. The cause was an 8.3 short temp path compared with the resolved pack path; the product was correct. After the test fix, [run 50729132526](https://github.com/Floyd1551/Veilbreaker_Desktop/actions/runs/50729132526) passed on Windows and Ubuntu and `main` was fast-forwarded to `f4f1c68`.
+- [Run 50734232356](https://github.com/Floyd1551/Veilbreaker_Desktop/actions/runs/50734232356) for `643b313` passed: Windows release checks and installer lifecycle; Ubuntu 24.04 release checks, rendered maps and Debian install/remove.
+- Local Linux container (Python 3.13.18, PySide6 6.11.2, offscreen Qt, one process): 830 tests passed, 1 skipped (Windows-only). The baseline was 794 tests with 1 failure. Coverage measured with coverage.py rose from 81% to 82% overall and from 58% to 64% for `core.py`.
+- The new collector failure tests use synthetic fakes (scripted serial ports, sockets and commands). They establish handling of missing, failing, slow and disconnected devices, not compatibility with real devices. No hardware was connected and no hardware qualification is claimed. See `docs/hardware-support.md`.
+- Layout checks now apply Fusion with the production stylesheet. They were checked with DejaVu Sans and Inter. Windows fonts were exercised only by CI.
