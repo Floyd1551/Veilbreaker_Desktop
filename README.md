@@ -1,12 +1,12 @@
 # Veilbreaker Desktop + CLI
 
-An explainable field diagnostic workspace for Windows and Linux, rebuilt from the recovered **0.9.3 multimodem** source. In **0.76.0rc1**, press **Ctrl+K** to open a workspace, hardware setting, calculator or reference. Right-click a saved diagnostic in Evidence to open its report, compare it or add it to a survey. In the regional pack manager, **Check offline coverage for this area** uses the coordinates already entered under **Add / download**.
+An explainable field diagnostic workspace for Windows and Linux, rebuilt from the recovered **0.9.3 multimodem** source. **0.77.0rc1** adds named field areas with saved check settings and timestamped offline-data reports. See the [saved field area workflow](docs/field-areas.md). It also accepts the audited capture timestamps emitted by the current Mobile development build. Press **Ctrl+K** to open a workspace, hardware setting, calculator or reference.
 
 Exported Mobile walk sessions can be attached to a survey, preserving their original evidence and showing recorded receiver locations on the map. Radio observations are not assigned to those locations or rendered as a heat map. Offline data is optional at build time; see [offline deployment data](docs/offline-deployment-data.md) for staging, coverage and provenance. Community-estimated cell positions and FCC structures do not establish the serving tower.
 
 ## Windows installation
 
-Run `Veilbreaker-0.76.0rc1-Setup-x64.exe` from `dist`. Setup installs for your account, adds a Start menu shortcut, optionally adds a desktop shortcut, and registers an uninstaller. Python and administrator rights are not required. The installer is unsigned.
+Run `Veilbreaker-0.77.0rc1-Setup-x64.exe` from `dist`. Setup installs for your account, adds a Start menu shortcut, optionally adds a desktop shortcut, and registers an uninstaller. Python and administrator rights are not required. The installer is unsigned.
 
 The portable ZIP contains `VeilbreakerDesktop.exe`, the `veilbreaker.exe` CLI, and their shared `_internal` folder. Keep the whole folder together. Start with **Explore demo** for synthetic evidence; **Import metrics** analyzes a JSON snapshot without collecting live data.
 

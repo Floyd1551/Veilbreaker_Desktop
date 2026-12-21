@@ -1,8 +1,9 @@
 """In-app management of regional terrain and structure reference packs."""
 from functools import partial
 import threading
+import json
 
-from PySide6.QtCore import Qt, Slot, QStandardPaths
+from PySide6.QtCore import Qt, Slot, QStandardPaths, QSignalBlocker
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout,
                                QHeaderView, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea,
                                QListWidget, QListWidgetItem, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
@@ -163,7 +164,10 @@ def _coverage_job(root, catalog_path, bounds, sample_grid, cancelled, progress, 
         else:
             from .terrain_area_sample import sample_area
             report['terrain']['sample']=sample_area(store,bounds,cancelled,grid_size=sample_grid)
-    return {'coverage':report}
+    report['check_options'] = dict(sample_grid=sample_grid, verify_integrity=verify_integrity,
+                                   verify_cell=verify_cell, verify_map=verify_map)
+    # Map file signatures use tuples locally; saved reports use portable JSON.
+    return {'coverage': json.loads(json.dumps(report, allow_nan=False))}
 
 
 class RegionalPacksDialog(JobDialog):
@@ -188,9 +192,12 @@ class RegionalPacksDialog(JobDialog):
         prepare_scroll.setWidgetResizable(True)
         prepare_scroll.setWidget(prepare_page)
         self.workspace_tabs.addTab(prepare_scroll, 'Add / download')
-        coverage_page = self.coverage_page = QWidget()
+        coverage_page = QWidget()
+        self.coverage_page = QScrollArea()
+        self.coverage_page.setWidgetResizable(True)
+        self.coverage_page.setWidget(coverage_page)
         coverage_layout = QVBoxLayout(coverage_page)
-        self.workspace_tabs.addTab(coverage_page, 'Area preview')
+        self.workspace_tabs.addTab(self.coverage_page, 'Area preview')
         coverage_hint = QLabel('Check offline data for a WGS84 area before field work. Extents are indicative; validate terrain, cell identities and site conditions separately.')
         coverage_hint.setWordWrap(True);coverage_layout.addWidget(coverage_hint)
         self.coverage_bounds = QLineEdit()
@@ -212,6 +219,20 @@ class RegionalPacksDialog(JobDialog):
         self.coverage_save.clicked.connect(self.save_coverage_report)
         coverage_actions.addWidget(self.coverage_preset);coverage_actions.addWidget(self.coverage_conus_button);coverage_actions.addWidget(self.coverage_check);coverage_actions.addWidget(self.coverage_cancel);coverage_actions.addWidget(self.coverage_save)
         coverage_layout.addLayout(coverage_actions)
+        self.coverage_options_toggle = QPushButton('Check options…')
+        self.coverage_options_toggle.setCheckable(True)
+        self.coverage_options_summary = QLabel()
+        self.coverage_options_summary.setWordWrap(True)
+        options_heading = QHBoxLayout()
+        options_heading.addWidget(self.coverage_options_toggle)
+        options_heading.addWidget(self.coverage_options_summary, 1)
+        coverage_layout.addLayout(options_heading)
+        self.coverage_options_panel = QWidget()
+        options_layout = QVBoxLayout(self.coverage_options_panel)
+        options_layout.setContentsMargins(0, 0, 0, 0)
+        self.coverage_options_toggle.toggled.connect(self.coverage_options_panel.setVisible)
+        self.coverage_options_panel.hide()
+        coverage_layout.addWidget(self.coverage_options_panel)
         self.coverage_sample = QCheckBox('Also sample terrain')
         self.coverage_sample.setToolTip('Optional sparse no-data check; it does not verify every raster cell or the file checksum.')
         self.coverage_grid = QComboBox()
@@ -220,27 +241,32 @@ class RegionalPacksDialog(JobDialog):
             self.coverage_grid.addItem(f'{size} × {size} · {size*size} points',size)
         self.coverage_grid.setEnabled(False)
         self.coverage_sample.toggled.connect(self.coverage_grid.setEnabled)
-        sample_row=QHBoxLayout();sample_row.addWidget(self.coverage_sample);sample_row.addWidget(self.coverage_grid);coverage_layout.addLayout(sample_row)
+        sample_row=QHBoxLayout();sample_row.addWidget(self.coverage_sample);sample_row.addWidget(self.coverage_grid);options_layout.addLayout(sample_row)
         self.coverage_verify = QCheckBox('Verify intersecting terrain and structure packs')
         self.coverage_verify.setToolTip('Optional SHA-256 integrity check. It can take time and does not prove map coverage, data accuracy, or absence of terrain gaps.')
-        coverage_layout.addWidget(self.coverage_verify)
+        options_layout.addWidget(self.coverage_verify)
         self.coverage_verify_cell = QCheckBox('Verify active cell reference database')
         self.coverage_verify_cell.setToolTip('Compare the derived SQLite database against its saved checksum. Older references without a database checksum remain unverified. This can take time.')
-        coverage_layout.addWidget(self.coverage_verify_cell)
+        options_layout.addWidget(self.coverage_verify_cell)
         self.coverage_verify_map = QCheckBox('Verify map archive checksums')
         self.coverage_verify_map.setToolTip('Optional checksum comparison when a local source checksum is available. Map headers are inspected on every area check. Checksums do not prove map detail or authenticity.')
-        coverage_layout.addWidget(self.coverage_verify_map)
+        options_layout.addWidget(self.coverage_verify_map)
+        self.coverage_notice = QLabel('Check local data to record an availability snapshot.')
+        self.coverage_notice.setTextFormat(Qt.TextFormat.PlainText)
+        self.coverage_notice.setWordWrap(True)
+        coverage_layout.addWidget(self.coverage_notice)
         self.coverage_table = QTableWidget(0, 2)
         self.coverage_table.setHorizontalHeaderLabels(['Layer', 'Result'])
         self.coverage_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.coverage_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.coverage_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.coverage_table.setMinimumHeight(180)
         self.coverage_table.itemSelectionChanged.connect(self.show_coverage_details)
         coverage_layout.addWidget(self.coverage_table, 1)
         self.coverage_details = QPlainTextEdit()
         self.coverage_details.setReadOnly(True)
         self.coverage_details.setAccessibleName('Selected coverage layer details')
-        self.coverage_details.setMaximumHeight(150)
+        self.coverage_details.setMaximumHeight(90)
         self.coverage_details.setPlainText('Select an area and check local data, then select a layer for details.')
         coverage_layout.addWidget(self.coverage_details)
         self.coverage_result = None
@@ -251,6 +277,10 @@ class RegionalPacksDialog(JobDialog):
         self.coverage_verify.toggled.connect(self.invalidate_coverage)
         self.coverage_verify_cell.toggled.connect(self.invalidate_coverage)
         self.coverage_verify_map.toggled.connect(self.invalidate_coverage)
+        for control in (self.coverage_sample, self.coverage_verify, self.coverage_verify_cell, self.coverage_verify_map):
+            control.toggled.connect(self.update_area_options_summary)
+        self.coverage_grid.currentIndexChanged.connect(self.update_area_options_summary)
+        self.update_area_options_summary()
         layout.addWidget(self.workspace_tabs, 1)
         self.table = QTableWidget(0, 6)
         self.table.setHorizontalHeaderLabels(['Kind', 'Pack', 'WGS84 bounds', 'Source / date', 'Size', 'Status'])
@@ -390,6 +420,10 @@ class RegionalPacksDialog(JobDialog):
                          self.state_picker, self.move_west, self.move_east, self.move_north, self.move_south]
         self.controls.append(self.huntsville_button)
         self.controls.extend([self.coverage_bounds, self.coverage_preset, self.coverage_conus_button, self.coverage_check, self.coverage_save, self.coverage_sample, self.coverage_grid, self.coverage_verify, self.coverage_verify_cell, self.coverage_verify_map, self.coverage_table])
+        from .field_area_ui import AreaProfilesPanel
+        self.area_profiles = AreaProfilesPanel(self)
+        coverage_layout.insertWidget(1, self.area_profiles)
+        self.controls.append(self.area_profiles)
         self.kind.currentIndexChanged.connect(self.update_kind)
         self.refresh()
         self.update_kind()
@@ -410,6 +444,86 @@ class RegionalPacksDialog(JobDialog):
         self.coverage_save.setEnabled(not busy and self.coverage_result is not None)
         if not busy:
             self.update_kind()
+            self.area_profiles.update_actions()
+
+    def area_settings(self):
+        from .regional_packs import _bounds
+        bounds = _bounds([float(part.strip()) for part in self.coverage_bounds.text().split(',')])
+        options = dict(sample_grid=self.coverage_grid.currentData() if self.coverage_sample.isChecked() else None,
+                       verify_integrity=self.coverage_verify.isChecked(),
+                       verify_cell=self.coverage_verify_cell.isChecked(),
+                       verify_map=self.coverage_verify_map.isChecked())
+        return bounds, options
+
+    def update_area_options_summary(self, *_args):
+        labels = []
+        if self.coverage_sample.isChecked():
+            size = self.coverage_grid.currentData()
+            labels.append(f'{size} × {size} terrain sample')
+        for control, name in ((self.coverage_verify, 'pack checksums'),
+                              (self.coverage_verify_cell, 'cell checksum'),
+                              (self.coverage_verify_map, 'map checksums')):
+            if control.isChecked():
+                labels.append(name)
+        self.coverage_options_summary.setText(' + '.join(labels) if labels else 'Availability check')
+
+    def load_area_profile(self, profile):
+        if self.worker is not None:
+            return
+        snapshot = profile['snapshot']
+        if snapshot is not None:
+            from .area_coverage_report import report_html
+            report_html(snapshot)
+            previous_result = self.coverage_result
+            previous_notice = self.coverage_notice.text()
+            previous_details = self.coverage_details.toPlainText()
+            previous_row = self.coverage_table.currentRow()
+            previous_export = self.coverage_save.isEnabled()
+            try:
+                # Render before applying inputs so an unreadable saved check cannot
+                # replace the currently loaded area's settings.
+                self.show_coverage(snapshot, saved=True)
+                with QSignalBlocker(self.coverage_table):
+                    for row in range(self.coverage_table.rowCount()):
+                        self.coverage_table.selectRow(row)
+                        self.show_coverage_details()
+                    self.coverage_table.selectRow(0)
+                    self.show_coverage_details()
+            except (ValueError, KeyError, TypeError, AttributeError, IndexError, OverflowError):
+                if previous_result is None:
+                    self.coverage_result = None
+                    self.coverage_table.setRowCount(0)
+                else:
+                    self.show_coverage(previous_result)
+                    if previous_row >= 0:
+                        self.coverage_table.selectRow(previous_row)
+                    else:
+                        self.coverage_table.clearSelection()
+                        self.coverage_table.setCurrentCell(-1, -1)
+                self.coverage_notice.setText(previous_notice)
+                self.coverage_details.setPlainText(previous_details)
+                self.coverage_save.setEnabled(previous_export)
+                raise
+        else:
+            self.invalidate_coverage()
+        options = profile['options']
+        with (QSignalBlocker(self.coverage_bounds), QSignalBlocker(self.coverage_sample),
+              QSignalBlocker(self.coverage_grid), QSignalBlocker(self.coverage_verify),
+              QSignalBlocker(self.coverage_verify_cell), QSignalBlocker(self.coverage_verify_map)):
+            self.coverage_bounds.setText(', '.join(str(value) for value in profile['bounds']))
+            self.coverage_sample.setChecked(options['sample_grid'] is not None)
+            self.coverage_grid.setCurrentIndex(self.coverage_grid.findData(options['sample_grid'] or 11))
+            for control, key in ((self.coverage_verify, 'verify_integrity'),
+                                 (self.coverage_verify_cell, 'verify_cell'),
+                                 (self.coverage_verify_map, 'verify_map')):
+                control.setChecked(options[key])
+        self.bounds.setText(self.coverage_bounds.text())
+        self.coverage_grid.setEnabled(self.coverage_sample.isChecked())
+        self.update_area_options_summary()
+        self.workspace_tabs.setCurrentWidget(self.coverage_page)
+        if snapshot is None:
+            self.coverage_notice.setText('Saved area settings loaded. Check local data for an availability snapshot.')
+        self.status.setText('Saved area loaded. Check local data to refresh its availability snapshot.')
 
     def metadata(self):
         value = dict(name=self.name.text().strip(), source=self.source.text().strip(),
@@ -489,6 +603,7 @@ class RegionalPacksDialog(JobDialog):
         self.coverage_save.setEnabled(False)
         self.coverage_table.setRowCount(0)
         self.coverage_details.setPlainText('Area, sampling, or verification options changed. Check local data again before saving a report.')
+        self.coverage_notice.setText('Area or check options changed. Check local data again.')
         self.status.setText('Area preview needs to be checked again.')
 
     @Slot()
@@ -504,6 +619,7 @@ class RegionalPacksDialog(JobDialog):
         self.coverage_save.setEnabled(False)
         self.coverage_table.setRowCount(0)
         self.coverage_details.setPlainText('Checking the selected area…')
+        self.coverage_notice.setText('Checking local data…')
         self.status.setText('Checking local extents and cell records…')
         grid=self.coverage_grid.currentData() if self.coverage_sample.isChecked() else None
         self.coverage_running=True
@@ -582,14 +698,14 @@ class RegionalPacksDialog(JobDialog):
                            ', '.join(f"{v['radio']} {v['mcc']}/{v['mnc']}: {v['count']:,}" for v in row['groups']) or 'None in area')
                 lines.append('Records: '+records)
         else:
-            for pack in row['packs'][:8]:
+            for pack in row.get('packs', [])[:8]:
                 detail=f"{pack.get('name','Unnamed')} · source date: {pack.get('source_date') or 'Unknown'}"
                 if key == 'map':
                     detail+=f" · zoom {pack.get('minzoom','?')}–{pack.get('maxzoom','?')} · {pack.get('attribution','Attribution unavailable')}"
                 else:
                     detail+=f" · source: {pack.get('source','Unknown')}"
                 lines.append(detail)
-            if len(row['packs']) > 8:
+            if len(row.get('packs', [])) > 8:
                 lines.append(f"{len(row['packs'])-8} more packs overlap.")
             if key == 'terrain' and row.get('gaps'):
                 lines.append('Example uncovered bounds: '+str(row['gaps'][:3]))
@@ -805,6 +921,40 @@ class RegionalPacksDialog(JobDialog):
         self.structures_table.show()
         self.status.setText(f'Showing {len(records)} structure references (up to 200). No serving-cell association is implied.')
 
+    def show_coverage(self, coverage, *, saved=False):
+        self.coverage_result = coverage
+        self.coverage_save.setEnabled(self.worker is None)
+        self.coverage_notice.setText(
+            ('Saved check' if saved else 'Checked') + ' (UTC) ' + str(coverage.get('checked_utc', 'unrecorded')) +
+            '. Recheck after changing local data.')
+        self.coverage_table.setRowCount(5 if 'integrity' in coverage else 4)
+        for index, (key, title) in enumerate((('map','Map'),('terrain','Terrain'),('cell','Cell references'),('structures','Structures'))):
+            item = coverage[key]
+            summary = item['status']
+            if key == 'map' and coverage.get('map_inspection') and not coverage['map_inspection'].get('complete'):
+                summary += ' · inspection incomplete'
+            if key == 'cell' and item.get('count') is not None:
+                summary += f" · {item['count']:,} records"
+                if 'cell_integrity' not in coverage:
+                    summary += ' · integrity not checked'
+            if key == 'terrain' and item.get('gap_count'):
+                summary += f" · {item['gap_count']} extent gaps"
+            if key == 'terrain' and (sample := item.get('sample')) and sample['status'] == 'sampled':
+                summary += f" · {sample['missing']}/{sample['total']} sampled missing"
+            self.coverage_table.setItem(index, 0, QTableWidgetItem(title))
+            self.coverage_table.setItem(index, 1, QTableWidgetItem(summary))
+        if 'integrity' in coverage:
+            integrity = coverage['integrity']
+            packs = integrity.get('packs', [])
+            verified = sum(row.get('status') == 'verified' for row in packs)
+            summary = f"{verified}/{len(packs)} checked packs verified" if packs else 'No intersecting packs checked'
+            if not integrity.get('complete'):
+                summary += ' · check incomplete'
+            self.coverage_table.setItem(4, 0, QTableWidgetItem('Pack integrity'))
+            self.coverage_table.setItem(4, 1, QTableWidgetItem(summary))
+        self.coverage_table.selectRow(0)
+        self.show_coverage_details()
+
     @Slot(object)
     def job_ready(self, result):
         if self.closing:
@@ -829,33 +979,7 @@ class RegionalPacksDialog(JobDialog):
             self.status.setText(message + (f'. {error}' if error else '') + '. Completed tiles remain installed.')
         elif coverage := result.get('coverage'):
             if self.worker is not None and self.worker.cancelled.is_set():return
-            self.coverage_result = coverage
-            self.coverage_save.setEnabled(self.worker is None)
-            self.coverage_table.setRowCount(5 if 'integrity' in coverage else 4)
-            for index, (key, title) in enumerate((('map','Map'),('terrain','Terrain'),('cell','Cell references'),('structures','Structures'))):
-                item=coverage[key]
-                summary=item['status']
-                if key == 'map' and coverage.get('map_inspection') and not coverage['map_inspection'].get('complete'):
-                    summary += ' · inspection incomplete'
-                if key == 'cell' and item['count'] is not None:
-                    summary += f" · {item['count']:,} records"
-                    if 'cell_integrity' not in coverage:
-                        summary += ' · integrity not checked'
-                if key == 'terrain' and item['gap_count']:
-                    summary += f" · {item['gap_count']} extent gaps"
-                if key == 'terrain' and (sample := item.get('sample')) and sample['status'] == 'sampled':
-                    summary += f" · {sample['missing']}/{sample['total']} sampled missing"
-                self.coverage_table.setItem(index,0,QTableWidgetItem(title))
-                self.coverage_table.setItem(index,1,QTableWidgetItem(summary))
-            if 'integrity' in coverage:
-                integrity=coverage['integrity'];packs=integrity.get('packs',[])
-                verified=sum(row.get('status') == 'verified' for row in packs)
-                summary=f"{verified}/{len(packs)} checked packs verified" if packs else 'No intersecting packs checked'
-                if not integrity.get('complete'):summary+=' · check incomplete'
-                self.coverage_table.setItem(4,0,QTableWidgetItem('Pack integrity'))
-                self.coverage_table.setItem(4,1,QTableWidgetItem(summary))
-            self.coverage_table.selectRow(0)
-            self.show_coverage_details()
+            self.show_coverage(coverage)
             self.status.setText(f"Area {coverage['bounds']} checked. Extents and reference records do not guarantee field coverage.")
         elif row := result.get('installed'):
             self.invalidate_coverage()

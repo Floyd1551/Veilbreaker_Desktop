@@ -30,6 +30,15 @@ def model(*rows):
 
 
 class MobileObservationMetricTests(unittest.TestCase):
+    def test_current_collector_versions_are_grouped_and_unknown_versions_are_rejected(self):
+        for version in ('0.8.30-dev', '0.8.39-dev', '0.8.40-dev', 'other'):
+            with self.subTest(version=version):
+                point = row('one')
+                point['mobile_aligned']['context']['phone_lte_rsrp']['companion_version'] = version
+                data = model(point)
+                expected = ['phone_lte_rsrp'] if version in ('0.8.30-dev', '0.8.39-dev') else []
+                self.assertEqual(available_observation_metrics(data, 'capture-a'), expected)
+
     def test_complete_cell_group_scopes_values_and_relative_scale_to_exact_features(self):
         data = model(row('one', value=-100), row('two', value=-80), row('other-cell', cell='456', value=-50),
                      row('other-capture', run='capture-b', capture='id-b', value=-60), row('manual', manual=True))
@@ -90,7 +99,7 @@ class MobileObservationMetricTests(unittest.TestCase):
         from veilbreaker.mobile_survey_import import parse_mobile_survey_bytes
         from veilbreaker.mobile_survey_map import build_mobile_survey_map
         capture = json.loads(Path('examples/android-cellular-v1.json').read_text(encoding='utf-8'))
-        capture['device']['companion_version'] = '0.8.25-dev'
+        capture['device']['companion_version'] = '0.8.39-dev'
         first = capture['observations'][0]
         first['location'] = dict(status='available', source='phone', provider='gps',
             fix_utc=first['received_utc'], latitude_deg=34.7, longitude_deg=-86.6,
