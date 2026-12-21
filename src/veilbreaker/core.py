@@ -2432,6 +2432,7 @@ class ATSerialSession:
         if not command.upper().startswith("AT"):
             raise ValueError("Only AT commands are permitted by the native modem transport")
         self._write((command.rstrip("\r\n") + "\r").encode("ascii", errors="ignore"))
+        self.last_fragment = ""
         deadline = time.monotonic() + float(timeout_s or self.timeout_s)
         buf = bytearray()
         while time.monotonic() < deadline:
@@ -2443,7 +2444,14 @@ class ATSerialSession:
                     break
             else:
                 time.sleep(0.02)
-        return buf.decode("utf-8", errors="replace").strip()
+        text = buf.decode("utf-8", errors="replace")
+        if not _at_complete(text):
+            # Timed out without a final result code. Keep only line-terminated output:
+            # an unterminated last line may be a value cut short ("+CSQ: 1" of "+CSQ: 15,99").
+            cut = max(text.rfind("\r"), text.rfind("\n"))
+            self.last_fragment = text[cut + 1:].strip()
+            text = text[:cut + 1]
+        return text.strip()
 
 
 _AT_FINAL_RESULT = re.compile(r"(?:^|[\r\n])(OK|ERROR|\+CME ERROR:.*|\+CMS ERROR:.*)(?:[\r\n]|$)", re.I)
@@ -2452,6 +2460,20 @@ _AT_FINAL_RESULT = re.compile(r"(?:^|[\r\n])(OK|ERROR|\+CME ERROR:.*|\+CMS ERROR
 def _at_complete(response: str) -> bool:
     """True when an AT response ends with a final result code rather than a timeout."""
     return bool(_AT_FINAL_RESULT.search(response or ""))
+
+
+def _at_incomplete_note(command: str, timeout_s: float, response: str, fragment: str = "") -> str:
+    """Describe what was kept from an AT response that ended without a final result code."""
+    kept = len(_at_lines(response, command))
+    note = f"{command}: no final result code within {timeout_s:g} s;"
+    if kept:
+        note += (f" {kept} complete response line{' was' if kept == 1 else 's were'} kept and parsed;"
+                 " fields not in them remain unknown.")
+    else:
+        note += " fields from this command remain unknown."
+    if fragment:
+        note += f" An unterminated trailing line was discarded: {fragment[:80]!r}."
+    return note
 
 
 def _at_lines(response: str, command: Optional[str] = None) -> List[str]:
@@ -2962,8 +2984,8 @@ class CellularModemCollector(Collector):
                         notes.append(f"{cmd}: {exc}")
                         continue
                     if not _at_complete(responses[cmd]):
-                        notes.append(f"{cmd}: no final result code within {self.config.timeout_s:g} s; "
-                                     "fields from this command remain unknown.")
+                        notes.append(_at_incomplete_note(cmd, self.config.timeout_s, responses[cmd],
+                                                         getattr(at, "last_fragment", "")))
         except Exception as exc:
             return {}, notes + [f"Could not open/probe modem AT port {port}: {exc}"]
 
