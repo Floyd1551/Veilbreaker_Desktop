@@ -13,7 +13,7 @@ class ToolCard(QFrame):
         self.record = record
         self.setObjectName('card')
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setFixedWidth(280)
+        self.setFixedWidth(260)
         self.setAccessibleName(record.title)
         layout = QVBoxLayout(self)
         header = QHBoxLayout()

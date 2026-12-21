@@ -134,5 +134,66 @@ class InvestigateCompactTests(GuiFinishBase):
                 self.assertEqual(tabs.tabText(tabs.currentIndex()), name)
 
 
+
+PINNED_TOOLS = ['Browse', 'Calculators', 'Networking', 'Wi-Fi channels', 'Cellular channels',
+                'Signal guide', 'References && charts']
+
+
+class ToolsBrowserTests(GuiFinishBase):
+    def page(self):
+        self.window.show_workspace('Tools')
+        QTest.qWait(30)
+        return self.window.toolbox_page
+
+    def test_tools_has_no_nested_tab_layer(self):
+        page = self.page()
+        self.assertEqual(page.PINNED_TAB_COUNT, 7)
+        self.assertEqual(page.findChildren(QTabWidget), [page.workspace_tabs])
+        tabs = page.workspace_tabs
+        self.assertEqual([tabs.tabText(i) for i in range(7)], PINNED_TOOLS)
+
+    def test_pinned_tabs_cannot_close(self):
+        page = self.page()
+        for index in range(7):
+            page.close_workspace_tab(index)
+        self.assertEqual(page.workspace_tabs.count(), 7)
+        bar = page.workspace_tabs.tabBar()
+        for index in range(7):
+            self.assertIsNone(bar.tabButton(index, bar.ButtonPosition.RightSide))
+
+    def test_browse_grid_uses_page_height(self):
+        page = self.page()
+        self.assertIs(page.workspace_tabs.currentWidget(), page.browse)
+        self.assertTrue(page.browse.isAncestorOf(page.discovery))
+        self.assertGreaterEqual(page.discovery.height(), 400)
+
+    def test_search_returns_to_browse_and_keeps_open_tabs(self):
+        page = self.page()
+        page.open_record_tab('calculator:fspl')
+        self.assertEqual(page.workspace_tabs.count(), 8)
+        page.global_search.setText('fresnel')
+        self.assertIs(page.workspace_tabs.currentWidget(), page.browse)
+        self.assertEqual(page.workspace_tabs.count(), 8)
+
+    def test_activate_record_selects_pinned_tool(self):
+        page = self.page()
+        for record_id, panel in (('calculator:fspl', page.calculators), ('inspector:subnet', page.network_panel),
+                                 ('planner:wifi_channels', page.wifi_planner), ('inspector:cell_channel', page.cell_channel),
+                                 ('inspector:signal_guide', page.signal_guide)):
+            with self.subTest(record=record_id):
+                page.activate_record(record_id)
+                self.assertIs(page.workspace_tabs.currentWidget(), panel)
+
+
+class ToolsCompactTests(GuiFinishBase):
+    size = (1280, 720)
+
+    def test_pinned_tabs_fit_at_1280(self):
+        self.window.show_workspace('Tools')
+        QTest.qWait(30)
+        bar = self.window.toolbox_page.workspace_tabs.tabBar()
+        self.assertLessEqual(bar.tabRect(6).right(), bar.width())
+
+
 if __name__ == '__main__':
     unittest.main()
