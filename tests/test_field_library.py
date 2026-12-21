@@ -208,6 +208,7 @@ class LinkRoutingTests(LibraryPageBase):
                 dialog.selector.setCurrentIndex(dialog.selector.findData('fspl'))
                 self.assertIn('veilbreaker://reference/fixture-article', dialog.related_references.text())
                 self.assertFalse(dialog.related_references.isHidden())
+                self.assertIn('style="color: #72e2ed"', dialog.related_references.text())
                 received = []
                 dialog.link_requested.connect(received.append)
                 dialog.related_references.linkActivated.emit('veilbreaker://reference/fixture-article')

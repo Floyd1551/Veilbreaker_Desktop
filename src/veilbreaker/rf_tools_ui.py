@@ -189,7 +189,7 @@ class RFToolsDialog(QDialog):
     def _show_related_references(self, tool_id):
         from . import references
         related = [article for article in references.ARTICLES if tool_id and tool_id in article.related_tools]
-        links = ' · '.join(f'<a href="veilbreaker://reference/{article.slug}">{html.escape(article.title)}</a>'
+        links = ' · '.join(f'<a href="veilbreaker://reference/{article.slug}" style="color: #72e2ed">{html.escape(article.title)}</a>'
                            for article in related)
         self.related_references.setText('Related references: ' + links if related else '')
         self.related_references.setVisible(bool(related))
