@@ -1,11 +1,14 @@
 """Offline toolbox workspace: calculations, address planning and field references."""
 from uuid import uuid4
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtGui import QDesktopServices, QTextCursor
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QLabel, QLineEdit,
-                              QPushButton, QTextBrowser, QComboBox, QApplication, QScrollArea, QTabBar)
+                              QPushButton, QTextBrowser, QComboBox, QApplication, QScrollArea, QTabBar,
+                              QListWidget, QListWidgetItem)
 from .rf_tools_ui import RFToolsDialog
 from .network_tools import inspect_subnet
-from .toolbox_reference import REFERENCES
+from . import references
+from .references.links import parse_link
 from .tool_registry import CATEGORIES, build_registry, search_registry
 from .tool_cards import ToolCard
 from .wifi_channels_ui import WifiChannelsPanel
@@ -17,7 +20,33 @@ from .paths import data_root
 from .widgets import FlowLayout
 
 
+ARTICLE_ROLE = Qt.ItemDataRole.UserRole
+# Link targets that open a pinned inspector or planner instead of a calculator.
+_TOOL_RECORDS = {'subnet': 'inspector:subnet', 'cell_channel': 'inspector:cell_channel',
+                 'signal_guide': 'inspector:signal_guide', 'wifi_channels': 'planner:wifi_channels'}
+
+
+# Article links in the theme's accent colour; the default dark blue is unreadable on charcoal.
+ARTICLE_STYLE = 'a { color: #72e2ed; } th { color: #dce8ed; }'
+
+
+def link_text(url):
+    """A QUrl as the percent-encoded text parse_link expects."""
+    return bytes(url.toEncoded()).decode() if isinstance(url, QUrl) else str(url)
+
+
+class ArticleList(QListWidget):
+    """Grouped article list: disabled group headings, one row per article."""
+
+    def currentText(self):
+        item = self.currentItem()
+        return item.text() if item is not None else ''
+
+
 class ToolboxPage(QWidget):
+    # (kind, name) for links that leave the Tools workspace: workspace, result or configuration.
+    navigate_requested = Signal(str, str)
+
     # Browse plus six built-in tools; tabs opened from cards follow and can be closed.
     PINNED_TAB_COUNT = 7
 
@@ -84,6 +113,7 @@ class ToolboxPage(QWidget):
         self.opened_tabs = {}
         self.calculators = RFToolsDialog(self, embedded=True, preset_path=self.preset_path)
         self.calculators.handoff_requested.connect(self.open_link_budget_from_fspl)
+        self.calculators.link_requested.connect(self.open_link)
         self.workspace_tabs.addTab(self.calculators, 'Calculators')
         network = QWidget()
         self.network_panel = network
@@ -119,21 +149,31 @@ class ToolboxPage(QWidget):
         self.reference_panel = reference
         ref_layout = QVBoxLayout(reference)
         self.reference_search = QLineEdit()
-        self.reference_search.setPlaceholderText('Search RF, wireless or networking references…')
+        self.reference_search.setPlaceholderText('Search the field library: symptoms, terms, units…')
         self.reference_search.setAccessibleName('Find field reference')
+        self.reference_search.setClearButtonEnabled(True)
         ref_layout.addWidget(self.reference_search)
-        self.reference_list = QComboBox()
-        self.reference_list.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.reference_list.setMinimumContentsLength(20)
+        library = QHBoxLayout()
+        library.setSpacing(14)
+        self.reference_list = ArticleList()
+        self.reference_list.setObjectName('sectionList')
         self.reference_list.setAccessibleName('Field reference article')
-        ref_layout.addWidget(self.reference_list)
+        self.reference_list.setFixedWidth(240)
+        self.reference_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.reference_list.setTextElideMode(Qt.TextElideMode.ElideRight)
+        library.addWidget(self.reference_list)
         self.reference_body = QTextBrowser()
-        self.reference_body.setOpenExternalLinks(True)
-        ref_layout.addWidget(self.reference_body)
-        footer = QLabel('Offline field notes · review each entry’s source and version before operational use · links require internet')
+        self.reference_body.setAccessibleName('Field reference article text')
+        self.reference_body.document().setDefaultStyleSheet(ARTICLE_STYLE)
+        # Links route through open_link: app links open tools and sections, web links the browser.
+        self.reference_body.setOpenLinks(False)
+        self.reference_body.anchorClicked.connect(self.open_link)
+        library.addWidget(self.reference_body, 1)
+        ref_layout.addLayout(library, 1)
+        footer = QLabel('Offline field notes · review each entry’s source and version before operational use · web links require internet')
         footer.setWordWrap(True)
         ref_layout.addWidget(footer)
-        self.reference_list.currentIndexChanged.connect(self.show_reference)
+        self.reference_list.currentItemChanged.connect(self.show_reference)
         self.reference_search.textChanged.connect(self.filter_references)
         self.workspace_tabs.addTab(reference, 'References && charts')
         for index in range(self.PINNED_TAB_COUNT):
@@ -193,6 +233,7 @@ class ToolboxPage(QWidget):
         if record.kind == 'calculator':
             widget = RFToolsDialog(self.workspace_tabs, embedded=True, preset_path=self.preset_path)
             widget.handoff_requested.connect(self.open_link_budget_from_fspl)
+            widget.link_requested.connect(self.open_link)
             widget.search.setText(record.title)
             if widget.selector.currentData() != record.target_id:
                 widget.deleteLater()
@@ -200,10 +241,11 @@ class ToolboxPage(QWidget):
             widget.search.hide()
             widget.selector.hide()
         else:
-            markup = next((body for title, body in REFERENCES if title == record.target_id), None)
-            if markup is None:
+            article = next((item for item in references.ARTICLES if item.title == record.target_id), None)
+            if article is None:
                 return
-            widget = ReferenceArticle(record.title, markup, self.workspace_tabs)
+            widget = ReferenceArticle(record.title, article.body, self.workspace_tabs)
+            widget.link_requested.connect(self.open_link)
         index = self.workspace_tabs.addTab(widget, record.title)
         self.workspace_tabs.setTabToolTip(index, record.title)
         self.opened_tabs[record_id] = widget
@@ -215,6 +257,7 @@ class ToolboxPage(QWidget):
         except ValueError:
             return False
         widget = RFToolsDialog(self.workspace_tabs, embedded=True, preset_path=self.preset_path)
+        widget.link_requested.connect(self.open_link)
         widget.search.setText('Link budget / fade margin')
         if widget.selector.currentData() != 'link_budget':
             widget.deleteLater()
@@ -260,11 +303,40 @@ class ToolboxPage(QWidget):
         elif record.kind == 'planner':
             self.workspace_tabs.setCurrentWidget(self.wifi_planner)
         elif record.kind == 'reference':
-            self.workspace_tabs.setCurrentWidget(self.reference_panel)
-            self.reference_search.clear()
-            index = self.reference_list.findText(record.target_id)
-            if index >= 0:
-                self.reference_list.setCurrentIndex(index)
+            article = next((item for item in references.ARTICLES if item.title == record.target_id), None)
+            if article is not None:
+                self.show_article(article.slug)
+
+    def show_article(self, slug):
+        """Open the library tab at an article; return False if there is no such article."""
+        if not any(article.slug == slug for article in references.ARTICLES):
+            return False
+        self.workspace_tabs.setCurrentWidget(self.reference_panel)
+        self.reference_search.clear()
+        for row in range(self.reference_list.count()):
+            if self.reference_list.item(row).data(ARTICLE_ROLE) == slug:
+                self.reference_list.setCurrentRow(row)
+                break
+        return True
+
+    def open_link(self, url):
+        """Follow a library link. Unknown or malformed links do nothing."""
+        try:
+            kind, target = parse_link(link_text(url))
+        except ValueError:
+            return False
+        if kind == 'external':
+            return QDesktopServices.openUrl(QUrl(target))
+        if kind == 'reference':
+            return self.show_article(target)
+        if kind == 'tool':
+            record_id = _TOOL_RECORDS.get(target, 'calculator:' + target)
+            if not any(record.record_id == record_id for record in self.records):
+                return False
+            self.activate_record(record_id)
+            return True
+        self.navigate_requested.emit(kind, target)
+        return True
 
     def clear_subnet(self):
         self.subnet_output.clear()
@@ -281,13 +353,43 @@ class ToolboxPage(QWidget):
         self.copy_subnet.setEnabled(True)
 
     def filter_references(self, query):
+        matches = references.search(query)
         self.reference_list.blockSignals(True)
         self.reference_list.clear()
-        for title, body in REFERENCES:
-            if query.strip().casefold() in (title + body).casefold():
-                self.reference_list.addItem(title, body)
+        first = None
+        for group in references.GROUPS:
+            in_group = [article for article in matches if article.group == group]
+            if not in_group:
+                continue
+            heading = QListWidgetItem(group)
+            heading.setFlags(Qt.ItemFlag.NoItemFlags)
+            font = heading.font()
+            font.setBold(True)
+            heading.setFont(font)
+            self.reference_list.addItem(heading)
+            for article in in_group:
+                item = QListWidgetItem(article.title)
+                item.setData(ARTICLE_ROLE, article.slug)
+                item.setToolTip(article.title)
+                self.reference_list.addItem(item)
+                first = first or item
+        if first is not None:
+            self.reference_list.setCurrentItem(first)
         self.reference_list.blockSignals(False)
         self.show_reference()
+        self._find_in_article(query)
 
-    def show_reference(self):
-        self.reference_body.setHtml(self.reference_list.currentData() or '')
+    def show_reference(self, *_):
+        item = self.reference_list.currentItem()
+        slug = item.data(ARTICLE_ROLE) if item is not None else None
+        self.reference_body.setHtml(references.by_slug(slug).body if slug else '')
+
+    def _find_in_article(self, query):
+        """Scroll the article to the search phrase (or its first word) and select it."""
+        words = query.split()
+        if not words or not self.reference_body.toPlainText():
+            return
+        for needle in (' '.join(words), words[0]):
+            self.reference_body.moveCursor(QTextCursor.MoveOperation.Start)
+            if self.reference_body.find(needle):
+                return

@@ -1,4 +1,5 @@
 """Reusable native dialog for offline field calculations."""
+import html
 import json
 import math
 from copy import deepcopy
@@ -16,6 +17,8 @@ from .tool_presets import delete_preset, list_presets, save_preset
 
 class RFToolsDialog(QDialog):
     handoff_requested = Signal(dict)
+    # A field library link (veilbreaker://reference/<slug>) chosen from the related references line.
+    link_requested = Signal(str)
 
     def __init__(self, parent=None, embedded=False, preset_path=None):
         super().__init__(parent)
@@ -98,6 +101,15 @@ class RFToolsDialog(QDialog):
         output_widget = QWidget()
         output_layout = QVBoxLayout(output_widget)
         output_layout.setContentsMargins(0, 0, 0, 0)
+        self.related_references = QLabel()
+        self.related_references.setWordWrap(True)
+        self.related_references.setAccessibleName('Related field references')
+        self.related_references.setTextFormat(Qt.TextFormat.RichText)
+        self.related_references.setTextInteractionFlags(Qt.TextInteractionFlag.LinksAccessibleByMouse
+                                                        | Qt.TextInteractionFlag.LinksAccessibleByKeyboard)
+        self.related_references.linkActivated.connect(self.link_requested)
+        self.related_references.hide()
+        output_layout.addWidget(self.related_references)
         from .rf_diagrams import RFDiagram
         self.diagram = RFDiagram(self)
         self.diagram.hide()
@@ -162,6 +174,7 @@ class RFToolsDialog(QDialog):
         tool = REGISTRY.get(self.selector.currentData())
         self.calculate_button.setEnabled(tool is not None)
         self.purpose.setText(tool.purpose if tool else 'No matching calculators. Try a broader search.')
+        self._show_related_references(tool.key if tool else None)
         if tool:
             for field in tool.fields:
                 entry = QLineEdit(f'{field.default:g}')
@@ -172,6 +185,14 @@ class RFToolsDialog(QDialog):
                 self.inputs[field.key] = entry
         self.refresh_presets()
         self.invalidate()
+
+    def _show_related_references(self, tool_id):
+        from . import references
+        related = [article for article in references.ARTICLES if tool_id and tool_id in article.related_tools]
+        links = ' · '.join(f'<a href="veilbreaker://reference/{article.slug}">{html.escape(article.title)}</a>'
+                           for article in related)
+        self.related_references.setText('Related references: ' + links if related else '')
+        self.related_references.setVisible(bool(related))
 
     def refresh_presets(self, selected_id=None):
         self.preset_selector.clear()

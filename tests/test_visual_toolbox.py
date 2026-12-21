@@ -271,6 +271,8 @@ class VisualToolboxTests(unittest.TestCase):
         from veilbreaker.toolbox_ui import ToolboxPage
         page = ToolboxPage()
         references = [record for record in page.records if record.kind == 'reference']
+        # Library articles are listed in group order; start from the cellular article.
+        references.sort(key=lambda record: record.record_id != 'reference:cellular-channel-numbering')
         page.open_record_tab(references[0].record_id)
         first = page.workspace_tabs.currentWidget()
         self.assertEqual(page.workspace_tabs.tabText(page.workspace_tabs.currentIndex()), references[0].title)
