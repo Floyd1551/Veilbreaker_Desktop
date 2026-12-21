@@ -2869,6 +2869,13 @@ def detect_modem_driver(identity: str, forced: str = "auto") -> ModemDriver:
     return MODEM_DRIVERS["generic_3gpp"]
 
 
+MODEM_NOT_QUALIFIED = "not physically qualified"
+MODEM_ADAPTER_DEFINED = "depends on adapter"
+MODEM_MATRIX_NOTE = ("A listed driver means Veilbreaker sends these read-only AT commands and parses their "
+                     "documented responses. No listed modem has been qualified on physical hardware; firmware "
+                     "variants may omit or format fields differently. See docs/hardware-support.md.")
+
+
 class CellularModemCollector(Collector):
     """Read-only cross-platform cellular collector with driver auto-detection."""
     name = "cellular_modem"
@@ -2968,7 +2975,7 @@ class CellularModemCollector(Collector):
 
     @staticmethod
     def compatibility_matrix() -> List[Dict[str, Any]]:
-        return [
+        rows = [
             {"family": "Sierra/Semtech EM9190/EM9191/EM7690/EM929x", "driver": "sierra_em9", "depth": "native/deep", "transport": "AT serial"},
             {"family": "Quectel RM520N + compatible RM/RG 5G (QENG)", "driver": "quectel_rm5xx", "depth": "native/deep", "transport": "AT serial"},
             {"family": "SIMCom (standards-compliant AT)", "driver": "generic_3gpp", "depth": "baseline", "transport": "AT serial"},
@@ -2978,6 +2985,10 @@ class CellularModemCollector(Collector):
             {"family": "u-blox (standards-compliant AT)", "driver": "generic_3gpp", "depth": "baseline", "transport": "AT serial"},
             {"family": "Any external modem/router", "driver": "json", "depth": "adapter-defined", "transport": "JSON command"},
         ]
+        # No modem has been exercised on physical hardware yet (docs/hardware-support.md).
+        for row in rows:
+            row["qualification"] = MODEM_ADAPTER_DEFINED if row["driver"] == "json" else MODEM_NOT_QUALIFIED
+        return rows
 
 
 class StarlinkCollector(Collector):
@@ -5289,9 +5300,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 print(json.dumps(matrix, indent=2))
             else:
                 print("VEILBREAKER MODEM COMPATIBILITY")
-                print("=" * 100)
+                print("=" * 128)
+                print(f"{'FAMILY':<54} {'DRIVER':<16} {'DEPTH':<15} {'TRANSPORT':<14} QUALIFICATION")
                 for row in matrix:
-                    print(f"{row['family']:<54} {row['driver']:<16} {row['depth']:<15} {row['transport']}")
+                    print(f"{row['family']:<54} {row['driver']:<16} {row['depth']:<15} {row['transport']:<14} {row['qualification']}")
+                print()
+                print(MODEM_MATRIX_NOTE)
             return 0
         # Copy the config so a one-shot CLI override doesn't rewrite persistent configuration.
         mc = CellularConfig(**asdict(cfg.cellular))
