@@ -99,5 +99,28 @@ class SatelliteSdrContentTests(ContentCase):
         }, 'SDR')
 
 
+class NetworkingPowerFieldContentTests(ContentCase):
+    def test_networking_content(self):
+        self.assert_fragments({
+            'tcp-throughput-window-bdp-and-loss': ('1.22', 'Mathis', 'veilbreaker://tool/tcp_window_rate'),
+            'latency-jitter-and-packet-loss': ('jitter', 'percentile'),
+            'troubleshooting-network-layer-by-layer': ('link', 'gateway', 'DNS', 'MTU', 'veilbreaker://tool/subnet'),
+            'common-ports-for-field-diagnostics': ('53', '67', '123', '443', '5201', '9200'),
+        }, 'Networking')
+
+    def test_power_fiber_content(self):
+        self.assert_fragments({
+            'fiber-connectors-and-inspection': ('LC', 'SC', 'APC', 'UPC', 'green', 'blue', 'inspect', '1310', '1550', '850'),
+            'field-power-batteries-and-runtime': ('Wh = Ah × V', 'LiFePO4', '3.2 V', 'veilbreaker://tool/battery_runtime'),
+        }, 'Power and fiber')
+
+    def test_field_procedure_content(self):
+        self.assert_fragments({
+            'evidence-first-field-method': ('one variable', 'repeat', 'veilbreaker://workspace/Evidence'),
+            'site-survey-checklist': ('veilbreaker://workspace/Surveys',),
+            'glossary-of-units-and-abbreviations': ('dBm', 'dBi', 'EIRP', 'RSRP', 'MTU', 'HDOP'),
+        }, 'Field procedures')
+
+
 if __name__ == '__main__':
     unittest.main()
