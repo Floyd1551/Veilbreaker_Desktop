@@ -1,6 +1,6 @@
 # Veilbreaker field-platform progress checklist
 
-Updated 2026-10-28. This tracks implemented software separately from field qualification and 1.0 readiness. See `V1_FIELD_PLATFORM.md` for the 1.0 acceptance criteria.
+Updated 2026-12-21 (Desktop 0.77.0rc1). This tracks implemented software separately from field qualification and 1.0 readiness. See `V1_FIELD_PLATFORM.md` for the 1.0 acceptance criteria.
 
 ## Implemented in the desktop build
 
@@ -24,12 +24,24 @@ Updated 2026-10-28. This tracks implemented software separately from field quali
 - [x] USGS area catalog suggestions for adjacent terrain extents, older-result review and detection of already installed source URLs.
 - [x] Optional sparse 121-point terrain no-data preview, with missing examples, overlap fallback and declared datum/unit comparison.
 
+### Added since 2026-10-28
+
+- [x] Mobile survey library on Desktop: import, review, recoverable trash and confirmed removal of imported Mobile surveys.
+- [x] Mobile survey evidence attached to Desktop surveys, placed on maps and floor plans, with time-aligned readings at survey fixes and survey access preserved when mobile evidence is unavailable.
+- [x] Exported Mobile walk sessions attached to surveys. Recorded receiver locations are shown; radio observations are not assigned to those locations or rendered as a heat map.
+- [x] Survey physical-structure path workflow; regional survey pack verification with structure deduplication; integrity verification of the derived and bundled cell-reference databases.
+- [x] Evidence-backed Overview command center and Ctrl+K command search across workspaces, hardware settings, calculators and references.
+- [x] Named field areas with saved check settings and timestamped offline-data reports (`docs/field-areas.md`).
+- [x] Per-cell-group selection for live Android sessions with several reported groups, on geographic maps and floor plans. Colours remain run-level medians, not per-fix samples.
+- [x] Published hardware support levels: implemented, test-covered and physically qualified (`docs/hardware-support.md`). The modem driver matrix shows qualification status.
+- [x] Exported text and HTML reports state that hypothesis scores are heuristic and list each hypothesis's supporting and contradicting evidence.
+- [x] Collector failure paths covered by synthetic tests: missing or non-runnable tools, failed network queries, gpsd without position reports, silent or timed-out AT commands, permission-denied and disconnected serial ports, and evidence files that fail to copy.
+
 ## In progress or limited
 
 - [ ] Complete area preparation with denser or full no-data analysis, verified tower/cell providers and offline imagery packs. The 121-point preview can miss holes between samples.
 - [ ] Extend beyond the supplied MCC 311 estimated-cell snapshot with authorized broader cell and physical tower datasets; retain the distinction between sites and serving-cell identity.
 - [ ] Expand adjacent-tile preparation to batch downloads and field qualification of real terrain boundaries. Four Huntsville USGS tiles are installed locally; one cross-boundary test sampled 217 points without missing elevations. This is not a full-area no-data or LOS validation.
-- [ ] Add per-cell selection/filtering for live Android sessions with several reported groups. These remain separate detailed evidence; current live survey colors are run-level medians, not per-fix samples.
 - [ ] Guarded estimated heat-map surfaces, visibly distinct from measured points.
 - [ ] Environmental observations and attaching calculation snapshots to surveys, points and reports.
 - [ ] Broader offline reference/tool library and field workflows from the approved inventory.

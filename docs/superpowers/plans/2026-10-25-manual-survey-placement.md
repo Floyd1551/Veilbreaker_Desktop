@@ -10,6 +10,6 @@ Integrate a placement button into survey detail; show manual geographic pins dis
 
 Verification: numeric bounds, multiple floors, scale/resize transformations, original-evidence immutability, completed/trash protection, asset integrity and export; UI click/save/clear and seven-page smoke. Run full suite and independent review before commit.
 
-## Verification — October 26
+## Verification â€” October 26
 
-Implemented and verified: 303 full-suite tests passed; final UI regression checks passed (2 tests); seven-page/11-calculator GUI smoke passed; offline map smoke passed. Floor editor visually inspected at 900×640. Independent review identified a GPS representative-ID mismatch and missing placement timestamp validation; both corrected. Full-suite verification also found and resolved nested survey locking during automatic export. Full Windows scaling matrix and physical field acceptance remain pending.
+Implemented and verified: 303 full-suite tests passed; final UI regression checks passed (2 tests); seven-page/11-calculator GUI smoke passed; offline map smoke passed. Floor editor visually inspected at 900Ã—640. Independent review identified a GPS representative-ID mismatch and missing placement timestamp validation; both corrected. Full-suite verification also found and resolved nested survey locking during automatic export. Full Windows scaling matrix and physical field acceptance remain pending.
