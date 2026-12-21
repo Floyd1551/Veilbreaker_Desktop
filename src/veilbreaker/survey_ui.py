@@ -504,7 +504,7 @@ class SurveyPage(QWidget):
 
     def attach_mobile_input(self, capture_path):
         attached = self.window.attach_android_capture(capture_path)
-        if attached: self.window.nav.setCurrentRow(1)
+        if attached: self.window.show_workspace("Investigate")
         return attached
 
     def open_mobile_survey_library(self):

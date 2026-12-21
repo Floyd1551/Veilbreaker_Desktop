@@ -95,6 +95,10 @@ def label(text, name=None):
     return widget
 
 
+# Sidebar workspaces in display order. Navigate by name with MainWindow.show_workspace.
+WORKSPACES = ("Overview", "Investigate", "Evidence", "Surveys", "Configuration", "Tools", "Settings")
+
+
 def button(text, callback, primary=False):
     widget = QPushButton(text)
     widget.clicked.connect(callback)
@@ -186,7 +190,7 @@ class MainWindow(QMainWindow):
         self.nav.setAccessibleName("Workspace navigation")
         self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.nav.setIconSize(QSize(20, 20))
-        sections = ["Overview", "Investigate", "Evidence", "Surveys", "Configuration", "Tools", "Settings"]
+        sections = list(WORKSPACES)
         self.nav.addItems(sections)
         for index, name in enumerate(('overview', 'investigate', 'evidence', 'surveys',
                                       'configuration', 'tools', 'settings')):
@@ -237,7 +241,7 @@ class MainWindow(QMainWindow):
         from .survey_ui import SurveyPage
         self.survey_page = SurveyPage(self)
         self.nav.currentRowChanged.connect(lambda index: self.survey_page.show_landing() if index == 3 else None)
-        self.nav.itemClicked.connect(lambda item: self.survey_page.show_landing() if self.nav.row(item) == 3 else None)
+        self.nav.itemClicked.connect(lambda item: self.survey_page.show_landing() if item.text() == "Surveys" else None)
         self.add_scroll_page(self.survey_page)
         self.build_tools()
         self.build_toolbox()
@@ -245,7 +249,7 @@ class MainWindow(QMainWindow):
         for spin in self.findChildren(QSpinBox):
             spin.lineEdit().setStyleSheet("padding: 0; border: none; background: transparent;")
         self.nav.currentRowChanged.connect(self.pages.setCurrentIndex)
-        self.nav.setCurrentRow(0)
+        self.show_workspace("Overview")
         self.update_navigation()
         self.find_shortcut = QShortcut(QKeySequence.StandardKey.Find, self)
         self.find_shortcut.activated.connect(self.focus_search)
@@ -270,6 +274,16 @@ class MainWindow(QMainWindow):
         super().resizeEvent(event)
         self.update_navigation()
 
+    def show_workspace(self, name):
+        """Select a sidebar workspace by its displayed name."""
+        if name not in WORKSPACES:
+            raise ValueError(f"Unknown workspace {name!r}; choose from {', '.join(WORKSPACES)}")
+        self.nav.setCurrentRow(WORKSPACES.index(name))
+
+    def current_workspace(self):
+        item = self.nav.currentItem()
+        return item.text() if item is not None else None
+
     def update_navigation(self):
         if hasattr(self, "compact_navigation"):
             compact = self.width() < 1050
@@ -277,11 +291,11 @@ class MainWindow(QMainWindow):
             self.compact_navigation.setVisible(compact)
 
     def focus_search(self):
-        if self.nav.currentRow() == 1:
+        if self.current_workspace() == "Investigate":
             self.tabs.setCurrentIndex(4)
             field = self.metric_search
         else:
-            self.nav.setCurrentRow(2)
+            self.show_workspace("Evidence")
             field = self.history_search
         field.setFocus()
         field.selectAll()
@@ -527,8 +541,8 @@ class MainWindow(QMainWindow):
         self.prepare_followup_button = button("Prepare supported test options", self.prepare_followup)
         self.prepare_followup_button.setEnabled(False)
         followup_actions.addWidget(self.prepare_followup_button)
-        followup_actions.addWidget(button("Open settings", lambda: self.nav.setCurrentRow(6)))
-        followup_actions.addWidget(button("Configuration", lambda: self.nav.setCurrentRow(4)))
+        followup_actions.addWidget(button("Open settings", lambda: self.show_workspace("Settings")))
+        followup_actions.addWidget(button("Configuration", lambda: self.show_workspace("Configuration")))
         followup_layout.addLayout(followup_actions)
         self.next_tests.itemSelectionChanged.connect(self.select_followup)
 
@@ -688,7 +702,7 @@ class MainWindow(QMainWindow):
         self.readiness_table = table(["Prerequisite", "State", "Details / next action"])
         self.readiness_table.setMinimumHeight(200)
         readiness_layout.addWidget(self.readiness_table)
-        readiness_layout.addWidget(button("Open settings", lambda: self.nav.setCurrentRow(6)))
+        readiness_layout.addWidget(button("Open settings", lambda: self.show_workspace("Settings")))
         self.configuration_tabs.addTab(readiness, "Readiness")
         offline = QWidget()
         offline_layout = QVBoxLayout(offline)
@@ -824,7 +838,7 @@ class MainWindow(QMainWindow):
         if self.process is not None:
             self.statusBar().showMessage("Wait for the current task or cancel it before checking readiness.")
             return
-        self.nav.setCurrentRow(4)
+        self.show_workspace("Configuration")
         self.configuration_tabs.setCurrentIndex(2)
         self.readiness_caption.setText("Checking selected prerequisites… No acquisition or connectivity tests will run.")
         self.readiness_table.setRowCount(0)
@@ -971,12 +985,12 @@ class MainWindow(QMainWindow):
             return
         path, _ = QFileDialog.getOpenFileName(self, "Import metric snapshot", "", "JSON metrics (*.json)")
         if path:
-            self.nav.setCurrentRow(1)
+            self.show_workspace("Investigate")
             self.start_job("analyze", input=path)
 
     def show_demo(self):
         self.display_payload(demo_payload())
-        self.nav.setCurrentRow(1)
+        self.show_workspace("Investigate")
 
     def start_job(self, action, **extra):
         if self.process is not None:
@@ -1096,23 +1110,23 @@ class MainWindow(QMainWindow):
                     self.show_readiness_badges(check)
                     fill(self.readiness_table, [[r['item'], r['state'], r['detail']] for r in check['rows']])
                     self.readiness_caption.setText(f"Snapshot checked {check['checked_utc']} • Site: {check['site_id']} • Scenario: {check['scenario']} • Selected: {', '.join(check['selected']) or 'passive only'}. Recheck after changing settings or devices.")
-                    self.nav.setCurrentRow(4)
+                    self.show_workspace("Configuration")
                     self.configuration_tabs.setCurrentIndex(2)
                     self.statusBar().showMessage('Prerequisite check complete. Review missing and untested items; acquisition has not started.')
                 elif "survey" in obj["result"]:
-                    self.nav.setCurrentRow(3)
+                    self.show_workspace("Surveys")
                     self.survey_page.show_session(obj["result"]["survey"], obj["result"]["survey_path"])
                     self.statusBar().showMessage("Survey " + obj["result"]["survey"]["status"] + " • Evidence saved locally")
                 elif "report" in obj["result"]:
                     self.display_payload(obj["result"])
-                    self.nav.setCurrentRow(1)
+                    self.show_workspace("Investigate")
                     if obj["result"].get("sweeps"):
                         self.tabs.setCurrentWidget(self.spectrum_panel)
                     self.statusBar().showMessage("Partial collection • Review Collection tab • Evidence saved locally"
                         if obj["result"].get("collection", {}).get("status") in ("partial", "interrupted") else "Diagnostic complete • Evidence saved locally")
                 else:
                     self.tool_output.setPlainText(obj["result"]["text"])
-                    if self.nav.currentRow() == 4:
+                    if self.current_workspace() == "Configuration":
                         self.pages.widget(4).ensureWidgetVisible(self.tool_output)
                     self.statusBar().showMessage("Check complete" if not obj["result"].get("returncode") else "Check completed with issues • Review the output")
             else:
@@ -1558,7 +1572,7 @@ class MainWindow(QMainWindow):
             path, _ = choices[labels.index(selected)]
             session = attach_existing_runs(self.config, path, [row['run_id']])
             self.refresh_history(); self.survey_page.refresh()
-            self.nav.setCurrentRow(3)
+            self.show_workspace("Surveys")
             self.survey_page.show_session(session, str(path))
         except (OSError, ValueError) as exc: self.error(str(exc))
 
@@ -1584,7 +1598,7 @@ class MainWindow(QMainWindow):
             deps = run_dependencies(self.config, row['run_id'])
             if deps['cases'] or deps['surveys']:
                 self.error('Test is referenced by ' + ', '.join(deps['surveys'] + deps['cases']) + '. Manage the survey from Surveys; case evidence must be retained.')
-                if deps['surveys']: self.nav.setCurrentRow(3)
+                if deps['surveys']: self.show_workspace("Surveys")
                 return
             if QMessageBox.question(self, 'Delete saved test?', 'Move ' + row['run_id'] + ' and its reports to Trash? Evidence is retained and can be restored.') != QMessageBox.StandardButton.Yes:
                 return
@@ -1683,7 +1697,7 @@ class MainWindow(QMainWindow):
                     self.display_payload(previous)
             self.error('This saved diagnostic could not be opened. Its evidence may be incomplete or unreadable.')
             return
-        self.nav.setCurrentRow(1)
+        self.show_workspace("Investigate")
 
     def _read_saved_payload(self, row):
         pack = self.config.reports_dir / f"{row['run_id']}_evidence.zip"

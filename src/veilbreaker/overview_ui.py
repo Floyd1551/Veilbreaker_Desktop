@@ -68,10 +68,10 @@ class OverviewWorkspace(QWidget):
         outer.addLayout(header)
 
         actions = FlowLayout()
-        actions.addWidget(_action('New investigation', lambda: window.nav.setCurrentRow(1), 'investigate', True))
+        actions.addWidget(_action('New investigation', lambda: window.show_workspace("Investigate"), 'investigate', True))
         actions.addWidget(_action('Import metrics…', window.import_metrics))
-        actions.addWidget(_action('View evidence', lambda: window.nav.setCurrentRow(2), 'evidence'))
-        actions.addWidget(_action('Site surveys', lambda: window.nav.setCurrentRow(3), 'surveys'))
+        actions.addWidget(_action('View evidence', lambda: window.show_workspace("Evidence"), 'evidence'))
+        actions.addWidget(_action('Site surveys', lambda: window.show_workspace("Surveys"), 'surveys'))
         spectrum_action = _action('Spectrum inspector', self._open_spectrum, 'sdr')
         spectrum_action.setToolTip('View spectrum from the diagnostic currently loaded in Investigate. Run or open an SDR capture first.')
         actions.addWidget(spectrum_action)
@@ -138,7 +138,7 @@ class OverviewWorkspace(QWidget):
         self.open_recent_button = _action('Open selected', self._open_recent, 'investigate')
         self.open_recent_button.setEnabled(False)
         title_row.addWidget(self.open_recent_button)
-        title_row.addWidget(_action('View history', lambda: window.nav.setCurrentRow(2), 'evidence'))
+        title_row.addWidget(_action('View history', lambda: window.show_workspace("Evidence"), 'evidence'))
         recent_box.addLayout(title_row)
         self.recent_notice = _label('No saved diagnostics yet. Start an investigation or import metrics.', 'muted')
         recent_box.addWidget(self.recent_notice)
@@ -167,7 +167,7 @@ class OverviewWorkspace(QWidget):
         self.refresh()
 
     def _open_spectrum(self):
-        self.window.nav.setCurrentRow(1)
+        self.window.show_workspace("Investigate")
         self.window.tabs.setCurrentWidget(self.window.spectrum_panel)
 
     def _update_recent_action(self):

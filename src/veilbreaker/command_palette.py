@@ -65,7 +65,7 @@ class CommandPalette(QDialog):
             if all(token in title.casefold() for token in tokens):
                 item = QListWidgetItem(f'{title}  ·  Workspace')
                 item.setIcon(self.window.nav.item(index).icon())
-                item.setData(Qt.ItemDataRole.UserRole, ('workspace', index))
+                item.setData(Qt.ItemDataRole.UserRole, ('workspace', title))
                 self.results.addItem(item)
         for name, keywords in CONFIGURATION_KEYWORDS.items():
             is_connection = name in self.connections
@@ -104,9 +104,9 @@ class CommandPalette(QDialog):
         kind, target = item.data(Qt.ItemDataRole.UserRole)
         self.accept()
         if kind == 'workspace':
-            self.window.nav.setCurrentRow(target)
+            self.window.show_workspace(target)
         elif kind == 'configuration':
-            self.window.nav.setCurrentRow(4)
+            self.window.show_workspace("Configuration")
             if target in self.connections:
                 self.window.configuration_tabs.setCurrentWidget(self.sections['Connections'])
                 self.window.settings_tabs.setCurrentWidget(self.connections[target])
@@ -114,5 +114,5 @@ class CommandPalette(QDialog):
                 self.window.configuration_tabs.setCurrentWidget(self.sections[target])
             self.window.pages.currentWidget().verticalScrollBar().setValue(0)
         elif kind == 'tool':
-            self.window.nav.setCurrentRow(5)
+            self.window.show_workspace("Tools")
             self.window.toolbox_page.open_record_tab(target)
