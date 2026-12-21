@@ -59,6 +59,33 @@ class SectionNavigator(QWidget):
             self.setCurrentIndex(0)
         return index
 
+    def removeTab(self, index):
+        if not 0 <= index < len(self._rows):
+            return
+        previous = self.currentWidget()
+        old_index = self._current
+        removed = self.stack.widget(index)
+        self.section_list.blockSignals(True)
+        self.section_list.takeItem(self._rows[index])
+        self.stack.removeWidget(removed)
+        self._rows = []
+        for row in range(self.section_list.count()):
+            item = self.section_list.item(row)
+            if item.data(_PANEL) is not None:
+                item.setData(_PANEL, len(self._rows))
+                self._rows.append(row)
+        if not self._rows:
+            self._current = -1
+        else:
+            keep = self.stack.indexOf(previous) if previous is not removed else -1
+            self._current = keep if keep >= 0 else min(index, len(self._rows) - 1)
+            self.section_list.setCurrentRow(self._rows[self._current])
+            self.stack.setCurrentIndex(self._current)
+        self.section_list.blockSignals(False)
+        self._fit_height()
+        if self._current != old_index:
+            self.currentChanged.emit(self._current)
+
     # QTabWidget-compatible queries
     def count(self):
         return len(self._rows)

@@ -103,7 +103,7 @@ class OverviewWorkspaceTests(unittest.TestCase):
                 self.assertEqual(self.window.nav.currentRow(), destination)
         buttons['Spectrum inspector'].click()
         self.assertEqual(self.window.nav.currentRow(), 1)
-        self.assertEqual(self.window.tabs.currentIndex(), 6)
+        self.assertIs(self.window.tabs.currentWidget(), self.window.spectrum_panel)
         buttons['Explore demo'].click()
         self.assertEqual(self.window.nav.currentRow(), 1)
         self.assertIsNotNone(self.window.payload)
@@ -128,8 +128,8 @@ class OverviewWorkspaceTests(unittest.TestCase):
 
     def test_spectrum_shortcut_finds_tab_after_tabs_are_reordered(self):
         tabs = self.window.tabs
-        spectrum = tabs.widget(6)
-        tabs.removeTab(6)
+        spectrum = self.window.spectrum_panel
+        tabs.removeTab(tabs.indexOf(spectrum))
         tabs.addTab(spectrum, 'Spectrum')
         self.window.overview_panel._open_spectrum()
         self.assertIs(tabs.currentWidget(), spectrum)
