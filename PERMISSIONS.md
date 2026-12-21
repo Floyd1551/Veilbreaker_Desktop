@@ -8,6 +8,8 @@ The owner explicitly requested a comprehensive shared engineering handoff and re
 
 Read-only repository/history inspection, comparison with supplied commit `643b313`, documentation edits and verification tests support that request. No new release build, installation, hardware collection or product-branch integration is required by it. Claude's feature branch remains a reviewed, unmerged candidate.
 
+On 2026-12-21 the owner explicitly instructed: “Commit the documents. I’m ready to get moving.” This authorizes committing the prepared handoff and its documentation indexes. It does not include the unrelated pre-existing progress-checklist edit or merge Claude's product changes.
+
 ## Directly recorded prior user authorizations
 
 | Authorization | Evidence in the available owner conversation | Applicable scope |

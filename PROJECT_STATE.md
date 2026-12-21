@@ -20,7 +20,7 @@ The existing agent log and fetched commits use December 21 UTC timestamps while 
 
 At task start, the only dirty tracked file was `docs/planning/PROGRESS_CHECKLIST.md`: an appended `SA34Ez` after “source limitations retained.” That edit's author/intent is unavailable. It has been preserved. New handoff documents and the small documentation index updates are this assignment's work. No product source, schemas, runtime configuration or release binaries are changed by the handoff.
 
-This handoff is available in the shared working tree; no documentation commit or push is claimed. Recheck `git status --short --branch` before integration. Do not accidentally include the pre-existing checklist edit.
+The owner requested committing the prepared documents on 2026-12-21. The documentation delivery descends from the audited `f4f1c68` baseline; use Git history for its resulting commit ID rather than interpreting the snapshot's baseline as the latest documentation revision. Recheck `git status --short --branch` before integration. The pre-existing checklist edit is excluded from this delivery, and the Claude product candidate remains unmerged. A local commit does not by itself establish a remote push.
 
 ## Versions: source, artifacts and installed application
 
