@@ -12,7 +12,7 @@ Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest
 
 ## 2026-12-21 (evening) — Claude: collector honesty fixes after items 1–7
 
-**Control:** Claude is handing development back. Nothing is in progress and there is no uncommitted work. The owner asked to keep the branch separate from `main` for now, so `claude/sleepy-maxwell-cb546k` is 19 commits ahead of `main` (`f4f1c68`) and **has not been merged**.
+**Control:** Claude is handing development back. Nothing is in progress and there is no uncommitted work. The owner asked to keep the branch separate from `main` for now, so `claude/sleepy-maxwell-cb546k` **has not been merged**. Run `git log --oneline main..claude/sleepy-maxwell-cb546k` for the full list since `main` (`f4f1c68`).
 
 **Delivered (one commit each)**
 
