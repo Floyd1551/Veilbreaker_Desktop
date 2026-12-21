@@ -14,6 +14,8 @@ The installed CLI is at `%LOCALAPPDATA%\Programs\Veilbreaker\veilbreaker.exe`. S
 
 ## Development
 
+For shared Codex/Claude development, start with [HANDOFF.md](HANDOFF.md) and [AGENTS.md](AGENTS.md). The verified [project state](PROJECT_STATE.md), [feature matrix](FEATURE_MATRIX.md), [permission register](PERMISSIONS.md) and [build/test record](docs/handoff/VALIDATION_AND_BUILD.md) distinguish current main, unmerged proposals and actual qualification.
+
 Repository source lives in `src/veilbreaker`, with regression tests in `tests`, sample inputs in `examples`, build helpers in `tools`, and platform installers in `installer`. Architecture, reconstruction history, verification and the phased roadmap are in `docs`.
 
 Generated `build`, `dist`, `test-artifacts`, and `.venv` directories stay local and are excluded from Git. Original recovery backups are archived outside the checkout. Local configuration, databases and captured evidence must not be committed. Build installers locally using the instructions below, or download artifacts from a successful GitHub Actions build; installer binaries are not stored in the source repository.

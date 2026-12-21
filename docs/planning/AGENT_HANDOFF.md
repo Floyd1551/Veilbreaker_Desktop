@@ -2,6 +2,20 @@
 
 Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest entries at the top. Record what was verified, not just what was changed. The project owner has final authority over scope, architecture and releases.
 
+## 2026-12-21 America/Chicago — Codex: owner-requested documentation commit
+
+Owner requested committing the prepared shared handoff. Base `f4f1c68`; owned scope is the root handoff/instruction files, `docs/handoff/*`, the preserved Mobile directive, and README/agent-log indexes. Product source, datasets, binaries and Claude's unmerged candidate are excluded. The pre-existing `PROGRESS_CHECKLIST.md` suffix edit remains separate and unstaged. Verification for this delivery checks UTF-8, local document links, credentials, staged whitespace and exact documentation-only scope; the prior software test results remain tied to their recorded revisions.
+
+## 2026-12-20 America/Chicago — Codex: shared engineering handoff
+
+Created the root [HANDOFF](../../HANDOFF.md), [AGENTS](../../AGENTS.md), [PROJECT_STATE](../../PROJECT_STATE.md), [FEATURE_MATRIX](../../FEATURE_MATRIX.md), [PERMISSIONS](../../PERMISSIONS.md) and Claude entry pointer, with source-linked architecture, instructions, safe environment, validation/build and candidate-review documents in `docs/handoff`. Preserved the full owner-supplied [Mobile master directive](MOBILE_MASTER_DIRECTIVE.md). The existing entries below remain historical records; their UTC-authored dates differ from this local date.
+
+Verified current main `f4f1c68` (Desktop 0.77.0rc1, production-identical to starting `9ce54e1`) and separately reviewed owner-supplied Claude `643b313`, eight unmerged commits beyond main. Fetched origin and fast-forwarded only to the already remote-main commit. Did not merge the candidate or change product source. The pre-existing local progress-checklist `SA34Ez` edit remains untouched.
+
+Fresh checks: baseline 794 tests/129 isolated Python modules, current-main map module 26 tests, Android forced compilation/unit run 317 tests/90 suites, and isolated Claude candidate 831 tests/135 modules passed. Remote Desktop CI success checked for main and candidate. No installer/APK build, installation or physical hardware operation was performed for this handoff. Current installed Windows CLI is 0.68.0rc1 versus source/artifacts 0.77.0rc1.
+
+Candidate review reproduced a partial-AT-response note inconsistency despite passing tests; baseline already parsed partial responses. See [CLAUDE_REVIEW](../handoff/CLAUDE_REVIEW.md) before shared core/GUI work. The handoff lists independent next-work lanes; they are recommendations, not product changes implemented by this task.
+
 ## Working conventions
 
 - Desktop only. Do not change `android-companion/` or companion data contracts (`android-capture-v1`, mobile walk / survey capture imports) without an assigned task.
