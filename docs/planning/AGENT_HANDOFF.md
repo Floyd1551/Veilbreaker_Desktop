@@ -10,6 +10,21 @@ Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest
 - Headless Linux needs the Qt runtime libraries listed in `.github/workflows/build.yml` plus `QT_QPA_PLATFORM=offscreen`.
 - Some dialog-size tests depend on the system font. Ubuntu CI uses DejaVu Sans. See the open item below.
 
+## 2026-12-21 (late) — Claude: task B calculator accuracy audit
+
+**Control:** Claude is handing development back. Nothing is in progress and there is no uncommitted work. The branch remains unmerged.
+
+Test-only first pass, as Codex's handoff scoped it. The results are in `docs/rf-calculator-accuracy.md`, section "December 21, 2026 follow-up audit". New independent reference checks went into `tests/test_rf_accuracy.py` (`RFReferenceAuditTests`), `tests/test_engineering_tools.py` (`EngineeringReferenceAuditTests`) and the new `tests/test_inspector_accuracy.py`. No calculator, registry or UI code changed.
+
+Findings, each pinned by an expected-failure test that turns into a failure once fixed:
+
+- **INS-1 (medium):** LTE EARFCN 67336–67365 is shown as Band 66 at 2200.0–2202.9 MHz. It belongs to Band 67 (738–758 MHz). The cause is the bundled channel table taken from AOSP `AccessNetworkUtils`. Fixing it changes shared reference data (`cell_visibility.channel_plan`), so it needs an assignment.
+- **INS-2 (low):** entering NR 99999.96 MHz (ARFCN 3279165) is rejected because of a floating-point bound.
+- **RF-3 (cosmetic):** the return-loss tool's mismatch loss loses precision at high return loss; the VSWR tool uses `log1p`.
+- **RF-4, NET-1:** informational notes on input ranges.
+
+Everything else matched its references.
+
 ## 2026-12-21 (night) — Claude: reconciliation with Codex's handoff
 
 **Source:** the owner gave Claude Codex's `HANDOFF.md`, `PERMISSIONS.md`, `PROJECT_STATE.md` and `FEATURE_MATRIX.md` (prepared 2026-12-20). `PROJECT_STATE.md` confirms they sit uncommitted in Codex's Windows checkout. `AGENTS.md`, `CLAUDE.md`, `docs/handoff/*` (including `CLAUDE_REVIEW.md`) and `docs/planning/MOBILE_MASTER_DIRECTIVE.md` have not reached Claude and are not on GitHub. At the owner's instruction the four supplied documents were committed verbatim at the repository root (`7c07b25`). Their links to the missing files stay broken until those arrive. Nothing in `PERMISSIONS.md` changes Claude's lane. Claude has not built, installed, released, rewritten history or operated hardware.

@@ -35,3 +35,36 @@ Every calculator is exercised through the UI and compared with its calculation s
 `python -m unittest discover -s tests -p test_rf*.py` runs the expanded RF group, including pre-existing RF workflow tests. `python -m unittest discover -s tests` runs the complete application suite. Test results for this audit are recorded in the commit's verification note below.
 
 Final verification: **291 application tests passed**, including **31 RF-group tests**. Added 15 test methods, with parameterized checks covering all 11 calculators and 28 input-field occurrences. The six-page desktop smoke passed. Independent review identified the Fresnel applicability issue and confirmed the warning fix; no other actionable calculation defects were found. No hardware calibration or installer rebuild was performed.
+
+## December 21, 2026 follow-up audit (Claude, task B)
+
+Scope: the calculators, inspectors and planner added after the October audit. These are four RF tools (VSWR, effective aperture, polarization mismatch and receiver sensitivity), four network tools (serialization delay, TCP window ceiling, latency budget and battery runtime), plus MTU/MSS, the NR-ARFCN and LTE EARFCN inspector, the subnet inspector, the signal interpreter's input ranges and the Wi-Fi channel planner. Software verification only. No calculator, registry or UI code was changed. Discrepancies are recorded here first, as the shared handoff requires.
+
+### References used
+
+- VSWR and return loss: the standard table in Keysight application note 5952-3706 (1.5:1, 2:1 and 3:1 rows), plus the VSWR and return-loss tools checked as inverses.
+- Effective aperture: λ²/4π at 1 GHz, and agreement with the Friis/FSPL form for three links. The aperture result and the FSPL result must give the same received power.
+- Polarization: cos² anchors at 30°, 45° and 60°.
+- Receiver sensitivity and noise: kT₀ = −173.975 dBm/Hz at 290 K, and a 50 K source with Te = 290 (F − 1).
+- Cascaded noise figure: a lossy first stage, where an attenuator's NF equals its loss.
+- Ethernet: classic maximum frame rates for 64- and 1518-byte frames at 100 Mbit/s and 1 Gbit/s (1,488,095 and 8,127 frame/s), with 20 bytes of preamble and inter-frame gap.
+- TCP: 64 KiB window at 40 ms = 13.107 Mbit/s (the RFC 6349 window form), and a window equal to the BDP fills the path.
+- NR: the 3GPP TS 38.104 table 5.4.2.1-1 global raster, including both segment boundaries and the top channel 3279165.
+- LTE: TS 36.101 tables 5.5-1 and 5.7.3-1, cross-checked against srsRAN_4G `lib/src/phy/common/phy_common.c` (an independent open-source stack) and AOSP `AccessNetworkConstants.java`. srsRAN agrees with the bundled base frequency and EARFCN offset for 17 of the 19 supported bands; it does not list Bands 53 and 85. The per-band downlink upper edges were transcribed for this audit, and every band except 66 falls inside them.
+- Signal ranges: 3GPP reporting ranges (TS 36.133 and TS 38.133) must be accepted by the interpreter.
+- Subnets: RFC 3021 /31, /32 and conventional IPv4 examples, and an IPv6 /64.
+- Wi-Fi: IEEE 802.11 channel-center formulas for 2.4, 5 and 6 GHz.
+
+### Findings
+
+| ID | Tool | Finding | Severity | Test |
+|---|---|---|---|---|
+| INS-1 | LTE EARFCN inspector | EARFCN 67336–67365 is reported as **Band 66 at 2200.0–2202.9 MHz**, above the 2110–2200 MHz Band 66 downlink. TS 36.101, srsRAN and AOSP's own `AccessNetworkConstants` table (66436–67335) place 67336–67535 in Band 67 (738–758 MHz, carrier aggregation only). The bundled range comes from AOSP `AccessNetworkUtils`, whose EARFCN-to-band lookup folds 67336–67365 into Band 66. The reverse conversion also accepts 2200.0–2202.9 MHz. | Medium: a wrong frequency and band label for 30 channels | `test_inspector_accuracy.LTEEarfcnTests.test_band_66_ends_at_earfcn_67335` (expected failure) |
+| INS-2 | NR-ARFCN inspector | The top raster frequency, 99999.96 MHz (NR-ARFCN 3279165), is rejected when entered. The bound check compares with the floating-point value 99999.95999999999. The forward conversion is correct. | Low: one boundary input | `NRRasterTests.test_top_of_raster_frequency_is_accepted` (expected failure) |
+| RF-3 | Return loss / VSWR | Mismatch loss is computed as −10 log10(1 − \|Γ\|²), which cancels at high return loss. The relative error is about 5×10⁻⁹ at 80 dB and 2×10⁻⁵ at 120 dB, so the 8-significant-digit display shows wrong trailing digits. The VSWR tool already uses `log1p`. The absolute error is negligible (below 10⁻¹⁵ dB). | Cosmetic | `RFReferenceAuditTests.test_return_loss_mismatch_keeps_precision_for_excellent_match` (expected failure) |
+| RF-4 | VSWR and return loss | Input ranges do not cover each other: VSWR accepts up to 10000:1 (return loss 0.0017 dB), while return loss accepts no less than 0.01 dB (about 1737:1). | Informational | Round-trip test restricted to the shared range |
+| NET-1 | TCP window ceiling | The window field accepts up to 2³² − 1 bytes. A single TCP connection's window cannot exceed 65535 × 2¹⁴ = 1,073,725,440 bytes (RFC 7323). The label says "effective in-flight window", so this is recorded, not treated as a defect. | Informational | `test_window_field_admits_values_beyond_tcp_window_scaling` |
+
+Everything else matched its reference within the stated tolerance: the four RF tools, the four network tools, MTU/MSS (IPv4, IPv6, PPPoE, TCP timestamps), the NR raster away from its top, all other LTE bands, signal ranges, subnets and Wi-Fi centers.
+
+The expected-failure tests keep the suite green while recording each defect. When a defect is fixed, Python reports an "unexpected success", which fails the run until the marker is removed. Fixing INS-1 changes the bundled channel table, which is reference data shared with capture interpretation (`cell_visibility.channel_plan`). It is left for an explicitly assigned follow-up.
