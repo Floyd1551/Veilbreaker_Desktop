@@ -18,7 +18,13 @@ class GuiFinishBase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
+        cls.previous_style = cls.app.styleSheet()
         cls.app.setStyleSheet(STYLE)
+
+    @classmethod
+    def tearDownClass(cls):
+        # Leave the shared QApplication as found so later test modules see their own state.
+        cls.app.setStyleSheet(cls.previous_style)
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -193,6 +199,22 @@ class ToolsCompactTests(GuiFinishBase):
         QTest.qWait(30)
         bar = self.window.toolbox_page.workspace_tabs.tabBar()
         self.assertLessEqual(bar.tabRect(6).right(), bar.width())
+
+    def test_styled_tools_page_fits_laptop_height_after_calculation(self):
+        # Same check as test_visual_toolbox, under the application stylesheet.
+        from veilbreaker.toolbox_ui import ToolboxPage
+        page = ToolboxPage()
+        try:
+            page.resize(760, 650)
+            page.open_record_tab('calculator:polarization')
+            panel = page.workspace_tabs.currentWidget()
+            panel.inputs['angle'].setText('45')
+            panel.run_calculation()
+            page.show()
+            self.app.processEvents()
+            self.assertLessEqual(page.height(), 900)
+        finally:
+            page.close()
 
 
 

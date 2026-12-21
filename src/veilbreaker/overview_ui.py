@@ -159,6 +159,35 @@ class OverviewWorkspace(QWidget):
         recent_box.addWidget(self.recent)
         outer.addWidget(recent)
 
+        quick = QFrame()
+        quick.setObjectName('card')
+        quick_box = QVBoxLayout(quick)
+        quick_box.setContentsMargins(14, 12, 14, 12)
+        quick_box.setSpacing(8)
+        quick_box.addWidget(_label('Quick access', 'section'))
+        quick_row = FlowLayout(spacing=8)
+        self.quick_links = {}
+        for title, icon, callback, tip in (
+            ('Field calculators', 'tools', lambda: self._open_tool('calculators'),
+             'Open the RF and link calculators in Tools.'),
+            ('Spectrum inspector', 'sdr', self._open_spectrum,
+             'View spectrum from the diagnostic currently loaded in Investigate.'),
+            ('Cellular channels', 'cellular', lambda: self._open_tool('cell_channel'),
+             'Convert ARFCN, EARFCN and NR-ARFCN channels in Tools.'),
+            ('Readiness check', 'settings', lambda: window.show_configuration('Readiness'),
+             'Open readiness checks in Configuration. Nothing runs until you choose a check.'),
+            ('Offline data packs', 'settings', lambda: window.show_configuration('Offline data'),
+             'Manage offline map and reference data in Configuration.'),
+            ('Evidence history', 'evidence', lambda: window.show_workspace('Evidence'),
+             'Search and open saved diagnostics.'),
+        ):
+            button = _action(title, callback, icon)
+            button.setToolTip(tip)
+            self.quick_links[title] = button
+            quick_row.addWidget(button)
+        quick_box.addLayout(quick_row)
+        outer.addWidget(quick)
+
         from .gui import path_field
         location = QHBoxLayout()
         location.addWidget(_label('Saved evidence', 'muted'))
@@ -173,6 +202,11 @@ class OverviewWorkspace(QWidget):
     def _open_spectrum(self):
         self.window.show_workspace("Investigate")
         self.window.tabs.setCurrentWidget(self.window.spectrum_panel)
+
+    def _open_tool(self, attribute):
+        self.window.show_workspace("Tools")
+        page = self.window.toolbox_page
+        page.workspace_tabs.setCurrentWidget(getattr(page, attribute))
 
     def _update_recent_action(self):
         self.open_recent_button.setEnabled(bool(self.recent.selectedItems()))

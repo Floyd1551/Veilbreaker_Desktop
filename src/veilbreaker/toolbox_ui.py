@@ -24,7 +24,10 @@ class ToolboxPage(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(28, 24, 28, 22)  # Same header edge as gui.page().
+        # Same title edge and header rhythm as gui.page(). No bottom margin: the page
+        # scrolls and the tab pane draws its own border, so a tall calculator still
+        # fits a 900 px laptop screen.
+        layout.setContentsMargins(28, 24, 28, 0)
         layout.setSpacing(16)
         heading = QLabel('Tools')
         heading.setObjectName('title')
@@ -49,13 +52,17 @@ class ToolboxPage(QWidget):
         self.clear_filters_button.setToolTip('Show all tools and references; open tabs are kept.')
         self.clear_filters_button.clicked.connect(self.clear_discovery_filters)
         filters.addWidget(self.clear_filters_button)
-        layout.addLayout(filters)
+        # Search and the tabs it drives sit together.
+        browser = QVBoxLayout()
+        browser.setSpacing(4)
+        browser.addLayout(filters)
+        layout.addLayout(browser, 1)
         self.workspace_tabs = QTabWidget()
         self.workspace_tabs.setAccessibleName('Open Tools workspace tabs')
         self.workspace_tabs.setTabsClosable(True)
         self.workspace_tabs.setElideMode(Qt.TextElideMode.ElideRight)
         self.workspace_tabs.setUsesScrollButtons(True)
-        layout.addWidget(self.workspace_tabs, 1)
+        browser.addWidget(self.workspace_tabs, 1)
         self.browse = QWidget()
         browse_layout = QVBoxLayout(self.browse)
         browse_layout.setContentsMargins(0, 10, 0, 0)

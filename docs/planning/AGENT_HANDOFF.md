@@ -10,6 +10,56 @@ Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest
 - Headless Linux needs the Qt runtime libraries listed in `.github/workflows/build.yml` plus `QT_QPA_PLATFORM=offscreen`.
 - Some dialog-size tests depend on the system font. Ubuntu CI uses DejaVu Sans. See the open item below.
 
+## 2026-12-21 (GUI) — Claude: GUI navigation and finish overhaul
+
+**Control:** Claude is handing development back after the final branch review. The branch remains unmerged.
+
+The owner asked for the GUI to read as a professional engineering and field platform, with tools easier to find. Design: `docs/superpowers/specs/2026-12-21-gui-overhaul-design.md`. Plan: `docs/superpowers/plans/2026-12-21-gui-overhaul.md`. Commits are 35aa993 to the Task 6 commit. No collector, analysis, report, calculator output, saved file format, `android-companion/` file or version number changed.
+
+What moved:
+
+- **Investigate:** the 13 result tabs became a grouped section list: Assessment (Summary, Hypotheses, Findings, Next tests), Measurements (Metrics, Collection, Collection notes) and Radio and location (Spectrum, SDR report, Cellular, Location). The workflow guide is a flat "1 Configure › 2 Collect › 3 Analyze › 4 Preserve" strip. It no longer looks like buttons.
+- **Configuration:** the nested Connections › Network/Cellular/Starlink/HackRF tabs are gone. One section list holds Connections (Network, Cellular, Starlink, HackRF), Receiver (RF receiver) and Field readiness (Readiness, Offline data). The save/reload bar shows only on connection sections. The network form moved here from Settings.
+- **Settings:** shows the configuration file and data folder as read-only path fields, plus "Open data folder". The advanced JSON editor sits behind a collapsed disclosure.
+- **Tools:** the nested Browse tools / Calculators / … tab layer is gone. One tab row holds seven pinned tabs (Browse, Calculators, Networking, Wi-Fi channels, Cellular channels, Signal guide, References & charts), followed by closable tool tabs. Cards are 260 px wide.
+- **Overview:** a Quick access card links to field calculators, spectrum, cellular channels, readiness, offline data and evidence history. It only navigates and starts no job.
+- **Shared finish:**
+  - Themed menu bar, menus and scrollbars.
+  - Left-aligned table headers.
+  - Read-only path fields with full-path tooltips.
+  - 28 px page margins.
+  - Disclosure toggles no longer stretch full width.
+- **Wording:** "in Settings" became "in Configuration" in readiness and follow-up messages. "Open settings" became "Edit connections".
+
+New APIs:
+
+- `section_nav.SectionNavigator`: a grouped list plus a stack. It mirrors the QTabWidget methods used here (`addTab`, `removeTab`, `count`, `widget`, `indexOf`, `tabText`, `currentIndex`, `currentWidget`, `setCurrentIndex`, `setCurrentWidget`, `currentChanged`), adds `add_group(title)`, and adds `show_section(title)`, which raises `ValueError` listing valid names. Group headings are not selectable and emit nothing.
+- `MainWindow.show_result(name)` and `MainWindow.show_configuration(name)`: select a section by its displayed name. `show_configuration` also switches to Configuration.
+- `gui.RESULT_GROUPS` and `gui.CONFIGURATION_GROUPS`: the section layout.
+- `gui.path_field()` and `gui.set_path()`.
+- `toolbox_ui.PINNED_TAB_COUNT` (7). `ToolboxPage.tabs` is removed; use `workspace_tabs`.
+- `OverviewWorkspace.quick_links`: a dict of the quick-access buttons, by title.
+- `tools/gui_screenshots.py OUT W H [demo]`: renders every workspace and section offscreen.
+
+Removed attributes: `settings_tabs`, `connection_host` and `connection_layout`.
+
+Tests:
+
+- New tests: `tests/test_section_nav.py` and `tests/test_gui_finish.py`.
+- `test_overview_workspace.test_quick_links_open_their_targets` was added.
+- The first full run failed `test_visual_toolbox`'s 900 px height guard at 922 px. There were two causes. First, `test_gui_finish` applied the app stylesheet and never restored it; its `tearDownClass` now restores it. Second, the new Tools margins added height under that stylesheet. Tools now has no bottom margin, and search sits 4 px above the tabs, giving 888 px against 874 px before the overhaul. `test_gui_finish.ToolsCompactTests.test_styled_tools_page_fits_laptop_height_after_calculation` checks this under the stylesheet. The headroom is only 12 px, so watch the Windows result of this check.
+- Tests that selected tabs by index now select by name or panel identity and assert the same behaviour, in these modules: `test_gui_enhancements`, `test_spectrum`, `test_overview_workspace`, `test_visual_toolbox` and `test_command_palette`. None was deleted or loosened.
+
+Verification:
+
+- The full suite was run headless on Linux.
+- The screenshots are offscreen renders at 1280×720 and 1440×900 with DejaVu fonts. They are not Windows display validation; check scaling and fonts on Windows before release.
+
+Known minor items, not fixed:
+
+- The styled table header ignores Qt's elide mode, so the longest Metrics header is cut at 1280 px.
+- QLabel hyperlinks use the default dark-blue link colour, which has low contrast on charcoal. This predates the overhaul.
+
 ## 2026-12-21 (later) — Claude: INS-1, INS-2 and RF-3 fixed
 
 **Control:** Claude is handing development back. Nothing is in progress. The branch remains unmerged.
