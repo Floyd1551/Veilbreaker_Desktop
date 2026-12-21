@@ -10,6 +10,31 @@ Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest
 - Headless Linux needs the Qt runtime libraries listed in `.github/workflows/build.yml` plus `QT_QPA_PLATFORM=offscreen`.
 - Some dialog-size tests depend on the system font. Ubuntu CI uses DejaVu Sans. See the open item below.
 
+## 2026-12-21 (charts and library) — Claude: calculator charts and field library
+
+**Control:** Claude is handing development back after the final branch review. The branch `claude/sleepy-maxwell-cb546k` remains unmerged.
+
+The owner asked for visualizations on the calculators and deeper, broader references, so an operator rarely needs to leave the application while troubleshooting. Design: `docs/superpowers/specs/2026-12-21-calculator-charts-and-field-library-design.md`. Plan: `docs/superpowers/plans/2026-12-21-calculator-charts-and-field-library.md`. No collector, analysis, report, calculator output, saved file format, `android-companion/` file or version number changed.
+
+What changed:
+
+- **Calculator charts:** `calculator_charts.chart_data(snapshot)` turns a calculator result into chart data, or returns `None` for tools without a chart. Kinds: `curve` (a sweep produced by calling `field_tools.calculate` once per point, with the entered value marked), `steps` (EIRP and link-budget waterfall whose final value equals the calculator's output), `stack` (latency budget), `layout` (MTU/MSS) and `scale` (power and wavelength with ITU bands). `CalculatorChart` paints it. It sits in the calculator's scrollable output area beside the existing diagram and clears when an input changes. Every chart carries `NOTICE` ("Calculated from entered values · not a measurement") and an accessible description.
+- **Field library:** `veilbreaker.references` holds 42 `Article` records in eight groups (`GROUPS`), split by module. The 11 original articles moved byte-for-byte; 31 are new, including 10 troubleshooting guides with Symptom, Checks, What it means, In Veilbreaker and Escalate sections. `cellular-bands-in-bundled-data` is generated from the bundled channel plan. `toolbox_reference.REFERENCES` is now derived from `ARTICLES`. `references.search(query)` requires every word to appear in the title, keywords or plain text (markup is ignored).
+- **Links:** `references.links.parse_link(url)` accepts `veilbreaker://tool|reference|workspace|result|configuration/<name>` (percent-encoded) and external http(s). `ToolboxPage.open_link` routes them: articles and tools open in Tools; the rest go through `ToolboxPage.navigate_requested` to `MainWindow.navigate_to(kind, name)`. Invalid or unknown targets are ignored. Calculators show "Related references" from each article's `related_tools`.
+- **Registry:** `tool_registry.CATEGORIES` gained Satellite & GNSS, SDR, Field procedures; reference categories follow the article group.
+- **Readiness:** the HackRF connection row now says Discover HackRF is in Configuration › RF receiver, where the button is.
+
+Content accuracy rules used, which later edits should keep:
+
+- Every number in an article was recomputed. Every control label, metric, finding ID, threshold and CLI flag was checked against `src/` or the CLI's `--help`.
+- Thresholds are labelled as Veilbreaker heuristics, not vendor or standard limits. Values an operator may rely on for safety or hardware limits say "recheck before operational use".
+- Guides are receive-side and read-only. None tells the operator to transmit, change terminal or modem settings, or bypass controls.
+- New articles carry "Reviewed 2026-12-21", Limitations and Sources. **Source URLs were not live-checked** (no network access to those sites from this environment). Link-check them before a release.
+
+Tests: `tests/test_calculator_charts.py`, `tests/test_field_library.py`, `tests/test_field_library_content.py`, plus updates to `test_tool_registry`, `test_visual_toolbox`, `test_gui_finish` and `test_readiness`. The registry and toolbox tests now derive the reference count from `ARTICLES` instead of pinning 40 records. Full-suite and CI results are recorded at the end of this entry. Passing tests are not hardware validation.
+
+Open items: the minus sign in chart value labels is inconsistent (`−` in steps, `-` in totals). The styled header still does not elide. Overview has a duplicate Spectrum inspector. `gui.py` imports the private `evidence_ui._disclosure`.
+
 ## 2026-12-21 (GUI) — Claude: GUI navigation and finish overhaul
 
 **Control:** Claude is handing development back after the final branch review. The branch remains unmerged.
