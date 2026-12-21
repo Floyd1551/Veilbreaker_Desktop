@@ -52,21 +52,25 @@ Veilbreaker Desktop should read as a professional engineering and field platform
 
 ### Stage 2: Tools as one browser
 
-- The first workspace tab, "Browse", holds the search box, category filter, result count and the full-height card grid. Today the cards sit in a 170–260 px scroll box above a second tab layer.
-- The nested tab layer (Calculators, Networking, Wi-Fi channels, Cellular channels, Signal guide, References & charts) is removed. Each of those becomes a card that opens as its own closable workspace tab, as calculators and references already do (my call).
+- The search box and category filter stay above the tab row. The first workspace tab, "Browse", holds the result count and a full-height card grid. Today the cards sit in a 170–260 px scroll box above a second tab layer.
+- The nested tab layer is removed. Calculators, Networking, Wi-Fi channels, Cellular channels, Signal guide and References & charts become pinned workspace tabs beside Browse, so each is one click away. Tools opened from cards follow as closable tabs, as they do today (my call).
 - Kept: several tools open at once, presets, the FSPL → link budget handoff, search, filters, and "Clear filters" keeping open tabs.
 
 ### Stage 3: Investigate results
 
-- The 11 result tabs are grouped into four: **Results** (Summary, Hypotheses, Findings, Next tests), **Data** (Metrics, Collection, Collection notes), **Radio** (Spectrum, SDR report, Cellular) and **Location**. Every current tab keeps its content.
+- The 11 result tabs become a grouped section list on the left of the results area, with three headings: **Assessment** (Summary, Hypotheses, Findings, Next tests), **Measurements** (Metrics, Collection, Collection notes) and **Radio and location** (Spectrum, SDR report, Cellular, Location). Every current panel keeps its content (my call: three groups, so "Location" is not a heading over a single item of the same name).
 - `MainWindow` gains a named way to show a result panel (for example "SDR report"). Code and tests that set raw indices use it.
-- The step buttons, "Configure next run" and the run actions are arranged as one tidy toolbar.
+- The four workflow steps look like buttons but do nothing. They become a flat guide line ("1 Configure › 2 Collect › 3 Analyze › 4 Preserve").
 
 ### Stage 4: Configuration is the one home for equipment
 
 - The nested Connections tabs are flattened. Configuration uses a section list on the left: Network targets, Cellular modem, Starlink, HackRF, RF receiver, Readiness, Offline data (my call: a side list fits seven sections better than a tab row).
-- Readiness text and its "Open settings" button point to the Configuration section that actually holds the switch.
+- Which hardware a run uses is chosen on Investigate (test options). Configuration holds connection details (ports, backends, the HackRF tools folder). Text that says these live "in Settings" is corrected to name Configuration or Investigate. The "Open settings" buttons on Readiness and Next tests become "Edit connections" and open the Network section.
 - Settings keeps storage locations and the data-folder action. The raw JSON editor moves under a collapsed "Advanced configuration (JSON)" section, unchanged in behaviour.
+
+## Shared building block
+
+One section-list widget with the same method names as a Qt tab widget (`addTab`, `indexOf`, `setCurrentWidget`, `tabText`, `currentChanged`, and so on), plus group headings and `show_section(name)`. Investigate and Configuration both use it, so existing code that switches panels keeps working.
 
 ## Verification
 
