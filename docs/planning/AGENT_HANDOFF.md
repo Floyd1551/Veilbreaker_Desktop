@@ -10,6 +10,40 @@ Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest
 - Headless Linux needs the Qt runtime libraries listed in `.github/workflows/build.yml` plus `QT_QPA_PLATFORM=offscreen`.
 - Some dialog-size tests depend on the system font. Ubuntu CI uses DejaVu Sans. See the open item below.
 
+## 2026-12-21 (handoff) — Claude: approved plan items 1–7 delivered
+
+**Control:** Claude is handing development back. Nothing is in progress and there is no uncommitted work. Branch `claude/sleepy-maxwell-cb546k` is 8 commits ahead of `main` (`f4f1c68`). CI run 50734232356 is green on both platforms. **The branch has not been merged.** It needs the owner's approval to fast-forward `main`.
+
+**Delivered (one commit each)**
+
+| Commit | Change | Files |
+|---|---|---|
+| `9e2ae19` | Survey placement controls scroll; the canvas and Save/Close stay visible on 720 px screens. The test now applies the production style | `survey_spatial_ui.py` |
+| `605eb3e` | `SCORE_NOTICE` in text/HTML reports and the GUI. "Likely causes" renamed to "Ranked hypotheses"; HTML lists supporting and contradicting evidence. `report.json` unchanged | `core.py`, `gui.py` |
+| `94c988b` | Modem matrix gains an additive `qualification` field and column; new `docs/hardware-support.md` | `core.py`, README |
+| `1bd40e9` | Failure-path fixes: `run_command` OSError → 126; Linux network notes; gpsd socket closed and no-report note; AT commands without a final result are noted; raw sweep copy failures recorded in collector notes | `core.py` |
+| `2dfa7a6` | `References && charts`; disabled primary border; sidebar widens only when the wordmark needs it | `toolbox_ui.py`, `gui.py` |
+| `f59f6f4` | `WORKSPACES`, `MainWindow.show_workspace(name)` and `current_workspace()`. All literal page indices removed, with a source guard against new ones | `gui.py`, `command_palette.py`, `overview_ui.py`, `survey_ui.py` |
+| `643b313` | Repaired cp1252 docs, added a UTF-8 guard, refreshed `PROGRESS_CHECKLIST.md` | docs |
+
+**Interfaces other agents should know about**
+
+- Navigate with `window.show_workspace("Tools")`, not `nav.setCurrentRow(5)`. `tests/test_workspace_navigation.py` fails on numeric indices.
+- Command-palette workspace items now carry the workspace name rather than its index: `('workspace', 'Tools')`.
+- `write_evidence_pack` may append to the `notes` list it receives, and it writes `collector_notes.txt` after copying raw files.
+- `veilbreaker modem drivers --json` rows have a new `qualification` key. Existing keys and values are unchanged.
+- New tests: `test_collector_failures.py`, `test_report_rendering.py`, `test_modem_matrix.py`, `test_gui_text_hygiene.py`, `test_workspace_navigation.py`, `test_repository_text.py`.
+
+**Coverage after this work** (core.py classes): run_command 86%, CellularModemCollector 86%, GPSDCollector 93%, LinuxNetworkCollector 69%, ATSerialSession 56%, HackRFCollector 56%, StarlinkCollector 50%, SystemCollector 5%.
+
+**Recommended next work (not started)**
+
+1. Starlink and HackRF failure-path tests, in the same style as `test_collector_failures.py` (unreachable dish, missing `grpcurl`, busy or unplugged HackRF, partial sweeps).
+2. Tools workspace design question for the owner: the card grid and the Calculators tab offer two separate ways to choose the same calculator, inside nested scroll areas.
+3. `render_console` in `core.py` has no callers (`render_professional_console` replaced it). Remove it after confirming nothing external imports it.
+4. Windows `SystemCollector` and the network/Wi-Fi collectors still have almost no tests, and their parsers assume English output (ROADMAP Phase 4 P2).
+5. Decisions still needed from the owner: splitting `core.py`, a shared theme module (123 literal colours), estimated heat-map surfaces, physical hardware qualification sessions.
+
 ## 2026-12-21 (later) — Claude: full audit and proposed plan
 
 **Outcomes since the first entry**
