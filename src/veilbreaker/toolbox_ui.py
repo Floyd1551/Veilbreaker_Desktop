@@ -119,7 +119,7 @@ class ToolboxPage(QWidget):
         ref_layout.addWidget(footer)
         self.reference_list.currentIndexChanged.connect(self.show_reference)
         self.reference_search.textChanged.connect(self.filter_references)
-        self.tabs.addTab(reference, 'References & charts')
+        self.tabs.addTab(reference, 'References && charts')
         self.workspace_tabs.addTab(self.tabs, 'Browse tools')
         self.workspace_tabs.tabBar().setTabButton(0, QTabBar.ButtonPosition.LeftSide, None)
         self.workspace_tabs.tabBar().setTabButton(0, QTabBar.ButtonPosition.RightSide, None)

@@ -59,7 +59,7 @@ QPushButton:checked { background: #19424a; border-color: #65dbe7; color: #9debf2
 QPushButton:disabled { color: #63738a; background: #192232; border-color: #263247; }
 QPushButton#primary { background: #65dbe7; color: #07232a; font-weight: 700; border: 1px solid #65dbe7; }
 QPushButton#primary:hover { background: #9cecf2; }
-QPushButton#primary:disabled { background: #31564f; color: #a6bab6; }
+QPushButton#primary:disabled { background: #31564f; color: #a6bab6; border-color: #31564f; }
 QLineEdit, QComboBox, QSpinBox, QPlainTextEdit, QTextBrowser { background: #111b29; border: 1px solid #35465e; border-radius: 5px; padding: 8px; selection-background-color: #28574e; }
 QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QPlainTextEdit:focus, QTableWidget:focus { border-color: #65dbe7; }
 QComboBox::drop-down { border: none; width: 24px; }
@@ -169,10 +169,18 @@ class MainWindow(QMainWindow):
         brand_row.addWidget(self.brand_mark)
         brand_text = QVBoxLayout()
         brand_text.setSpacing(0)
-        brand_text.addWidget(label("VEILBREAKER", "brand"))
+        self.brand_label = label("VEILBREAKER", "brand")
+        brand_text.addWidget(self.brand_label)
         brand_text.addWidget(label("DESKTOP", "eyebrow"))
         brand_row.addLayout(brand_text, 1)
         rail.addLayout(brand_row)
+        # Keep the established 210 px rail, widening only when the active font
+        # (for example DejaVu Sans on Linux) needs more room for the wordmark.
+        self.brand_label.ensurePolished()
+        margins = rail.contentsMargins()
+        needed = (margins.left() + margins.right() + 38 + brand_row.spacing()
+                  + self.brand_label.sizeHint().width())
+        side.setFixedWidth(max(210, needed))
         rail.addSpacing(30)
         self.nav = QListWidget()
         self.nav.setAccessibleName("Workspace navigation")
