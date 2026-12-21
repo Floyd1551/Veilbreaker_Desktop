@@ -34,7 +34,7 @@ def check_selected(config, options):
             add(name, 'Available' if path else 'Missing', path or 'Set HackRF tools directory in Configuration.')
         add('SDR ranges', 'Configured' if config.sdr.ranges else 'Missing',
             ', '.join(f'{r.label}: {r.min_mhz}–{r.max_mhz} MHz' for r in config.sdr.ranges) or 'Configure receive ranges.')
-        add('HackRF connection', 'Untested', 'Use Discover HackRF in Tools; verify antenna and receiver settings. No device opened by this checklist.')
+        add('HackRF connection', 'Untested', 'Use Discover HackRF in Configuration › RF receiver; verify antenna and receiver settings. No device opened by this checklist.')
     if options.get('cellular'):
         available = core._pyserial_available() or platform.system() == 'Linux'
         add('Modem serial support', 'Available' if available else 'Missing', 'pyserial or Linux serial fallback; driver/device compatibility untested.')
