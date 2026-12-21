@@ -40,6 +40,16 @@ def source_test_modules(test_root):
     return sorted(names)
 
 
+def source_test_environment(environ=None, windows=None):
+    env = dict(os.environ if environ is None else environ)
+    if os.name == "nt" if windows is None else windows:
+        # Qt's offscreen platform finds no fonts on Windows unless pointed at
+        # them, and then measures text about twice its real width.
+        root = env.get("SystemRoot", env.get("WINDIR", "C:\\Windows")).rstrip("\\/")
+        env.setdefault("QT_QPA_FONTDIR", root + "\\Fonts")
+    return env
+
+
 def run_source_tests(test_root):
     """Isolate modules so Qt state cannot leak between independent suites."""
     discover = ("import sys, unittest; "
@@ -48,9 +58,10 @@ def run_source_tests(test_root):
                 "result = unittest.TextTestRunner(verbosity=2).run(suite); "
                 "sys.exit(0 if count and result.wasSuccessful() else 1)")
     names = source_test_modules(test_root)
+    env = source_test_environment()
     for name in names:
         print(f'Source tests: {name}', flush=True)
-        run(sys.executable, '-c', discover, test_root, name, timeout=180)
+        run(sys.executable, '-c', discover, test_root, name, timeout=180, env=env)
     if source_test_modules(test_root) != names:
         raise RuntimeError('Source test modules changed during the release check.')
     return names
