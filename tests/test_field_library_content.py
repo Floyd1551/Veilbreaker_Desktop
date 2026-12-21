@@ -79,5 +79,25 @@ class CellularWifiContentTests(ContentCase):
         }, 'Wi-Fi')
 
 
+class SatelliteSdrContentTests(ContentCase):
+    def test_satellite_content(self):
+        self.assert_fragments({
+            'starlink-terminal-basics': ('obstruction', '192.168.100.1', 'veilbreaker://configuration/Starlink'),
+            'troubleshooting-starlink-obstructed-or-dropping': ('Starlink support',),
+            'troubleshooting-starlink-high-latency': (),
+            'gnss-basics-for-surveys': ('1575.42 MHz', 'HDOP', 'multipath', '3D fix', 'veilbreaker://result/Location'),
+        }, 'Satellite and GNSS')
+
+    def test_sdr_content(self):
+        self.assert_fragments({
+            'sdr-basics-sample-rate-gain-and-overload': ('sample rate', 'DC', 'overload', 'LNA', 'VGA'),
+            'hackrf-one-receive-use': ('1 MHz to 6 GHz', '20 Msps', '8-bit', 'half-duplex', '−5 dBm',
+                                       'recheck before operational use', 'veilbreaker://configuration/HackRF',
+                                       'receive only'),
+            'reading-a-spectrum-display': ('median', 'maximum', 'noise floor', 'veilbreaker://result/Spectrum'),
+            'troubleshooting-sdr-not-found': ('udev', 'Zadig', 'WinUSB', 'veilbreaker://configuration/Readiness'),
+        }, 'SDR')
+
+
 if __name__ == '__main__':
     unittest.main()
