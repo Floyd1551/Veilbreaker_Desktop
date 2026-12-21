@@ -42,10 +42,9 @@ class NRRasterTests(unittest.TestCase):
                 self.assertEqual(nr_mhz_to_arfcn(nr_arfcn_to_mhz(number)), number)
                 self.assertEqual(nr_mhz_to_arfcn(round(nr_arfcn_to_mhz(number), 6)), number)
 
-    @unittest.expectedFailure
     def test_top_of_raster_frequency_is_accepted(self):
-        # Audit finding INS-2: 99999.96 MHz (NR-ARFCN 3279165) is rejected because the
-        # bound check compares with the float 99999.95999999999.
+        # Audit finding INS-2 (fixed): 99999.96 MHz (NR-ARFCN 3279165) was rejected because
+        # the bound check compared with the float 99999.95999999999.
         self.assertEqual(nr_mhz_to_arfcn(99999.96), 3279165)
 
     def test_off_grid_and_out_of_range_rejected(self):
@@ -70,16 +69,13 @@ class LTEEarfcnTests(unittest.TestCase):
 
     def test_band_edges_stay_inside_downlink_allocation(self):
         for band, (low, offset, first, last, high) in LTE_REFERENCE.items():
-            if band == 66:
-                continue  # Covered by the expected-failure test below.
             with self.subTest(band=band):
                 self.assertLess(lte_earfcn_to_mhz(band, last), high)
                 with self.assertRaises(ValueError):
                     lte_earfcn_to_mhz(band, last + 1)
 
-    @unittest.expectedFailure
     def test_band_66_ends_at_earfcn_67335(self):
-        # Audit finding INS-1: EARFCN 67336-67365 are reported as Band 66 at 2200.0-2202.9 MHz,
+        # Audit finding INS-1 (fixed): EARFCN 67336-67365 were reported as Band 66 at 2200.0-2202.9 MHz,
         # above the 2110-2200 MHz Band 66 downlink. TS 36.101, srsRAN and AOSP
         # AccessNetworkConstants place 67336-67535 in Band 67 (738-758 MHz, CA only).
         with self.assertRaises(ValueError):

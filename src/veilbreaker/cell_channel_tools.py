@@ -24,11 +24,14 @@ def nr_arfcn_to_mhz(number):
     """3GPP TS 38.104 global NR frequency raster, in MHz."""
     if type(number) is not int or not 0 <= number <= 3279165:
         raise ValueError('NR-ARFCN must be a whole number from 0 to 3279165.')
+    # Work in whole kHz so raster points such as 99999.96 MHz are exact floats.
     if number < 600000:
-        return number * .005
-    if number < 2016667:
-        return 3000 + (number - 600000) * .015
-    return 24250.08 + (number - 2016667) * .06
+        khz = number * 5
+    elif number < 2016667:
+        khz = 3000000 + (number - 600000) * 15
+    else:
+        khz = 24250080 + (number - 2016667) * 60
+    return khz / 1000
 
 
 def nr_mhz_to_arfcn(mhz):
