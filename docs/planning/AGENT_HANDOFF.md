@@ -10,6 +10,53 @@ Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest
 - Headless Linux needs the Qt runtime libraries listed in `.github/workflows/build.yml` plus `QT_QPA_PLATFORM=offscreen`.
 - Some dialog-size tests depend on the system font. Ubuntu CI uses DejaVu Sans. See the open item below.
 
+## 2026-12-21 (later) — Claude: full audit and proposed plan
+
+**Outcomes since the first entry**
+
+- Branch CI run 50729132526 passed on both platforms, including Windows release checks, the Windows installer lifecycle and Debian install/remove. With the owner's approval, `main` was fast-forwarded to `f4f1c68`.
+- Owner decisions: make the spatial dialog scrollable; keep the `codex/*` branches; Claude may update the planning documents.
+- No Codex handoff document exists in the repository, the remote branches, Linear documents or shared artifacts. The newest Codex-era record is `docs/superpowers/plans/2026-12-20-saved-field-areas.md`.
+
+**Coverage baseline** (full suite, coverage.py, Linux): 81% overall. `core.py` is at 58% (1,457 uncovered statements). The hardware-facing failure paths are largely untested: `ATSerialSession` 8%, `CellularModemCollector` 12%, `GPSDCollector` 11%, `SystemCollector` 5%, `LinuxNetworkCollector` 8%, `LinuxWiFiCollector` 17%, `ActiveNetworkCollector` 12%, `JSONCommandAdapter` 17%, `list_serial_ports` 2%, `StarlinkCollector` 50%, `HackRFCollector` 56%, `doctor` 1%. The modem parsers are covered indirectly: Quectel 69%, generic 3GPP 75%.
+
+**Defects found**
+
+1. Survey spatial dialog is 725 px tall with the real application stylesheet, above the 720 px target. Its test passes in CI only because it runs unstyled in its own process. It fails in a single-process run after `test_gui` applies `STYLE`.
+2. `toolbox_ui.py:122`: tab label `'References & charts'`. Qt reads `&` as a mnemonic marker, so the tab shows "References _charts". It should be `&&`.
+3. `gui.py` STYLE: `QPushButton#primary:disabled` keeps the bright teal border, so a disabled primary button looks active (Evidence → "Open selected run" with an empty history).
+4. The sidebar wordmark is clipped to "VEILBREAKEI" in the fixed 210 px sidebar when the font is DejaVu Sans or Inter (typical Linux fonts).
+5. Exported text and HTML reports (`render_professional_console`, `report_to_html`) show "Confidence: NN%" and a "Likely causes" table without stating that the scores are heuristic. The GUI and the engine docstring do state it. This conflicts with directive §8.
+6. `veilbreaker modem drivers` and the GUI "Modem driver matrix" show Sierra/Quectel as "native/deep" and five vendors as "baseline", without stating that no modem has been physically qualified (ROADMAP Phase 2). This conflicts with directive §9.
+7. `docs/ROADMAP.md` and `docs/superpowers/plans/2026-10-25-manual-survey-placement.md` contain Windows-1252 bytes and are not valid UTF-8.
+
+**Regression risks**
+
+- 22 hard-coded `nav.setCurrentRow(N)` page indices across `gui.py`, `command_palette.py` and others. Reordering or adding a workspace would silently misroute these actions.
+- Dialog-size tests do not apply the production stylesheet, so they do not reflect real layouts.
+- `core.py` is 5,455 lines and holds the engine, config, storage, every collector, the reports and the CLI. Concurrent edits from two agents are likely to conflict there.
+- 123 distinct literal colours across 15 modules. There is no theme module, so palette drift is likely.
+
+**Documentation drift**
+
+- `docs/VERIFICATION.md` stops at 0.43.0rc1 (2026-10-26). Verification for later work is recorded only in individual plan files.
+- `docs/planning/PROGRESS_CHECKLIST.md` was last updated 2026-10-28.
+- There is no published hardware support matrix (ROADMAP Phase 2 item).
+
+**Proposed plan: awaiting owner approval.** The order is by priority. Each item is a separate commit on a `claude/*` branch.
+
+| # | Task | Files | Acceptance | Validation |
+|---|---|---|---|---|
+| 1 | Scrollable spatial dialog (approved) | `survey_spatial_ui.py`, `tests/test_survey_spatial_ui.py` | With `STYLE` applied, the dialog is ≤720 px with DejaVu and Inter fonts, every control stays reachable and the canvas keeps a usable minimum size | Test applies the real stylesheet; full suite |
+| 2 | Heuristic-score statement in exported reports | `core.py` (two renderers), new test | Text and HTML reports state that scores rank hypotheses and are not calibrated probabilities. "Likely causes" becomes "Ranked hypotheses". JSON shape is unchanged | New renderer tests; full suite |
+| 3 | Qualification status in the driver matrix, plus a hardware support document | `core.py` (driver matrix), `docs/hardware-support.md`, README link | Every driver/device row shows "implemented" separately from "physically qualified". The document lists HackRF, modems, Starlink, GPS and Android with their actual evidence | CLI output test; check against `VERIFICATION.md` |
+| 4 | Failure-path tests for hardware collectors | new `tests/test_collector_failures.py`, `core.py` fixes only where a test exposes a defect | Missing tool, non-zero exit, timeout, refused connection, missing or permission-denied serial port and malformed output each produce an explicit outcome and note. None crashes or produces fabricated values | Synthetic fakes clearly labelled as such; core.py coverage is re-measured |
+| 5 | GUI defects 2–4 | `toolbox_ui.py`, `gui.py` STYLE | No unintended mnemonic characters in any widget text; disabled primary buttons are visibly distinct; the wordmark fits at DejaVu and Inter metrics | Widget-text scan test; screenshots of the seven workspaces |
+| 6 | Named navigation targets | `gui.py`, `command_palette.py`, other callers | No numeric page indices remain; behaviour is identical | Test that every navigation target lands on the named page |
+| 7 | Documentation reconciliation | `PROGRESS_CHECKLIST.md`, `VERIFICATION.md` note, the two cp1252 files | Documents match the code and the verification history; all Markdown is valid UTF-8 | UTF-8 check over the tracked files |
+
+**Not taken without coordination or a decision:** splitting `core.py` (architecture), a shared theme module (touches most UI files), estimated heat-map surfaces, any change to the Mobile capture contracts, physical hardware qualification, and release signing or publication.
+
 ## 2026-12-21 — Claude: initial repository assessment
 
 **State found**
