@@ -28,7 +28,7 @@ class SpectrumTests(unittest.TestCase):
             window.display_payload(demo_payload())
             self.assertIn('SDR report', [window.tabs.tabText(i) for i in range(window.tabs.count())])
             self.assertIn('No SDR', window.sdr_report_view.toPlainText())
-            window.tabs.setCurrentIndex(8)
+            window.show_result('SDR report')
             self.assertTrue(all(p.isHidden() for p in window.setup_panels))
             window.close()
 
@@ -123,7 +123,7 @@ class SpectrumTests(unittest.TestCase):
             window.resize(1024, 640)
             window.show()
             window.nav.setCurrentRow(1)
-            window.tabs.setCurrentIndex(6)
+            window.show_result('Spectrum')
             QTest.qWait(20)
             self.assertTrue(all(p.isHidden() for p in window.setup_panels))
             self.assertGreaterEqual(window.spectrum.height(), 320)

@@ -102,6 +102,18 @@ class SectionNavigatorTests(unittest.TestCase):
         self.assertGreaterEqual(nav.height(), nav.section_list.minimumHeight())
         nav.close()
 
+    def test_remove_tab_keeps_identity_navigation(self):
+        nav = self.nav
+        nav.setCurrentWidget(self.panels[2])
+        nav.removeTab(nav.indexOf(self.panels[0]))
+        self.assertEqual([nav.tabText(i) for i in range(nav.count())], ['Two', 'Three'])
+        self.assertIs(nav.currentWidget(), self.panels[2])
+        self.assertEqual(nav.currentIndex(), 1)
+        nav.addTab(self.panels[0], 'One')
+        nav.setCurrentWidget(self.panels[0])
+        self.assertEqual(nav.currentIndex(), 2)
+        self.assertIs(nav.stack.currentWidget(), self.panels[0])
+
     def test_navigator_works_in_a_narrow_window(self):
         self.nav.resize(420, 500)
         QTest.qWait(20)

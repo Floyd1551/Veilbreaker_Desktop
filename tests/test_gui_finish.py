@@ -5,11 +5,11 @@ import tempfile
 import unittest
 
 from PySide6.QtCore import QPoint
-from PySide6.QtWidgets import QApplication, QLabel, QLineEdit, QPushButton
+from PySide6.QtWidgets import QApplication, QLabel, QLineEdit, QPushButton, QTabWidget
 from PySide6.QtTest import QTest
 
 from veilbreaker import core
-from veilbreaker.gui import MainWindow, STYLE, WORKSPACES
+from veilbreaker.gui import MainWindow, STYLE, WORKSPACES, RESULT_GROUPS
 
 
 class GuiFinishBase(unittest.TestCase):
@@ -78,6 +78,60 @@ class SharedFinishTests(GuiFinishBase):
                 self.assertTrue(field.isReadOnly())
                 self.assertEqual(field.text(), text)
                 self.assertEqual(field.toolTip(), text)
+
+
+
+class InvestigateSectionTests(GuiFinishBase):
+    def names(self):
+        tabs = self.window.tabs
+        return [tabs.tabText(i) for i in range(tabs.count())]
+
+    def test_result_sections_follow_groups(self):
+        expected = [name for _group, names in RESULT_GROUPS for name in names]
+        self.assertEqual(len(expected), 11)
+        self.assertEqual(self.names(), expected)
+        investigate = self.window.pages.widget(1)
+        self.assertFalse([t for t in investigate.findChildren(QTabWidget)])
+
+    def test_ctrl_f_on_investigate_opens_metrics_filter(self):
+        self.window.show_workspace('Investigate')
+        self.window.show_result('Summary')
+        self.window.focus_search()
+        QTest.qWait(20)
+        self.assertEqual(self.window.tabs.tabText(self.window.tabs.currentIndex()), 'Metrics')
+        self.assertTrue(self.window.metric_search.hasFocus())
+
+    def test_workflow_steps_are_a_flat_guide(self):
+        strip = self.window.workflow_strip
+        separators = [w for w in strip.findChildren(QLabel) if w.text() == '›']
+        self.assertEqual(len(separators), 3)
+        self.assertEqual(strip.findChildren(QPushButton), [])
+        rule = STYLE[STYLE.index('QLabel#workflowStep'):].split('}', 1)[0]
+        self.assertNotIn('border:', rule)
+
+    def test_table_headers_elide_instead_of_clipping(self):
+        from PySide6.QtCore import Qt
+        header = self.window.metrics.horizontalHeader()
+        self.assertEqual(header.textElideMode(), Qt.TextElideMode.ElideRight)
+        self.assertTrue(header.defaultAlignment() & Qt.AlignmentFlag.AlignLeft)
+
+    def test_unknown_result_name_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, 'Summary'):
+            self.window.show_result('Nope')
+
+
+class InvestigateCompactTests(GuiFinishBase):
+    size = (1280, 720)
+
+    def test_every_result_section_reachable_at_1280x720(self):
+        self.window.show_workspace('Investigate')
+        QTest.qWait(30)
+        tabs = self.window.tabs
+        self.assertEqual(tabs.section_list.verticalScrollBar().maximum(), 0)
+        for _group, names in RESULT_GROUPS:
+            for name in names:
+                self.window.show_result(name)
+                self.assertEqual(tabs.tabText(tabs.currentIndex()), name)
 
 
 if __name__ == '__main__':

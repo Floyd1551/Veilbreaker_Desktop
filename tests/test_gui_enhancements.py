@@ -80,8 +80,11 @@ class WorkspaceTests(unittest.TestCase):
     def test_investigation_workflow_guide_does_not_claim_progress(self):
         from PySide6.QtWidgets import QLabel
         strip = self.window.workflow_strip
-        self.assertEqual([item.text() for item in strip.findChildren(QLabel)],
-                         ['1  Configure', '2  Collect', '3  Analyze', '4  Preserve'])
+        steps = [item.text() for item in strip.findChildren(QLabel) if item.objectName() == 'workflowStep']
+        self.assertEqual(steps, ['1  Configure', '2  Collect', '3  Analyze', '4  Preserve'])
+        # Separators only: no other label may claim progress or state.
+        others = {item.text() for item in strip.findChildren(QLabel) if item.objectName() != 'workflowStep'}
+        self.assertEqual(others, {'›'})
         self.assertIn('do not indicate completion', strip.toolTip())
         self.assertIn(strip, self.window.diagnostic_heading)
 
@@ -235,7 +238,7 @@ class WorkspaceTests(unittest.TestCase):
         self.window.show()
         self.window.nav.setCurrentRow(1)
         self.window.focus_search()
-        self.assertEqual(self.window.tabs.currentIndex(), 4)
+        self.assertEqual(self.window.tabs.tabText(self.window.tabs.currentIndex()), 'Metrics')
         self.window.nav.setCurrentRow(0)
         self.window.focus_search()
         self.assertEqual(self.window.nav.currentRow(), 2)

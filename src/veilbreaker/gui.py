@@ -47,7 +47,8 @@ QLabel#collectorState[severity="missing"] { color: #ff929c; }
 QLabel#collectorState[severity="untested"] { color: #f5c46b; }
 QFrame#taskBanner { background: #1c3540; border-bottom: 1px solid #3b6b6c; }
 QLabel#section { font-size: 18px; font-weight: 600; color: #f4f8ff; }
-QLabel#workflowStep { color: #c8dce5; background: #142630; border: 1px solid #31505e; border-radius: 5px; padding: 7px 12px; }
+QLabel#workflowStep { color: #c8dce5; background: transparent; padding: 2px 0; }
+QLabel#workflowArrow { color: #65dbe7; background: transparent; padding: 2px 4px; }
 QListWidget { background: transparent; border: none; outline: none; }
 QListWidget::item { padding: 12px 12px; margin: 2px 0; border-radius: 6px; color: #b4c6d0; }
 QListWidget::item:selected { background: #12404c; color: #8debf2; }
@@ -116,6 +117,12 @@ def label(text, name=None):
 
 # Sidebar workspaces in display order. Navigate by name with MainWindow.show_workspace.
 WORKSPACES = ("Overview", "Investigate", "Evidence", "Surveys", "Configuration", "Tools", "Settings")
+# Investigate result sections, grouped. Navigate by name with MainWindow.show_result.
+RESULT_GROUPS = (
+    ("Assessment", ("Summary", "Hypotheses", "Findings", "Next tests")),
+    ("Measurements", ("Metrics", "Collection", "Collection notes")),
+    ("Radio and location", ("Spectrum", "SDR report", "Cellular", "Location")),
+)
 
 
 def path_field(value, accessible_name):
@@ -146,6 +153,9 @@ def table(headers):
     widget = QTableWidget(0, len(headers))
     widget.setHorizontalHeaderLabels(headers)
     widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+    # Narrow columns elide their header text on the right instead of clipping both ends.
+    widget.horizontalHeader().setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+    widget.horizontalHeader().setTextElideMode(Qt.TextElideMode.ElideRight)
     widget.verticalHeader().hide()
     widget.setAlternatingRowColors(True)
     widget.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
@@ -315,6 +325,10 @@ class MainWindow(QMainWindow):
             raise ValueError(f"Unknown workspace {name!r}; choose from {', '.join(WORKSPACES)}")
         self.nav.setCurrentRow(WORKSPACES.index(name))
 
+    def show_result(self, name):
+        """Select an Investigate result section by its displayed name."""
+        self.tabs.show_section(name)
+
     def current_workspace(self):
         item = self.nav.currentItem()
         return item.text() if item is not None else None
@@ -327,7 +341,7 @@ class MainWindow(QMainWindow):
 
     def focus_search(self):
         if self.current_workspace() == "Investigate":
-            self.tabs.setCurrentIndex(4)
+            self.show_result("Metrics")
             field = self.metric_search
         else:
             self.show_workspace("Evidence")
@@ -389,6 +403,10 @@ class MainWindow(QMainWindow):
         self.workflow_strip.setToolTip("Workflow guide only; these steps do not indicate completion status.")
         workflow = FlowLayout()
         for number, title in enumerate(("Configure", "Collect", "Analyze", "Preserve"), 1):
+            if number > 1:
+                arrow = QLabel("›")
+                arrow.setObjectName("workflowArrow")
+                workflow.addWidget(arrow)
             workflow.addWidget(label(f"{number}  {title}", "workflowStep"))
         self.workflow_strip.setLayout(workflow)
         layout.addWidget(self.workflow_strip)
@@ -553,11 +571,10 @@ class MainWindow(QMainWindow):
         stats_panel.setLayout(stats)
         self.stats_panel = stats_panel
         layout.addWidget(stats_panel)
-        self.tabs = QTabWidget()
+        from .section_nav import SectionNavigator
+        self.tabs = SectionNavigator("Investigation results")
         self.tabs.setMinimumHeight(320)
         self.tabs.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
-        self.tabs.setUsesScrollButtons(True)
-        self.tabs.tabBar().setExpanding(False)
         self.summary = QTextBrowser()
         self.summary.setOpenExternalLinks(False)
         self.summary.setPlainText("Your evidence summary will appear here. Missing measurements remain unknown.")
@@ -624,7 +641,7 @@ class MainWindow(QMainWindow):
         self.band_overlay.toggled.connect(lambda checked: self.spectrum.set_band_plan(self.spectrum.band_plan, checked))
         band_actions.addWidget(self.band_overlay)
         band_actions.addWidget(button("Band legend / import…", self.open_band_plan))
-        self.spectrum_report_button = button("View SDR report", lambda: self.tabs.setCurrentIndex(self.tabs.indexOf(sdr_panel)))
+        self.spectrum_report_button = button("View SDR report", lambda: self.show_result("SDR report"))
         band_actions.addWidget(self.spectrum_report_button)
 
         spectrum_actions.addWidget(button("+", lambda: self.spectrum.zoom(0.75)))
@@ -638,10 +655,6 @@ class MainWindow(QMainWindow):
         self.spectrum_readout = label("", "muted")
         self.spectrum.inspected.connect(self.spectrum_readout.setText)
         spectrum_layout.addWidget(self.spectrum_readout)
-        for name, panel in [("Summary", self.summary), ("Hypotheses", self.hypotheses),
-                            ("Findings", self.findings), ("Next tests", followup_panel),
-                            ("Metrics", metrics_panel), ("Collection notes", self.notes), ("Spectrum", spectrum_panel), ("Collection", self.collection_table)]:
-            self.tabs.addTab(panel, name)
         sdr_panel = QWidget()
         self.sdr_report_panel = sdr_panel
         sdr_layout = QVBoxLayout(sdr_panel)
@@ -659,13 +672,18 @@ class MainWindow(QMainWindow):
         export_actions.addWidget(button("Export SDR JSON…", lambda: self.export_sdr_report("json")))
         export_actions.addWidget(button("Export band CSV…", lambda: self.export_sdr_report("csv")))
         sdr_layout.addLayout(export_actions)
-        self.tabs.addTab(sdr_panel, "SDR report")
         self.cellular_report_view = OfflineReportBrowser()
         self.cellular_report_view.setHtml('<p>No Android cellular evidence in this run.</p>')
-        self.tabs.addTab(self.cellular_report_view, 'Cellular')
         self.location_report_view = OfflineReportBrowser()
         self.location_report_view.setHtml('<p>No location evidence loaded.</p>')
-        self.tabs.addTab(self.location_report_view, 'Location')
+        panels = {"Summary": self.summary, "Hypotheses": self.hypotheses, "Findings": self.findings,
+                  "Next tests": followup_panel, "Metrics": metrics_panel, "Collection": self.collection_table,
+                  "Collection notes": self.notes, "Spectrum": spectrum_panel, "SDR report": sdr_panel,
+                  "Cellular": self.cellular_report_view, "Location": self.location_report_view}
+        for group, names in RESULT_GROUPS:
+            self.tabs.add_group(group)
+            for name in names:
+                self.tabs.addTab(panels[name], name)
         self.tabs.currentChanged.connect(self.compact_diagnostics)
         layout.addWidget(self.tabs, 1)
         self.add_scroll_page(widget)
