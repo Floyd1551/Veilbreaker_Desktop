@@ -84,6 +84,12 @@ QHeaderView::section { background: #1c2a3c; color: #adbed3; padding: 10px; borde
 QTabWidget::pane { border: 1px solid #2b3c52; }
 QTabBar::tab { background: #162132; padding: 11px 16px; color: #9cacc2; }
 QTabBar::tab:selected { background: #19424a; color: #a1eaf1; }
+QTabBar::tear { width: 0; border: none; }
+QTabBar QToolButton { background: #223249; border: none; border-left: 1px solid #2b3c52; width: 24px; }
+QTabBar QToolButton:hover { background: #24404c; }
+QTabBar QToolButton:disabled { background: #162132; }
+QTabBar QToolButton::left-arrow { image: url(ASSET_ROOT/chevron-left.svg); width: 12px; height: 12px; }
+QTabBar QToolButton::right-arrow { image: url(ASSET_ROOT/chevron-right.svg); width: 12px; height: 12px; }
 QProgressBar { background: #18283b; border: none; border-radius: 3px; height: 5px; }
 QProgressBar::chunk { background: #65dbe7; }
 QScrollArea { border: none; }

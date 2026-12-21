@@ -1,8 +1,10 @@
 """Layout and finish checks for the desktop shell (GUI overhaul, December 2026)."""
 import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+import re
 import tempfile
 import unittest
+from pathlib import Path
 
 from PySide6.QtCore import QEvent, QPoint
 from PySide6.QtWidgets import QApplication, QLabel, QLineEdit, QPushButton, QTabWidget
@@ -57,6 +59,16 @@ class SharedFinishTests(GuiFinishBase):
         self.assertIn('height: 0', rule)
         self.assertIn('QMenuBar', STYLE)
         self.assertIn('QMenu::item:selected', STYLE)
+
+    def test_style_themes_tab_scroll_buttons(self):
+        # A full tab bar scrolls; its arrows must be visible on the dark theme
+        # and the default tear mark must not draw over the first label.
+        self.assertIn('QTabBar::tear', STYLE)
+        for arrow in ('left', 'right'):
+            rule = STYLE[STYLE.index(f'QTabBar QToolButton::{arrow}-arrow'):].split('}', 1)[0]
+            match = re.search(r'url\(([^)]+)\)', rule)
+            self.assertIsNotNone(match, f'{arrow} arrow has no image')
+            self.assertTrue(Path(match.group(1)).is_file(), f'{arrow} arrow image is missing')
 
     def test_page_titles_share_one_left_edge(self):
         edges = {}
@@ -177,6 +189,38 @@ class ToolsBrowserTests(GuiFinishBase):
         self.assertFalse(panel.chart.isHidden())
         visible = panel.result.visibleRegion().boundingRect().height()
         self.assertGreaterEqual(visible, 80, 'result text is scrolled out of view')
+
+    def test_calculated_result_is_in_view_in_short_windows(self):
+        # 1280x720 at 100% and 125% Windows scaling (1024x576 logical): the Tools
+        # page itself scrolls, so Calculate must bring the result into the page's
+        # view as well as the output area's.
+        for size in ((1280, 720), (1024, 576)):
+            for tool in ('fspl', 'link_budget'):
+                with self.subTest(size=size, tool=tool):
+                    self.window.resize(*size)
+                    page = self.page()
+                    page.open_record_tab(f'calculator:{tool}')
+                    panel = page.workspace_tabs.currentWidget()
+                    QTest.qWait(30)
+                    panel.run_calculation()
+                    QTest.qWait(50)
+                    visible = panel.result.visibleRegion().boundingRect().height()
+                    self.assertGreaterEqual(visible, 80, 'result text is scrolled out of view')
+
+    def test_tab_labels_stay_whole_in_narrow_windows(self):
+        # 1280x720 at 125% scaling is 1024x576 logical. Opening a calculator must
+        # not cut every pinned label short; the bar scrolls instead.
+        self.window.resize(1024, 576)
+        page = self.page()
+        page.open_record_tab('calculator:link_budget')
+        QTest.qWait(50)
+        bar = page.workspace_tabs.tabBar()
+        for index in range(bar.count()):
+            with self.subTest(tab=bar.tabText(index)):
+                # tabSizeHint is the width the whole label and its padding need.
+                self.assertGreaterEqual(bar.tabRect(index).width(), bar.tabSizeHint(index).width())
+        current = bar.tabRect(bar.currentIndex())
+        self.assertTrue(bar.rect().contains(current), 'the opened calculator tab is scrolled out of the bar')
 
     def test_pinned_tabs_cannot_close(self):
         page = self.page()
