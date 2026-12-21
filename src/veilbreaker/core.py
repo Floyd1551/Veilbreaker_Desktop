@@ -3509,6 +3509,22 @@ class HackRFCollector:
     def tools_available(self) -> bool:
         return bool(self.tool_path("hackrf_info") and self.tool_path("hackrf_sweep"))
 
+    INFO_TIMEOUT_S = 5.0
+
+    @staticmethod
+    def _tool_error(text: str) -> str:
+        """Pick the host tool's error lines out of its progress chatter.
+
+        hackrf_info and hackrf_sweep report errors as "<call>() failed: ..." and a
+        stalled sweep as "Couldn't transfer any data ..."; everything else on stderr
+        is progress output. Fall back to the last non-empty line.
+        """
+        lines = [line.strip() for line in str(text or "").splitlines() if line.strip()]
+        errors = [line for line in lines if "failed" in line.lower() or line.startswith("Couldn't")]
+        if errors:
+            return "; ".join(errors)
+        return lines[-1] if lines else ""
+
     def info(self) -> Tuple[Dict[str, Any], List[str]]:
         executable = self.tool_path("hackrf_info")
         if not executable:
@@ -3516,11 +3532,17 @@ class HackRFCollector:
         argv = [executable]
         if self.config.serial:
             argv += ["-d", str(self.config.serial)]
-        res = run_command(argv, 5)
-        if res.returncode != 0:
-            return {}, [f"hackrf_info failed: {res.stderr.strip() or res.stdout.strip()}"]
+        res = run_command(argv, self.INFO_TIMEOUT_S)
+        if res.timed_out:
+            return {}, [f"hackrf_info timed out after {self.INFO_TIMEOUT_S:g} s; HackRF presence remains unknown."]
         text = res.stdout + "\n" + res.stderr
+        if "No HackRF boards found" in text:
+            # hackrf_info enumerated USB and found nothing: a measured absence.
+            return {"sdr_present": False}, ["hackrf_info reports no HackRF boards connected."]
         if "Found HackRF" not in text:
+            if res.returncode != 0:
+                detail = self._tool_error(res.stderr) or self._tool_error(res.stdout)
+                return {}, [f"hackrf_info failed rc={res.returncode}: {detail}"]
             return {"sdr_present": False}, [text.strip() or "No HackRF reported by host tools"]
         m: Dict[str, Any] = {"sdr_present": True, "sdr_backend": "hackrf_tools", "sdr_tool_path": executable}
         pats = {
@@ -3538,6 +3560,12 @@ class HackRFCollector:
             m["sdr_host_version"] = version.group(1).strip()
         self.device_serial = m.get("sdr_serial")
         notes = []
+        if res.returncode != 0 or "failed" in res.stderr.lower():
+            # The board enumerated, but hackrf_info could not open or read it (for
+            # example another program holds it). Unread fields stay absent.
+            failure = self._tool_error(res.stderr) or f"rc={res.returncode}"
+            notes.append(f"hackrf_info found a HackRF but reported: {failure}. "
+                         "Board details it could not read remain unknown.")
         if "unknown" in str(m.get("sdr_board_id", "")).lower() or "unknown" in str(m.get("sdr_firmware", "")).lower():
             notes.append("Installed host tools do not identify this board/firmware version. Capture compatibility must be verified separately.")
         return m, notes
@@ -3658,10 +3686,15 @@ class HackRFCollector:
         atomic_json(out.with_suffix(".capture.json"), capture)
         res = run_command(argv, timeout)
         out.with_suffix(".log.txt").write_text(res.stdout + "\n" + res.stderr, encoding="utf-8")
-        capture.update(returncode=res.returncode, state="finished")
+        capture.update(returncode=res.returncode, timed_out=res.timed_out, state="finished")
         atomic_json(out.with_suffix(".capture.json"), capture)
-        if res.returncode != 0 or not out.exists():
-            raise RuntimeError(f"hackrf_sweep failed rc={res.returncode}: {res.stderr.strip() or res.stdout.strip()}")
+        if res.timed_out:
+            raise RuntimeError(f"hackrf_sweep timed out after {timeout:g} s; any partial capture was discarded")
+        if res.returncode != 0:
+            detail = self._tool_error(res.stderr) or self._tool_error(res.stdout)
+            raise RuntimeError(f"hackrf_sweep failed rc={res.returncode}: {detail}")
+        if not out.exists():
+            raise RuntimeError("hackrf_sweep exited 0 but wrote no output file")
         bins = [b for b in self.parse_sweep_csv(out) if r.min_mhz * 1e6 <= b.hz < r.max_mhz * 1e6]
         return self.summarize(r.label, r, bins, out)
 
