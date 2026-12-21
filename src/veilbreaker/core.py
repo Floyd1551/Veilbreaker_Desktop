@@ -1173,6 +1173,9 @@ def run_command(argv: Sequence[str], timeout_s: float = 15.0, env: Optional[Mapp
         )
     except FileNotFoundError as exc:
         return CommandResult(list(argv), 127, "", str(exc), time.monotonic() - started)
+    except OSError as exc:
+        # Permission denied, wrong architecture or similar: the tool exists but cannot run.
+        return CommandResult(list(argv), 126, "", str(exc), time.monotonic() - started)
 
 
 # =============================================================================
@@ -1865,8 +1868,13 @@ class LinuxNetworkCollector(Collector):
                         m["gateway_ip"] = r["gateway"]
                     if r.get("dev"):
                         m["interface"] = r["dev"]
+                else:
+                    notes.append("No default route reported; gateway and interface remain unknown.")
             except Exception as exc:
                 notes.append(f"Could not parse default route: {exc}")
+        else:
+            detail = (result.stderr or result.stdout or f"exit {result.returncode}").strip()
+            notes.append(f"default route query failed: {detail}")
         iface = m.get("interface")
         if iface:
             link = run_command(["ip", "-j", "link", "show", "dev", str(iface)], 3)
@@ -1877,8 +1885,10 @@ class LinuxNetworkCollector(Collector):
                         m["interface_state"] = arr[0].get("operstate")
                         if arr[0].get("mtu") is not None:
                             m["mtu"] = int(arr[0]["mtu"])
-                except Exception:
-                    pass
+                except Exception as exc:
+                    notes.append(f"Could not parse interface {iface} link state: {exc}")
+            else:
+                notes.append(f"interface {iface} link query failed: {(link.stderr or '').strip() or link.returncode}")
             addr = run_command(["ip", "-j", "addr", "show", "dev", str(iface)], 3)
             if addr.returncode == 0:
                 try:
@@ -1890,8 +1900,10 @@ class LinuxNetworkCollector(Collector):
                     m["ipv6_present"] = bool(v6)
                     if v4:
                         m["local_ipv4"] = v4[0].get("local")
-                except Exception:
-                    pass
+                except Exception as exc:
+                    notes.append(f"Could not parse interface {iface} address: {exc}")
+            else:
+                notes.append(f"interface {iface} address query failed: {(addr.stderr or '').strip() or addr.returncode}")
         return m, notes
 
 
@@ -2149,6 +2161,9 @@ class GPSDCollector(Collector):
             return m, []
         try:
             sock = socket.create_connection((self.host, self.port), timeout=self.timeout_s)
+        except OSError as exc:
+            return m, [f"gpsd read failed: {exc}"]
+        try:
             sock.settimeout(self.timeout_s)
             sock.sendall(b'?WATCH={"enable":true,"json":true};\n')
             buf = b""
@@ -2176,12 +2191,12 @@ class GPSDCollector(Collector):
                         for src, dst in mapping.items():
                             if src in obj and dst not in m:
                                 m[dst] = obj[src]
-                        sock.close()
                         return m, []
-            sock.close()
         except Exception as exc:
             return m, [f"gpsd read failed: {exc}"]
-        return m, []
+        finally:
+            sock.close()
+        return m, [f"gpsd connected but sent no position report within {self.timeout_s:g} s; location remains unknown."]
 
 
 class JSONCommandAdapter(Collector):
@@ -2445,11 +2460,19 @@ class ATSerialSession:
             if chunk:
                 buf.extend(chunk)
                 text = buf.decode("utf-8", errors="replace")
-                if re.search(r"(?:^|[\r\n])(OK|ERROR|\+CME ERROR:.*|\+CMS ERROR:.*)(?:[\r\n]|$)", text, re.I):
+                if _at_complete(text):
                     break
             else:
                 time.sleep(0.02)
         return buf.decode("utf-8", errors="replace").strip()
+
+
+_AT_FINAL_RESULT = re.compile(r"(?:^|[\r\n])(OK|ERROR|\+CME ERROR:.*|\+CMS ERROR:.*)(?:[\r\n]|$)", re.I)
+
+
+def _at_complete(response: str) -> bool:
+    """True when an AT response ends with a final result code rather than a timeout."""
+    return bool(_AT_FINAL_RESULT.search(response or ""))
 
 
 def _at_lines(response: str, command: Optional[str] = None) -> List[str]:
@@ -2958,6 +2981,10 @@ class CellularModemCollector(Collector):
                         responses[cmd] = at.command(cmd, self.config.timeout_s)
                     except Exception as exc:
                         notes.append(f"{cmd}: {exc}")
+                        continue
+                    if not _at_complete(responses[cmd]):
+                        notes.append(f"{cmd}: no final result code within {self.config.timeout_s:g} s; "
+                                     "fields from this command remain unknown.")
         except Exception as exc:
             return {}, notes + [f"Could not open/probe modem AT port {port}: {exc}"]
 
@@ -4559,7 +4586,6 @@ def write_evidence_pack(config: AppConfig, run_id: str, metrics: Mapping[str, An
     (run_dir / "report.json").write_text(report.to_json() + "\n", encoding="utf-8")
     (run_dir / "report.txt").write_text(render_professional_console(report, metadata) + "\n", encoding="utf-8")
     (run_dir / "report.html").write_text(report_to_html(report, metadata), encoding="utf-8")
-    (run_dir / "collector_notes.txt").write_text("\n".join(notes) + ("\n" if notes else ""), encoding="utf-8")
     if sweep_summaries:
         (run_dir / "sdr_summaries.json").write_text(json.dumps([asdict(s) for s in sweep_summaries], indent=2) + "\n", encoding="utf-8")
         # Copy raw sweep files into the evidence pack if they were captured elsewhere.
@@ -4568,8 +4594,15 @@ def write_evidence_pack(config: AppConfig, run_id: str, metrics: Mapping[str, An
             if p.exists() and p.parent != run_dir:
                 try:
                     shutil.copy2(p, run_dir / p.name)
-                except Exception:
-                    pass
+                except OSError as exc:
+                    # Raw evidence missing from the bundle must be visible, never silent.
+                    # A caller's list is extended so the run result shows the same note.
+                    message = f"Raw sweep file {p.name} could not be copied into the evidence pack: {exc}"
+                    if isinstance(notes, list):
+                        notes.append(message)
+                    else:
+                        notes = [*notes, message]
+    (run_dir / "collector_notes.txt").write_text("\n".join(notes) + ("\n" if notes else ""), encoding="utf-8")
     if collection is not None:
         (run_dir / "collection.json").write_text(json.dumps(collection, indent=2) + "\n", encoding="utf-8")
     from .sdr_report import build_sdr_report, report_html
