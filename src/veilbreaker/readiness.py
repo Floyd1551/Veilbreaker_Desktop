@@ -26,12 +26,12 @@ def check_selected(config, options):
     if options.get('throughput'):
         executable('iperf3')
         add('Throughput server', 'Configured' if config.iperf3_server else 'Missing',
-            f'{config.iperf3_server or "Set server in Settings"}:{config.iperf3_port}. Server reachability and permission untested.')
+            f'{config.iperf3_server or "Set server in Configuration"}:{config.iperf3_port}. Server reachability and permission untested.')
     if options.get('sdr'):
         collector = core.HackRFCollector(config.sdr, config.artifacts_dir / 'readiness')
         for name in ('hackrf_info', 'hackrf_sweep'):
             path = collector.tool_path(name)
-            add(name, 'Available' if path else 'Missing', path or 'Set HackRF tools directory in Settings.')
+            add(name, 'Available' if path else 'Missing', path or 'Set HackRF tools directory in Configuration.')
         add('SDR ranges', 'Configured' if config.sdr.ranges else 'Missing',
             ', '.join(f'{r.label}: {r.min_mhz}–{r.max_mhz} MHz' for r in config.sdr.ranges) or 'Configure receive ranges.')
         add('HackRF connection', 'Untested', 'Use Discover HackRF in Tools; verify antenna and receiver settings. No device opened by this checklist.')
@@ -44,7 +44,7 @@ def check_selected(config, options):
         availability = core.StarlinkCollector(config.starlink).backend_availability()
         backend = config.starlink.backend
         available = any(availability.values()) if backend == 'auto' else bool(availability.get(backend))
-        add('Starlink backend', 'Available' if available else 'Missing', f'Selected: {backend}. Review backend dependencies in Settings.')
+        add('Starlink backend', 'Available' if available else 'Missing', f'Selected: {backend}. Review backend dependencies in Configuration.')
         add('Starlink endpoint', 'Untested', f'{config.starlink.host}:{config.starlink.port}. No management request sent.')
     add('Scope', 'Information', 'Only selected diagnostic prerequisites were checked. Unselected hardware is optional. Available/configured does not mean connected or qualified. Recheck after changing settings or devices.')
     return {'checked_utc': core.utcnow_iso(), 'site_id': config.site_id, 'scenario': config.scenario,

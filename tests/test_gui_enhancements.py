@@ -140,21 +140,24 @@ class WorkspaceTests(unittest.TestCase):
     def test_connection_controls_live_in_configuration_and_advanced_editor_in_settings(self):
         configuration_page = self.window.pages.widget(4).widget()
         settings_page = self.window.pages.widget(6).widget()
-        self.assertTrue(configuration_page.isAncestorOf(self.window.settings_tabs))
+        connection_controls = [self.window.network_fields['public_ping_target'], self.window.throughput_port,
+                               *self.window.hardware_settings.fields.values(), self.window.save_connections]
+        for control in connection_controls:
+            self.assertTrue(configuration_page.isAncestorOf(control))
+            self.assertFalse(settings_page.isAncestorOf(control))
         self.assertTrue(settings_page.isAncestorOf(self.window.config_editor))
-        self.assertFalse(settings_page.isAncestorOf(self.window.settings_tabs))
 
     def test_configuration_sections_and_readiness_navigation(self):
         tabs = self.window.configuration_tabs
-        self.assertEqual([tabs.tabText(i) for i in range(tabs.count())],
-                         ['Connections', 'RF receiver', 'Readiness', 'Offline data'])
-        self.assertTrue(tabs.widget(0).isAncestorOf(self.window.settings_tabs))
-        self.assertTrue(tabs.widget(1).isAncestorOf(self.window.rf_preset))
-        self.assertTrue(tabs.widget(2).isAncestorOf(self.window.readiness_table))
+        names = [tabs.tabText(i) for i in range(tabs.count())]
+        self.assertEqual(names, ['Network', 'Cellular', 'Starlink', 'HackRF', 'RF receiver', 'Readiness', 'Offline data'])
+        self.assertTrue(tabs.widget(0).isAncestorOf(self.window.network_fields['public_ping_target']))
+        self.assertTrue(tabs.widget(names.index('RF receiver')).isAncestorOf(self.window.rf_preset))
+        self.assertTrue(tabs.widget(names.index('Readiness')).isAncestorOf(self.window.readiness_table))
         with patch.object(self.window, 'start_job') as start:
             self.window.check_selected_readiness()
             self.assertEqual(self.window.nav.currentRow(), 4)
-            self.assertEqual(tabs.currentIndex(), 2)
+            self.assertEqual(tabs.tabText(tabs.currentIndex()), 'Readiness')
             start.assert_called_once()
 
     def test_long_configuration_path_does_not_widen_settings_page(self):

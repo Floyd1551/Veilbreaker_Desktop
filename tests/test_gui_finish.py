@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QApplication, QLabel, QLineEdit, QPushButton, QTab
 from PySide6.QtTest import QTest
 
 from veilbreaker import core
-from veilbreaker.gui import MainWindow, STYLE, WORKSPACES, RESULT_GROUPS
+from veilbreaker.gui import MainWindow, STYLE, WORKSPACES, RESULT_GROUPS, CONFIGURATION_GROUPS
 
 
 class GuiFinishBase(unittest.TestCase):
@@ -193,6 +193,58 @@ class ToolsCompactTests(GuiFinishBase):
         QTest.qWait(30)
         bar = self.window.toolbox_page.workspace_tabs.tabBar()
         self.assertLessEqual(bar.tabRect(6).right(), bar.width())
+
+
+
+class ConfigurationSectionTests(GuiFinishBase):
+    def test_configuration_sections_flat(self):
+        tabs = self.window.configuration_tabs
+        expected = [name for _group, names in CONFIGURATION_GROUPS for name in names]
+        self.assertEqual(expected, ['Network', 'Cellular', 'Starlink', 'HackRF', 'RF receiver', 'Readiness', 'Offline data'])
+        self.assertEqual([tabs.tabText(i) for i in range(tabs.count())], expected)
+        self.assertEqual(self.window.pages.widget(4).findChildren(QTabWidget), [])
+        self.assertFalse(hasattr(self.window, 'settings_tabs'))
+
+    def test_connection_save_bar_follows_section(self):
+        self.window.show_configuration('Starlink')
+        QTest.qWait(20)
+        self.assertEqual(self.window.current_workspace(), 'Configuration')
+        self.assertTrue(self.window.connection_actions.isVisible())
+        self.window.show_configuration('Readiness')
+        QTest.qWait(20)
+        self.assertFalse(self.window.connection_actions.isVisible())
+
+    def test_readiness_points_to_configuration(self):
+        self.window.show_configuration('Readiness')
+        QTest.qWait(20)
+        panel = self.window.configuration_tabs.currentWidget()
+        texts = [w.text() for w in panel.findChildren(QLabel) if w.isVisible()]
+        self.assertFalse([t for t in texts if 'in Settings' in t])
+        edit = [b for b in panel.findChildren(QPushButton) if b.text() == 'Edit connections']
+        self.assertEqual(len(edit), 1)
+        edit[0].click()
+        tabs = self.window.configuration_tabs
+        self.assertEqual(tabs.tabText(tabs.currentIndex()), 'Network')
+
+    def test_user_facing_text_does_not_send_operators_to_settings_for_connections(self):
+        from veilbreaker import followup, readiness
+        import inspect
+        for module in (followup, readiness):
+            self.assertNotIn('in Settings', inspect.getsource(module), module.__name__)
+
+    def test_advanced_json_collapsed_but_unchanged(self):
+        import json
+        self.window.show_workspace('Settings')
+        QTest.qWait(20)
+        self.assertFalse(self.window.config_editor.isVisible())
+        self.window.advanced_json_toggle.click()
+        QTest.qWait(20)
+        self.assertTrue(self.window.config_editor.isVisible())
+        self.assertEqual(json.loads(self.window.config_editor.toPlainText()), self.window.config.to_dict())
+
+    def test_unknown_configuration_name_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, 'Network'):
+            self.window.show_configuration('Connections')
 
 
 if __name__ == '__main__':

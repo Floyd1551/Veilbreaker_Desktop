@@ -117,6 +117,12 @@ def label(text, name=None):
 
 # Sidebar workspaces in display order. Navigate by name with MainWindow.show_workspace.
 WORKSPACES = ("Overview", "Investigate", "Evidence", "Surveys", "Configuration", "Tools", "Settings")
+# Configuration sections, grouped. Navigate by name with MainWindow.show_configuration.
+CONFIGURATION_GROUPS = (
+    ("Connections", ("Network", "Cellular", "Starlink", "HackRF")),
+    ("Receiver", ("RF receiver",)),
+    ("Field readiness", ("Readiness", "Offline data")),
+)
 # Investigate result sections, grouped. Navigate by name with MainWindow.show_result.
 RESULT_GROUPS = (
     ("Assessment", ("Summary", "Hypotheses", "Findings", "Next tests")),
@@ -324,6 +330,11 @@ class MainWindow(QMainWindow):
         if name not in WORKSPACES:
             raise ValueError(f"Unknown workspace {name!r}; choose from {', '.join(WORKSPACES)}")
         self.nav.setCurrentRow(WORKSPACES.index(name))
+
+    def show_configuration(self, name):
+        """Open Configuration at a section by its displayed name."""
+        self.configuration_tabs.show_section(name)
+        self.show_workspace("Configuration")
 
     def show_result(self, name):
         """Select an Investigate result section by its displayed name."""
@@ -593,7 +604,7 @@ class MainWindow(QMainWindow):
         self.prepare_followup_button = button("Prepare supported test options", self.prepare_followup)
         self.prepare_followup_button.setEnabled(False)
         followup_actions.addWidget(self.prepare_followup_button)
-        followup_actions.addWidget(button("Open settings", lambda: self.show_workspace("Settings")))
+        followup_actions.addWidget(button("Edit connections", lambda: self.show_configuration("Network")))
         followup_actions.addWidget(button("Configuration", lambda: self.show_workspace("Configuration")))
         followup_layout.addLayout(followup_actions)
         self.next_tests.itemSelectionChanged.connect(self.select_followup)
@@ -694,17 +705,28 @@ class MainWindow(QMainWindow):
 
     def build_tools(self):
         widget, layout = page("Configuration", "Prepare equipment, configure receive presets and check field readiness.")
-        self.configuration_tabs = QTabWidget()
-        self.configuration_tabs.setAccessibleName("Configuration sections")
+        from .section_nav import SectionNavigator
+        self.configuration_tabs = SectionNavigator("Configuration sections")
         layout.addWidget(self.configuration_tabs)
-        connections = QWidget()
-        connections_layout = QVBoxLayout(connections)
-        self.connection_host = QWidget()
-        self.connection_host.setObjectName("surfaceContainer")
-        self.connection_layout = QVBoxLayout(self.connection_host)
-        self.connection_layout.setContentsMargins(0, 0, 0, 0)
-        connections_layout.addWidget(self.connection_host)
-        self.configuration_tabs.addTab(connections, "Connections")
+        self.configuration_tabs.add_group(CONFIGURATION_GROUPS[0][0])
+        self.build_connection_sections()
+        self.connection_actions = QWidget()
+        self.connection_actions.setObjectName("surfaceContainer")
+        connection_bar = QVBoxLayout(self.connection_actions)
+        connection_bar.setContentsMargins(0, 0, 0, 0)
+        connection_bar.addWidget(label("Connection changes apply to the next investigation. Saving never starts a test.", "muted"))
+        self.settings_feedback = label("All connection settings are saved together.", "muted")
+        connection_bar.addWidget(self.settings_feedback)
+        connection_buttons = FlowLayout()
+        self.save_connections = button("Save connection settings", self.save_network_settings, True)
+        connection_buttons.addWidget(self.save_connections)
+        connection_buttons.addWidget(button("Reload saved settings", self.reload_settings))
+        connection_bar.addLayout(connection_buttons)
+        layout.addWidget(self.connection_actions)
+        connection_count = len(CONFIGURATION_GROUPS[0][1])
+        self.configuration_tabs.currentChanged.connect(
+            lambda index: self.connection_actions.setVisible(0 <= index < connection_count))
+        self.configuration_tabs.add_group(CONFIGURATION_GROUPS[1][0])
         receiver = QWidget()
         receiver_layout = QVBoxLayout(receiver)
         sdr_actions = FlowLayout()
@@ -741,9 +763,10 @@ class MainWindow(QMainWindow):
         receiver_layout.addLayout(preset_form)
         receiver_layout.addWidget(label("Smaller bins resolve finer frequency detail and produce more data. Record antenna and placement changes when comparing captures. These controls apply to Capture selected preset; diagnostic SDR sweeps use Settings.", "muted"))
         self.configuration_tabs.addTab(receiver, "RF receiver")
+        self.configuration_tabs.add_group(CONFIGURATION_GROUPS[2][0])
         readiness = QWidget()
         readiness_layout = QVBoxLayout(readiness)
-        readiness_layout.addWidget(label("Readiness can query hardware enabled in Settings. Serial-port listing does not open ports. Results are snapshots, not live connection status.", "muted"))
+        readiness_layout.addWidget(label("Readiness checks the tests selected on Investigate using the connection details in this workspace. Serial-port listing does not open ports. Results are snapshots, not live connection status.", "muted"))
         actions = FlowLayout()
         for title, action in [("Check readiness", "doctor"), ("List serial ports", "ports"),
                               ("Modem driver matrix", "drivers"), ("Engine self-test", "selftest")]:
@@ -756,7 +779,7 @@ class MainWindow(QMainWindow):
         self.readiness_table.setMinimumHeight(200)
         readiness_layout.addWidget(self.readiness_table)
         readiness_followup = FlowLayout()
-        readiness_followup.addWidget(button("Open settings", lambda: self.show_workspace("Settings")))
+        readiness_followup.addWidget(button("Edit connections", lambda: self.show_configuration("Network")))
         readiness_layout.addLayout(readiness_followup)
         self.configuration_tabs.addTab(readiness, "Readiness")
         offline = QWidget()
@@ -807,12 +830,37 @@ class MainWindow(QMainWindow):
         storage_actions = FlowLayout()
         storage_actions.addWidget(button("Open data folder", self.open_data_folder))
         layout.addLayout(storage_actions)
-        self.connection_layout.addWidget(label("Connection changes apply to the next investigation. Saving never starts a test.", "muted"))
-        self.settings_tabs = QTabWidget()
-        self.settings_tabs.setUsesScrollButtons(True)
-        self.settings_tabs.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
-        self.settings_tabs.setMinimumHeight(355)
-        self.connection_layout.addWidget(self.settings_tabs)
+        advanced = QWidget()
+        advanced_layout = QVBoxLayout(advanced)
+        advanced_layout.setContentsMargins(0, 8, 0, 0)
+        from .evidence_ui import _disclosure
+        self.advanced_json_toggle = _disclosure("Advanced configuration (JSON)", "Hide advanced configuration", advanced)
+        toggle_row = QHBoxLayout()
+        toggle_row.addWidget(self.advanced_json_toggle)
+        toggle_row.addStretch(1)
+        layout.addLayout(toggle_row)
+        layout.addWidget(advanced, 1)
+        advanced_layout.addWidget(label("Adapter commands run as your user when their collector is used. Save connection edits before editing JSON. Each save protects unsaved edits in the other editor.", "muted"))
+        json_actions = FlowLayout()
+        json_actions.addWidget(button("Save advanced JSON", self.save_settings))
+        advanced_layout.addLayout(json_actions)
+        self.config_editor = QPlainTextEdit(json.dumps(self.config.to_dict(), indent=2))
+        self.config_editor.setAccessibleName("Configuration JSON")
+        self.config_editor.setMinimumHeight(180)
+        advanced_layout.addWidget(self.config_editor)
+        layout.addStretch(1)
+        self.sync_network_settings()
+        for field in self.network_fields.values():
+            field.textChanged.connect(self.update_settings_feedback)
+        self.throughput_port.valueChanged.connect(self.update_settings_feedback)
+        for field in self.hardware_settings.fields.values():
+            signal = field.currentIndexChanged if isinstance(field, QComboBox) else field.valueChanged if isinstance(field, QSpinBox) else field.textChanged
+            signal.connect(self.update_settings_feedback)
+        self.config_editor.textChanged.connect(self.update_settings_feedback)
+        self.add_scroll_page(widget)
+
+    def build_connection_sections(self):
+        """Network targets plus the hardware connection sections, in Configuration."""
         network = QWidget()
         network_layout = QVBoxLayout(network)
         network_layout.setContentsMargins(18, 18, 18, 18)
@@ -836,37 +884,9 @@ class MainWindow(QMainWindow):
         network_layout.addLayout(form)
         network_layout.addWidget(label("Use hostnames or IP addresses without URL prefixes. Leave the throughput server blank to disable its configuration.", "muted"))
         network_layout.addStretch()
-        self.settings_tabs.addTab(network, "Network")
+        self.configuration_tabs.addTab(network, "Network")
         from .hardware_settings import HardwareSettings
-        self.hardware_settings = HardwareSettings(self.settings_tabs, self.config)
-        self.settings_feedback = label("All connection settings are saved together.", "muted")
-        self.connection_layout.addWidget(self.settings_feedback)
-        actions = FlowLayout()
-        self.save_connections = button("Save connection settings", self.save_network_settings, True)
-        actions.addWidget(self.save_connections)
-        actions.addWidget(button("Reload saved settings", self.reload_settings))
-        self.connection_layout.addLayout(actions)
-        advanced = QWidget()
-        advanced_layout = QVBoxLayout(advanced)
-        advanced_layout.setContentsMargins(18, 18, 18, 18)
-        layout.addWidget(advanced, 1)
-        advanced_layout.addWidget(label("Adapter commands run as your user when their collector is used. Save connection edits before editing JSON. Each save protects unsaved edits in the other editor.", "muted"))
-        json_actions = FlowLayout()
-        json_actions.addWidget(button("Save advanced JSON", self.save_settings))
-        advanced_layout.addLayout(json_actions)
-        self.config_editor = QPlainTextEdit(json.dumps(self.config.to_dict(), indent=2))
-        self.config_editor.setAccessibleName("Configuration JSON")
-        self.config_editor.setMinimumHeight(180)
-        advanced_layout.addWidget(self.config_editor)
-        self.sync_network_settings()
-        for field in self.network_fields.values():
-            field.textChanged.connect(self.update_settings_feedback)
-        self.throughput_port.valueChanged.connect(self.update_settings_feedback)
-        for field in self.hardware_settings.fields.values():
-            signal = field.currentIndexChanged if isinstance(field, QComboBox) else field.valueChanged if isinstance(field, QSpinBox) else field.textChanged
-            signal.connect(self.update_settings_feedback)
-        self.config_editor.textChanged.connect(self.update_settings_feedback)
-        self.add_scroll_page(widget)
+        self.hardware_settings = HardwareSettings(self.configuration_tabs, self.config)
 
     def effective_config(self):
         cfg = core.AppConfig.from_dict(self.config.to_dict())
@@ -903,8 +923,7 @@ class MainWindow(QMainWindow):
         if self.process is not None:
             self.statusBar().showMessage("Wait for the current task or cancel it before checking readiness.")
             return
-        self.show_workspace("Configuration")
-        self.configuration_tabs.setCurrentIndex(2)
+        self.show_configuration("Readiness")
         self.readiness_caption.setText("Checking selected prerequisites… No acquisition or connectivity tests will run.")
         self.readiness_table.setRowCount(0)
         self.reset_readiness_badges()
@@ -950,7 +969,7 @@ class MainWindow(QMainWindow):
         options = {key: check.isChecked() for key, check in self.flags.items()}
         options["active"] = options["active"] or options["guided"]
         if options["throughput"] and not self.config.iperf3_server:
-            self.error("Set iperf3_server in Settings before enabling throughput.")
+            self.error("Set the throughput server in Configuration › Network before enabling throughput.")
             return
         if getattr(self, 'android_input', None):
             options['android_input'] = dict(self.android_input)
@@ -985,7 +1004,7 @@ class MainWindow(QMainWindow):
             if self.flags[key].isChecked():
                 parts.append(title)
         if self.flags["throughput"].isChecked():
-            parts.append(f"throughput to {self.config.iperf3_server or 'an unconfigured server (set it in Settings)'}")
+            parts.append(f"throughput to {self.config.iperf3_server or 'an unconfigured server (set it in Configuration › Network)'}")
         if self.flags["guided"].isChecked():
             parts.append("one guided follow-up cycle")
         if getattr(self, 'android_input', None):
@@ -1176,7 +1195,7 @@ class MainWindow(QMainWindow):
                     fill(self.readiness_table, [[r['item'], r['state'], r['detail']] for r in check['rows']])
                     self.readiness_caption.setText(f"Snapshot checked {check['checked_utc']} • Site: {check['site_id']} • Scenario: {check['scenario']} • Selected: {', '.join(check['selected']) or 'passive only'}. Recheck after changing settings or devices.")
                     self.show_workspace("Configuration")
-                    self.configuration_tabs.setCurrentIndex(2)
+                    self.configuration_tabs.show_section("Readiness")
                     self.statusBar().showMessage('Prerequisite check complete. Review missing and untested items; acquisition has not started.')
                 elif "survey" in obj["result"]:
                     self.show_workspace("Surveys")
