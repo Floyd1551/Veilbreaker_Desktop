@@ -300,7 +300,8 @@ class MapUiTests(unittest.TestCase):
                 settings.return_value.value.return_value = ''
                 window = MapWindow(None, build_map_data([]), lambda _: None, enable_web=False)
             try:
-                self.assertEqual(Path(window.server.pack['path']), pack)
+                # inspect_pack stores the canonical path; Windows temp dirs can be 8.3 short names.
+                self.assertEqual(Path(window.server.pack['path']), pack.resolve())
             finally:
                 window.close()
     def test_native_fallback_selection_filters_and_export(self):
