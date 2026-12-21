@@ -44,6 +44,22 @@ class RegionalPacksUITests(unittest.TestCase):
             finally:
                 dialog.close()
 
+    def test_area_worker_returns_portable_map_signatures_for_saved_profiles(self):
+        from unittest.mock import patch
+        from veilbreaker.regional_packs_ui import _coverage_job
+        from veilbreaker.field_areas import FieldAreaStore
+        with tempfile.TemporaryDirectory() as folder:
+            bounds = [-87.2, 34.3, -86.2, 35.2]
+            inspection = dict(entries=[dict(name='Local map', bounds=bounds,
+                available=True, signature=(101, 202, 303))], complete=True)
+            with patch('veilbreaker.area_map_readiness.check_catalog_maps', return_value=inspection):
+                result = _coverage_job(Path(folder), Path(folder)/'catalog.json', bounds, None,
+                                       lambda: False, lambda _: None)['coverage']
+            self.assertIsInstance(result['map']['packs'][0]['signature'], list)
+            store = FieldAreaStore(Path(folder)/'areas.sqlite3')
+            profile = store.save('Local area', bounds, result['check_options'], result)
+            self.assertEqual(store.get(profile['area_id'])['snapshot'], result)
+
     def test_conus_search_presets_and_moving_window_clear_old_results(self):
         with tempfile.TemporaryDirectory() as folder:
             dialog = RegionalPacksDialog(None, AppConfig(data_dir=folder))

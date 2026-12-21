@@ -23,6 +23,20 @@ class MobileSurveyMetricsTests(unittest.TestCase):
         self.assertEqual(row['context']['phone_lte_rsrp']['cell_identity']['cell_id'], '1234')
         self.assertNotIn('phone_nr_rsrp', row['metrics'])
 
+    def test_current_mobile_capture_versions_keep_observation_timing_and_source(self):
+        for version in ('0.8.30-dev', '0.8.39-dev'):
+            with self.subTest(version=version):
+                capture = copy.deepcopy(self.capture)
+                capture['device']['companion_version'] = version
+                before = copy.deepcopy(capture)
+                result = aligned_mobile_metrics(capture)
+                self.assertEqual(result['snapshot-1']['metrics']['phone_lte_rsrp'], -95)
+                context = result['snapshot-1']['context']['phone_lte_rsrp']
+                self.assertEqual(context['companion_version'], version)
+                self.assertEqual(context['location_after_modem_ms'], 500)
+                self.assertEqual(context['observation_id'], 'snapshot-1')
+                self.assertEqual(capture, before)
+
     def test_rejects_stale_ambiguous_and_unknown_evidence(self):
         for case in ('old_modem', 'unknown_age', 'offset', 'mock', 'unknown_mock', 'external_location', 'poor_accuracy', 'multiple', 'neighbor', 'unknown_role', 'unverified_version'):
             capture = copy.deepcopy(self.capture)

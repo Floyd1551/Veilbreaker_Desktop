@@ -8,9 +8,11 @@ import math
 from .android_capture import validate_capture
 from .location_report import qualify_location
 
-# The current collector computes both ages against one monotonic receipt time.
-# Version metadata is self-reported, not cryptographic proof of its origin.
-_SHARED_RECEIPT_VERSIONS = frozenset({'0.8.25-dev'})
+# Audited MainActivity.takeSnapshot computes modem and location ages against
+# the same elapsed receipt. The 0.8.39 APK still emitted the hardcoded
+# 0.8.30-dev envelope version; source now uses its generated package version.
+# Version metadata is self-reported, not proof of collector origin.
+_SHARED_RECEIPT_VERSIONS = frozenset({'0.8.25-dev', '0.8.30-dev', '0.8.39-dev'})
 _MAX_AGE_MS = 10_000
 _MAX_OFFSET_MS = 2_000
 _SIGNALS = {
