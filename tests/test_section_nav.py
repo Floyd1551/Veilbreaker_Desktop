@@ -2,7 +2,7 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import unittest
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import QApplication, QLabel
 from PySide6.QtTest import QTest
 
@@ -14,7 +14,15 @@ class SectionNavigatorTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
-        cls.app.setStyleSheet(STYLE)
+        cls.previous_style = cls.app.styleSheet()
+        # setStyleSheet re-polishes every live widget even for an identical sheet; skip no-ops.
+        if cls.previous_style != STYLE:
+            cls.app.setStyleSheet(STYLE)
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls.app.styleSheet() != cls.previous_style:
+            cls.app.setStyleSheet(cls.previous_style)
 
     def setUp(self):
         self.nav = SectionNavigator('Test sections')
@@ -32,6 +40,8 @@ class SectionNavigatorTests(unittest.TestCase):
 
     def tearDown(self):
         self.nav.close()
+        self.nav.deleteLater()
+        QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
     def test_tab_widget_compatible_api(self):
         nav = self.nav
