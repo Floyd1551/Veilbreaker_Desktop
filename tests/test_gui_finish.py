@@ -242,6 +242,7 @@ class ToolsCompactTests(GuiFinishBase):
             panel = page.workspace_tabs.currentWidget()
             panel.inputs['angle'].setText('45')
             panel.run_calculation()
+            self.assertIsNotNone(panel.chart.data)
             page.show()
             self.app.processEvents()
             self.assertLessEqual(page.height(), 900)

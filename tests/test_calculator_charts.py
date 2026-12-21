@@ -180,5 +180,70 @@ class StepLayoutScaleChartTests(unittest.TestCase):
                     self.assertTrue(chart['title'])
 
 
+class CalculatorChartWidgetTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from PySide6.QtWidgets import QApplication
+        cls.app = QApplication.instance() or QApplication([])
+
+    def tearDown(self):
+        from PySide6.QtCore import QEvent
+        from PySide6.QtWidgets import QApplication
+        QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+    def test_every_chart_kind_paints(self):
+        from veilbreaker.calculator_charts import CalculatorChart
+        widget = CalculatorChart()
+        kinds = set()
+        try:
+            cases = [snapshot(tool.key) for tool in field_tools.TOOLS]
+            cases.append(snapshot('link_budget', sensitivity=-40))
+            for result in cases:
+                for width in (600, 300):
+                    with self.subTest(tool=result['tool_id'], width=width):
+                        widget.set_snapshot(result)
+                        if widget.data is None:
+                            self.assertTrue(widget.isHidden())
+                            continue
+                        kinds.add(widget.data['kind'])
+                        widget.resize(width, 220)
+                        # PySide re-raises paintEvent errors from grab().
+                        self.assertFalse(widget.grab().isNull())
+                        self.assertEqual(widget.accessibleName(), 'Calculated chart')
+                        self.assertEqual(widget.accessibleDescription(), widget.data['summary'])
+            self.assertEqual(kinds, {'curve', 'steps', 'stack', 'layout', 'scale'})
+            widget.set_snapshot(None)
+            self.assertIsNone(widget.data)
+            self.assertTrue(widget.isHidden())
+        finally:
+            widget.deleteLater()
+
+    def test_calculator_shows_chart_after_calculate_and_clears_on_edit(self):
+        from veilbreaker.rf_tools_ui import RFToolsDialog
+        dialog = RFToolsDialog(embedded=True)
+        try:
+            dialog.selector.setCurrentIndex(dialog.selector.findData('fspl'))
+            dialog.run_calculation()
+            self.assertIsNotNone(dialog.chart.data)
+            self.assertFalse(dialog.chart.isHidden())
+            dialog.inputs['distance'].setText('2')
+            self.assertIsNone(dialog.chart.data)
+            self.assertTrue(dialog.chart.isHidden())
+        finally:
+            dialog.deleteLater()
+
+    def test_chart_and_diagram_coexist(self):
+        from veilbreaker.rf_tools_ui import RFToolsDialog
+        dialog = RFToolsDialog(embedded=True)
+        try:
+            dialog.selector.setCurrentIndex(dialog.selector.findData('polarization'))
+            dialog.inputs['angle'].setText('45')
+            dialog.run_calculation()
+            self.assertIsNotNone(dialog.flow_diagram.data)
+            self.assertIsNotNone(dialog.chart.data)
+        finally:
+            dialog.deleteLater()
+
+
 if __name__ == '__main__':
     unittest.main()
