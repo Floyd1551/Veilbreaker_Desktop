@@ -166,6 +166,18 @@ class ToolsBrowserTests(GuiFinishBase):
         tabs = page.workspace_tabs
         self.assertEqual([tabs.tabText(i) for i in range(7)], PINNED_TOOLS)
 
+    def test_calculated_result_is_in_view_after_calculate(self):
+        # The value and its limitations must not hide behind the chart in the
+        # output scroll area at the default window size.
+        page = self.page()
+        page.open_record_tab('calculator:fspl')
+        panel = page.workspace_tabs.currentWidget()
+        panel.run_calculation()
+        QTest.qWait(50)
+        self.assertFalse(panel.chart.isHidden())
+        visible = panel.result.visibleRegion().boundingRect().height()
+        self.assertGreaterEqual(visible, 80, 'result text is scrolled out of view')
+
     def test_pinned_tabs_cannot_close(self):
         page = self.page()
         for index in range(7):
@@ -245,6 +257,7 @@ class ToolsCompactTests(GuiFinishBase):
             self.assertIsNotNone(panel.chart.data)
             page.show()
             self.app.processEvents()
+            self.assertFalse(panel.chart.isHidden())
             self.assertLessEqual(page.height(), 900)
         finally:
             page.close()

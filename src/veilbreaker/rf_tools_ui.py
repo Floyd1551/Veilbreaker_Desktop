@@ -92,7 +92,7 @@ class RFToolsDialog(QDialog):
         self.status = QLabel()
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
-        # Diagrams, chart and result share one scrolling output area so a
+        # Result, diagrams and chart share one scrolling output area so a
         # calculation never makes the panel taller than a laptop screen.
         output = QScrollArea()
         output.setObjectName('calculatorOutput')
@@ -101,6 +101,12 @@ class RFToolsDialog(QDialog):
         output_widget = QWidget()
         output_layout = QVBoxLayout(output_widget)
         output_layout.setContentsMargins(0, 0, 0, 0)
+        # The result (value, inputs, method, limitations) comes first so it is
+        # in view after Calculate; diagrams and the chart follow below it.
+        self.result = QTextBrowser()
+        self.result.setAccessibleName('Calculation result and assumptions')
+        self.result.setMinimumHeight(180)
+        output_layout.addWidget(self.result, 1)
         self.related_references = QLabel()
         self.related_references.setWordWrap(True)
         self.related_references.setAccessibleName('Related field references')
@@ -121,10 +127,6 @@ class RFToolsDialog(QDialog):
         from .calculator_charts import CalculatorChart
         self.chart = CalculatorChart(self)
         output_layout.addWidget(self.chart)
-        self.result = QTextBrowser()
-        self.result.setAccessibleName('Calculation result and assumptions')
-        self.result.setMinimumHeight(180)
-        output_layout.addWidget(self.result, 1)
         output.setWidget(output_widget)
         self.output_area = output
         layout.addWidget(output, 2)
@@ -313,6 +315,7 @@ class RFToolsDialog(QDialog):
         self.diagram.set_snapshot(self.snapshot)
         self.flow_diagram.set_snapshot(self.snapshot)
         self.chart.set_snapshot(self.snapshot)
+        self.output_area.verticalScrollBar().setValue(0)
         self.copy_button.setEnabled(True)
         self.save_button.setEnabled(True)
         self.handoff_button.setEnabled(self.snapshot['tool_id'] == 'fspl')
