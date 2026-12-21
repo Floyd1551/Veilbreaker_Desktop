@@ -10,9 +10,50 @@ Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest
 - Headless Linux needs the Qt runtime libraries listed in `.github/workflows/build.yml` plus `QT_QPA_PLATFORM=offscreen`.
 - Some dialog-size tests depend on the system font. Ubuntu CI uses DejaVu Sans. See the open item below.
 
+## 2026-12-21 (evening) — Claude: collector honesty fixes after items 1–7
+
+**Control:** Claude is handing development back. Nothing is in progress and there is no uncommitted work. The owner asked to keep the branch separate from `main` for now, so `claude/sleepy-maxwell-cb546k` is 19 commits ahead of `main` (`f4f1c68`) and **has not been merged**.
+
+**Delivered (one commit each)**
+
+| Commit | Change | Files |
+|---|---|---|
+| `55e1c04` | Starlink: an unrecognised or stateless status no longer sets `satellite_registered=False`, which raised SAT-001 at CRITICAL. UNKNOWN state now gives `satellite_registered=None`. A grpcurl body without `state` is inferred CONNECTED only if it is recognisably a dish status. New `starlink_state_basis` key (`reported`, `reported_outage`, `inferred_no_outage`, `unrecognised`, `unavailable`). Timeouts name their limit | `core.py` |
+| `9df59c3` | HackRF: "No HackRF boards found." gives `sdr_present=False` (it was unknown). A board that enumerates but cannot be opened or read stays present, with a note naming the failed call. The open failure was previously dropped. Sweep errors report the tool's failure lines rather than the progress log. A timeout is recorded in the capture JSON (`timed_out`) | `core.py` |
+| `dd1ba87` | Removed the unused `render_console` | `core.py` |
+| `1d8623c` | Windows: localized `netsh` output reported a connected non-English host as `wifi_connected=False`. Wi-Fi state now stays unknown with a note. `AP BSSID` is read. PowerShell and netsh timeouts name their limit; the route.exe fallback notes failures and a missing default route | `core.py` |
+| `12a7293` | Windows ping: reachability requires an echo reply (`TTL=`). ping.exe counts "destination unreachable" replies as received and can exit 0. On non-English hosts, echo replies give the received count and calculated min/avg/max and jitter; the sent count and loss stay unknown | `core.py`, README, ROADMAP |
+| `e842ac6` | JSON command adapter: first tests (`hardware-support.md` had wrongly listed it as covered). Timeout, stdout-on-failure and non-object JSON notes | `core.py`, `hardware-support.md` |
+
+New tests: `test_starlink_collector.py`, `test_hackrf_failures.py`, `test_windows_collectors.py`, `test_json_adapter.py`, `test_ping_parsing.py`. The HackRF fixtures follow the upstream `hackrf_info.c` and `hackrf_sweep.c` sources. The netsh, route.exe and ping text (English, German, French) is representative. None of it is a capture from qualified hardware.
+
+**Interfaces other agents should know about**
+
+- `satellite_registered` can now be `None` (state unknown). Treat `None` as unknown, never as offline. `starlink_state_basis` says whether the state was reported or inferred.
+- `HackRFCollector.info()` can return `{"sdr_present": False}` when the tools report no boards. With the tools missing or timing out, the metrics remain empty (presence unknown).
+- HackRF `.capture.json` files gain `timed_out`.
+- `WindowsWiFiCollector._parse_interfaces` returns `{}` when the English `State` field is absent.
+- `PingResult.reachable` on Windows now means at least one echo reply. On non-English output `transmitted` is 0 and `loss_pct` is `None` (unknown).
+- `render_console` no longer exists. Use `render_professional_console`.
+
+**Verification**
+
+- Local Linux container (Python 3.13.18, PySide6 6.11.2, offscreen Qt, one process) at `e842ac6`: 887 tests passed, 1 skipped. Coverage 83% overall (was 82%), `core.py` 71% (was 64%). By class: StarlinkCollector 82% (was 50%), HackRFCollector 84% (56%), JSONCommandAdapter 100%, WindowsNetworkCollector 100%, WindowsWiFiCollector 96%, SystemCollector 62% (5%).
+- `12a7293` changes only `_parse_ping_output`. For it, `test_ping_parsing.py`, `test_core.py` and the built-in `selftest` were run, not the whole suite. CI covers it.
+- CI run 50779028356 passed on Windows and Ubuntu for `1d8623c`. Later runs are recorded in GitHub Actions.
+- No hardware was connected and no non-English Windows host was used. The fixes are checked against fixture text only.
+
+**Recommended next work (not started)**
+
+1. Tools workspace design question for the owner: the card grid and the Calculators tab offer two separate ways to choose the same calculator, inside nested scroll areas.
+2. Low direct coverage remains: `ActiveNetworkCollector` 11%, `LinuxWiFiCollector` 18%, `ATSerialSession` 56%, and `list_serial_ports` and `doctor` 2% each.
+3. Windows ping loss on non-English hosts could be calculated from the requested count. That was left out because a truncated output would understate replies.
+4. Decisions still needed from the owner: splitting `core.py`, a shared theme module, estimated heat-map surfaces, physical hardware qualification sessions (see `docs/hardware-support.md`).
+5. Reconcile Codex's handoff document with the interface changes above when it arrives.
+
 ## 2026-12-21 (handoff) — Claude: approved plan items 1–7 delivered
 
-**Control:** Claude is handing development back. Nothing is in progress and there is no uncommitted work. Branch `claude/sleepy-maxwell-cb546k` is 10 commits ahead of `main` (`f4f1c68`). CI run 50734232356 is green on both platforms for `643b313`; the later commits change documentation only. **The branch has not been merged.** It needs the owner's approval to fast-forward `main`.
+**Control (superseded by the entry above):** Claude handed development back. Branch `claude/sleepy-maxwell-cb546k` was 10 commits ahead of `main` (`f4f1c68`). CI run 50734232356 is green on both platforms for `643b313`; the later commits change documentation only. **The branch has not been merged.** It needs the owner's approval to fast-forward `main`.
 
 **Delivered (one commit each)**
 
@@ -38,10 +79,10 @@ Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest
 
 **Recommended next work (not started)**
 
-1. Starlink and HackRF failure-path tests, in the same style as `test_collector_failures.py` (unreachable dish, missing `grpcurl`, busy or unplugged HackRF, partial sweeps).
+1. Starlink and HackRF failure-path tests, in the same style as `test_collector_failures.py` (unreachable dish, missing `grpcurl`, busy or unplugged HackRF, partial sweeps). **Done in the evening entry.**
 2. Tools workspace design question for the owner: the card grid and the Calculators tab offer two separate ways to choose the same calculator, inside nested scroll areas.
-3. `render_console` in `core.py` has no callers (`render_professional_console` replaced it). Remove it after confirming nothing external imports it.
-4. Windows `SystemCollector` and the network/Wi-Fi collectors still have almost no tests, and their parsers assume English output (ROADMAP Phase 4 P2).
+3. `render_console` in `core.py` has no callers (`render_professional_console` replaced it). Remove it after confirming nothing external imports it. **Done in the evening entry.**
+4. Windows `SystemCollector` and the network/Wi-Fi collectors still have almost no tests, and their parsers assume English output (ROADMAP Phase 4 P2). **Done in the evening entry.**
 5. Decisions still needed from the owner: splitting `core.py`, a shared theme module (123 literal colours), estimated heat-map surfaces, physical hardware qualification sessions.
 
 ## 2026-12-21 (later) — Claude: full audit and proposed plan
