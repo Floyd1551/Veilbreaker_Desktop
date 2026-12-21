@@ -67,14 +67,14 @@ class CommandPaletteTests(unittest.TestCase):
         self.assertIn(record.record_id, self.window.toolbox_page.opened_tabs)
 
     def test_configuration_search_opens_existing_page_without_running_a_check(self):
-        for query, section, connection in [
-            ('iperf', 'Connections', 'Network'),
-            ('serial modem', 'Connections', 'Cellular'),
-            ('dish endpoint', 'Connections', 'Starlink'),
-            ('hackrf', 'Connections', 'HackRF'),
-            ('sweep preset', 'RF receiver', None),
-            ('prerequisites', 'Readiness', None),
-            ('terrain packs', 'Offline data', None),
+        for query, section in [
+            ('iperf', 'Network'),
+            ('serial modem', 'Cellular'),
+            ('dish endpoint', 'Starlink'),
+            ('hackrf', 'HackRF'),
+            ('sweep preset', 'RF receiver'),
+            ('prerequisites', 'Readiness'),
+            ('terrain packs', 'Offline data'),
         ]:
             with self.subTest(query=query), patch.object(self.window, 'start_job') as start:
                 self.palette.search.setText(query)
@@ -82,9 +82,6 @@ class CommandPaletteTests(unittest.TestCase):
                 self.assertEqual(self.window.nav.currentRow(), 4)
                 tabs = self.window.configuration_tabs
                 self.assertEqual(tabs.tabText(tabs.currentIndex()), section)
-                if connection:
-                    tabs = self.window.settings_tabs
-                    self.assertEqual(tabs.tabText(tabs.currentIndex()), connection)
                 start.assert_not_called()
 
     def test_keyboard_shortcut_opens_search_and_enter_opens_result(self):

@@ -4,6 +4,9 @@ from PySide6.QtWidgets import QDialog, QLineEdit, QListWidget, QListWidgetItem, 
 
 from .tool_registry import search_registry
 
+# Connection sections keep their "… connection settings" titles in search results.
+CONNECTION_SECTIONS = ('Network', 'Cellular', 'Starlink', 'HackRF')
+
 
 CONFIGURATION_KEYWORDS = {
     'Network': 'targets iperf iperf3 throughput server ping dns',
@@ -24,8 +27,6 @@ class CommandPalette(QDialog):
         self.window = window
         sections = window.configuration_tabs
         self.sections = {sections.tabText(i): sections.widget(i) for i in range(sections.count())}
-        connections = window.settings_tabs
-        self.connections = {connections.tabText(i): connections.widget(i) for i in range(connections.count())}
         self.setWindowTitle('Search Veilbreaker')
         self.resize(640, 480)
         layout = QVBoxLayout(self)
@@ -68,9 +69,9 @@ class CommandPalette(QDialog):
                 item.setData(Qt.ItemDataRole.UserRole, ('workspace', title))
                 self.results.addItem(item)
         for name, keywords in CONFIGURATION_KEYWORDS.items():
-            is_connection = name in self.connections
-            if not is_connection and name not in self.sections:
+            if name not in self.sections:
                 continue
+            is_connection = name in CONNECTION_SECTIONS
             title = f'{name} connection settings' if is_connection else name
             terms = f'{title} configuration {keywords}'.casefold()
             if all(token in terms for token in tokens):
@@ -106,12 +107,7 @@ class CommandPalette(QDialog):
         if kind == 'workspace':
             self.window.show_workspace(target)
         elif kind == 'configuration':
-            self.window.show_workspace("Configuration")
-            if target in self.connections:
-                self.window.configuration_tabs.setCurrentWidget(self.sections['Connections'])
-                self.window.settings_tabs.setCurrentWidget(self.connections[target])
-            else:
-                self.window.configuration_tabs.setCurrentWidget(self.sections[target])
+            self.window.show_configuration(target)
             self.window.pages.currentWidget().verticalScrollBar().setValue(0)
         elif kind == 'tool':
             self.window.show_workspace("Tools")
