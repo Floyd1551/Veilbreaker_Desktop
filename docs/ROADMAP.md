@@ -170,7 +170,7 @@ Dependencies: stable collection metadata/settings snapshots; GPS hardware for fi
 - [ ] **P1 — Native Linux qualification:** source and frozen CLI, X11/Wayland desktop, workers/cancellation, evidence, per-user installer/uninstaller and Debian install/remove; retain successful CI/native results.
 - [ ] **P1 — Clean Windows qualification:** install without Python/admin rights, shortcuts, CLI/desktop, dependencies, reinstall/upgrade/uninstall and preservation of config/history/evidence.
 - [ ] **P1 — Define the supported OS/architecture matrix:** current Linux target is Ubuntu 24.04 x64; older glibc distributions and ARM need native builds and evidence before support claims.
-- [ ] **P2 — Non-English Windows measurements:** replace or qualify English-dependent ping/netsh parsing.
+- [ ] **P2 — Non-English Windows measurements:** replace or qualify English-dependent ping/netsh parsing. *Partly addressed 2026-12-21 (Claude): ping reachability and timing are language-independent; localized ping loss and `netsh` Wi-Fi fields remain unknown rather than misread. Not checked on a non-English Windows host.*
 - [ ] **P2 — Real network test qualification:** forward/reverse throughput against actual iperf3 servers, PMTU and failure scenarios on carrier/private networks.
 - [ ] **P2 — Explicit interface selection/binding:** establish which link is measured before adding simultaneous multi-WAN comparison workflows.
 - [ ] **P3 — Separate engine components:** split collectors, reasoning and persistence behind existing regression coverage as workflow complexity warrants.
