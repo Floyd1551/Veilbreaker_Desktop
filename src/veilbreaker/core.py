@@ -3317,7 +3317,15 @@ class PingResult:
 
 
 def _parse_ping_output(text: str, system: Optional[str] = None, returncode: int = 0) -> PingResult:
-    """Parse Linux or English Windows ping output."""
+    """Parse Linux ping output, or Windows ping.exe output in any display language.
+
+    Windows: the English summary supplies the reported sent/received/loss and
+    min/avg/max. Echo replies are recognised by their "TTL=" field, which ping.exe
+    does not translate. Reachability requires at least one echo reply: ping.exe
+    counts ICMP "destination unreachable" replies as received and can exit 0
+    for them. Without the English summary, the sent count and loss stay unknown
+    and min/avg/max are calculated from the echo replies.
+    """
     system = (system or platform.system()).lower()
     tx = rx = 0
     loss: Optional[float] = None
@@ -3328,26 +3336,26 @@ def _parse_ping_output(text: str, system: Optional[str] = None, returncode: int 
             r"Packets:\s*Sent\s*=\s*(\d+),\s*Received\s*=\s*(\d+),\s*Lost\s*=\s*(\d+)\s*\((\d+(?:\.\d+)?)%\s*loss\)",
             text, re.I,
         )
+        echo_replies = len(re.findall(r"\bTTL=\d+", text, re.I))
+        # "time=12ms", "Zeit=12ms", "temps=20 ms", "time<1ms" (read as 1) directly before TTL=.
+        times = [float(t) for t in re.findall(r"[=<]\s*(\d+)\s*ms\s+TTL=\d+", text, re.I)]
         if stats:
             tx, rx = int(stats.group(1)), int(stats.group(2))
             loss = float(stats.group(4))
+        else:
+            rx = echo_replies
         timing = re.search(
             r"Minimum\s*=\s*(\d+)ms,\s*Maximum\s*=\s*(\d+)ms,\s*Average\s*=\s*(\d+)ms",
             text, re.I,
         )
         if timing:
             mn, mx, avg = map(float, timing.groups())
-        times: List[float] = []
-        for token in re.findall(r"time[=<]\s*(\d+)ms", text, re.I):
-            try:
-                times.append(float(token))
-            except Exception:
-                pass
+        elif times:
+            mn, mx, avg = min(times), max(times), round(statistics.mean(times), 3)
         if len(times) >= 2:
             deltas = [abs(times[i] - times[i-1]) for i in range(1, len(times))]
-            jit = statistics.mean(deltas) if deltas else 0.0
-        reachable = (rx > 0) if stats else (returncode == 0)
-        return PingResult(reachable, tx, rx, loss, mn, avg, mx, jit, text.strip())
+            jit = statistics.mean(deltas)
+        return PingResult(echo_replies > 0, tx, rx, loss, mn, avg, mx, jit, text.strip())
 
     stats = re.search(r"(\d+) packets transmitted, (\d+) received,.*?(\d+(?:\.\d+)?)% packet loss", text)
     if stats:
