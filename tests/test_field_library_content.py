@@ -47,5 +47,37 @@ class RFContentTests(ContentCase):
                 self.assertEqual(article.reviewed, '2026-12-21', article.slug)
 
 
+class CellularWifiContentTests(ContentCase):
+    def test_cellular_content(self):
+        self.assert_fragments({
+            'troubleshooting-cellular-strong-signal-but-slow': ('SINR', 'RSRQ', 'veilbreaker://tool/signal_guide'),
+            'troubleshooting-cellular-no-service': ('SIM', 'APN', 'registration'),
+            'troubleshooting-cellular-modem-not-detected': ('veilbreaker modem drivers', 'veilbreaker://configuration/Readiness'),
+            'wireless-measurements-rssi-rsrp-rsrq-and-sinr': ('−140 to −44 dBm', 'modem-specific', 'recheck before operational use',
+                                                             'No single universal threshold'),
+        }, 'Cellular')
+
+    def test_bundled_band_article_is_rendered_from_data(self):
+        from veilbreaker.cell_visibility import channel_plan
+        plan = channel_plan()
+        article = by_slug('cellular-bands-in-bundled-data')
+        self.assertEqual(article.group, 'Cellular')
+        self.assertIn(plan['version'], article.body)
+        self.assertIn(plan['source'], article.body)
+        self.assertIn('veilbreaker://tool/cell_channel', article.body)
+        for row in plan['ranges']:
+            prefix = 'B' if row['radio'] == 'LTE' else 'n'
+            self.assertIn(f"<td>{prefix}{row['band']}</td><td>{row['min']}–{row['max']}</td>", article.body)
+
+    def test_wifi_content(self):
+        self.assert_fragments({
+            'wi-fi-channels-and-widths': ('1, 6 and 11', 'DFS', '5925–7125 MHz', 'preferred scanning channels',
+                                          'veilbreaker://tool/wifi_channels'),
+            'wi-fi-generations-and-standards': ('802.11n', '802.11ac', '802.11ax', '802.11be', 'Wi-Fi 6E'),
+            'troubleshooting-wi-fi-connected-but-slow': (),
+            'troubleshooting-wi-fi-drops-and-roaming': ('BSSID',),
+        }, 'Wi-Fi')
+
+
 if __name__ == '__main__':
     unittest.main()
