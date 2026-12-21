@@ -10,6 +10,18 @@ Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest
 - Headless Linux needs the Qt runtime libraries listed in `.github/workflows/build.yml` plus `QT_QPA_PLATFORM=offscreen`.
 - Some dialog-size tests depend on the system font. Ubuntu CI uses DejaVu Sans. See the open item below.
 
+## 2026-12-21 (later) — Claude: INS-1, INS-2 and RF-3 fixed
+
+**Control:** Claude is handing development back. Nothing is in progress. The branch remains unmerged.
+
+The owner assigned the three task B defects. Each expected-failure marker was removed and the test now passes. Details are in `docs/rf-calculator-accuracy.md`, under "Fixes".
+
+- **INS-1:** in `channel-bands.json`, Band 66 is now 66436–67335 and Band 67 is 67336–67535, following TS 36.101. Table version: 2026-12-21. This is shared reference data: cellular capture reports now list EARFCN 67336–67365 as a Band 67 candidate. Capture data itself is untouched.
+- **INS-2:** the NR raster is computed in integer kHz.
+- **RF-3:** return-loss mismatch loss uses `log1p`. To keep snapshots exported earlier attachable, `survey_calculations.LEGACY_OUTPUTS` accepts the exact earlier value for that one output. New tests cover both acceptance and continued rejection of any other value, and fail without the rule.
+
+Not changed: calculator version numbers, the displayed formulas, the Android companion and band selection when the modem reports bands.
+
 ## 2026-12-21 (late) — Claude: task B calculator accuracy audit
 
 **Control:** Claude is handing development back. Nothing is in progress and there is no uncommitted work. The branch remains unmerged.

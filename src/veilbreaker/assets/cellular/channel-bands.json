@@ -1,5 +1,5 @@
 {
-  "version": "2026-10-22",
+  "version": "2026-12-21",
   "source": "https://android.googlesource.com/platform/frameworks/base/+/master/telephony/java/android/telephony/AccessNetworkUtils.java",
   "source_sha256": "ea30deebfc2f56b744930f2849286041fa33a597171b282e910bc1611d63b1ef",
   "notice": "Downlink channel-range candidates from AOSP reference; not exhaustive, not carrier identification, and NR overlaps remain ambiguous. Reported modem bands take precedence.",
@@ -320,12 +320,12 @@
       "radio": "LTE",
       "band": 66,
       "min": 66436,
-      "max": 67365
+      "max": 67335
     },
     {
       "radio": "LTE",
       "band": 67,
-      "min": 67366,
+      "min": 67336,
       "max": 67535
     },
     {

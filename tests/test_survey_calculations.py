@@ -148,5 +148,31 @@ class SurveyCalculationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'do not match'):
             validate_snapshot(saved)
 
+    def test_return_loss_snapshot_from_earlier_mismatch_formula_still_attaches(self):
+        # RF-3 changed the mismatch-loss arithmetic to log1p. Snapshots saved with the earlier
+        # -10*log10(1-|G|^2) result differ beyond rel_tol 1e-12 from about 50 dB return loss.
+        import math
+        from veilbreaker.survey_calculations import validate_snapshot
+        key='Mismatch loss (dB)'
+        for return_loss in (50,80,120):
+            with self.subTest(return_loss=return_loss):
+                saved=calculate('return_loss',{'return_loss':return_loss})
+                gamma=10**(-return_loss/20)
+                earlier=-10*math.log10(1-gamma**2)
+                self.assertFalse(math.isclose(earlier,saved['outputs'][key],rel_tol=1e-12))
+                saved['outputs'][key]=earlier
+                self.assertEqual(validate_snapshot(saved)['outputs'][key],earlier)
+
+    def test_return_loss_snapshot_with_other_mismatch_value_is_rejected(self):
+        from veilbreaker.survey_calculations import validate_snapshot
+        saved=calculate('return_loss',{'return_loss':80})
+        saved['outputs']['Mismatch loss (dB)']*=1.001
+        with self.assertRaisesRegex(ValueError,'do not match'):
+            validate_snapshot(saved)
+        saved=calculate('return_loss',{'return_loss':80})
+        saved['outputs']['VSWR']*=1.001
+        with self.assertRaisesRegex(ValueError,'do not match'):
+            validate_snapshot(saved)
+
 
 if __name__=='__main__':unittest.main()

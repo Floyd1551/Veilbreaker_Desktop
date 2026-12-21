@@ -177,7 +177,7 @@ def calculate(tool_id, inputs):
         outputs = {'Reflection coefficient magnitude': gamma,
                    'Reflected power (%)': reflected * 100,
                    'VSWR': (1 + gamma) / (1 - gamma),
-                   'Mismatch loss (dB)': -10 * math.log10(1 - reflected)}
+                   'Mismatch loss (dB)': -10 * math.log1p(-reflected) / math.log(10)}
     elif tool_id == 'cascade_nf':
         first_factor = 10 ** (v['nf1'] / 10)
         first_gain = 10 ** (v['gain1'] / 10)

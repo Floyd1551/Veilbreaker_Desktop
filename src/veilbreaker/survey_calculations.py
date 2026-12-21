@@ -18,6 +18,24 @@ def _same_number(actual,expected):
     return type(actual) in (int,float) and math.isfinite(actual) and math.isclose(actual,expected,rel_tol=1e-12,abs_tol=0.0)
 
 
+def _legacy_return_loss_mismatch(inputs):
+    # Version-1 snapshots saved before December 21, 2026 used -10*log10(1-|G|^2), which
+    # loses digits above about 50 dB return loss. Accept exactly that earlier result.
+    gamma=10**(-inputs['return_loss']/20)
+    return -10*math.log10(1-gamma**2)
+
+
+# Earlier exact formulas for outputs whose calculation was corrected without a version change.
+LEGACY_OUTPUTS={('return_loss','Mismatch loss (dB)'):_legacy_return_loss_mismatch}
+
+
+def _output_matches(tool_key,key,inputs,actual,expected):
+    if _same_number(actual,expected):
+        return True
+    legacy=LEGACY_OUTPUTS.get((tool_key,key))
+    return legacy is not None and _same_number(actual,legacy(inputs))
+
+
 def validate_snapshot(value):
     """Recalculate supported version-1 snapshots and reject mismatched outputs."""
     if not isinstance(value,dict) or value.get('kind')!='calculated estimate' or type(value.get('version')) is not int or value['version']!=1:
@@ -34,7 +52,7 @@ def validate_snapshot(value):
         raise ValueError('Calculator inputs are invalid: '+str(exc)) from exc
     outputs=value.get('outputs')
     if (not isinstance(outputs,dict) or set(outputs)!=set(expected['outputs']) or
-        any(not _same_number(outputs[key],expected['outputs'][key]) for key in expected['outputs'])):
+        any(not _output_matches(tool.key,key,inputs,outputs[key],expected['outputs'][key]) for key in expected['outputs'])):
         raise ValueError('Saved calculation results do not match the current calculator inputs.')
     for key in ('title','input_labels','method','limitations','result_notes'):
         if value.get(key) != expected.get(key):

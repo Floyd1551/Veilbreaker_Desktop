@@ -215,10 +215,9 @@ class RFReferenceAuditTests(unittest.TestCase):
         self.assertEqual(result['outputs']['Mismatch loss (dB)'], 0.0)
         self.assertIn('Return loss (dB): infinite (ideal)', result['result_notes'])
 
-    @unittest.expectedFailure
     def test_return_loss_mismatch_keeps_precision_for_excellent_match(self):
-        # Audit finding RF-3: 1 - |G|^2 cancels at high return loss, so the 8-digit
-        # display shows wrong trailing digits (4.3428487e-12 instead of 4.3429448e-12).
+        # Audit finding RF-3 (fixed): 1 - |G|^2 cancelled at high return loss, so the 8-digit
+        # display showed wrong trailing digits (4.3428487e-12 instead of 4.3429448e-12).
         # The VSWR tool computes the same quantity with log1p.
         for return_loss in (80, 100, 120):
             reflected = 10 ** (-return_loss / 10)
