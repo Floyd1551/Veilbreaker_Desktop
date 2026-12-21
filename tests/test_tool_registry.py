@@ -32,7 +32,8 @@ class ToolRegistryTests(unittest.TestCase):
         self.assertIn('calculator:battery_runtime', ids)
         self.assertIn('inspector:cell_channel', ids)
         self.assertIn('inspector:signal_guide', ids)
-        self.assertEqual(CATEGORIES, ('RF', 'Cellular', 'Wi-Fi', 'Networking', 'Fiber & Power', 'References'))
+        self.assertEqual(CATEGORIES, ('RF', 'Cellular', 'Wi-Fi', 'Satellite & GNSS', 'SDR', 'Networking', 'Fiber & Power',
+                                      'Field procedures', 'References'))
 
     def test_search_uses_all_tokens_keywords_and_category(self):
         found = search_registry(self.records, 'free PATH')

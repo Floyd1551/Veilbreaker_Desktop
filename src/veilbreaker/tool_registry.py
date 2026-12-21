@@ -4,10 +4,12 @@ import html
 import re
 
 from .field_tools import TOOLS
+from .references import GROUP_CATEGORY
 from .toolbox_reference import REFERENCES
 
 
-CATEGORIES = ('RF', 'Cellular', 'Wi-Fi', 'Networking', 'Fiber & Power', 'References')
+CATEGORIES = ('RF', 'Cellular', 'Wi-Fi', 'Satellite & GNSS', 'SDR', 'Networking', 'Fiber & Power',
+              'Field procedures', 'References')
 
 
 @dataclass(frozen=True)
@@ -66,8 +68,11 @@ def build_registry(extra=()):
     records.append(ToolRecord('planner:wifi_channels', 'Wi-Fi channel overlap inspector', 'Wi-Fi', 'planner',
                               'Compare nominal 20 MHz Wi-Fi channels by frequency with a schematic diagram.',
                               ('wifi', '2.4 GHz', '5 GHz', '6 GHz', 'channel', 'overlap', 'frequency'), 'wifi_channels'))
+    from . import references
+    groups = {article.title: article.group for article in references.ARTICLES}
     for title, body in REFERENCES:
-        category = _reference_category(title)
+        # Library articles take their group's category; anything else falls back to the title rules.
+        category = GROUP_CATEGORY[groups[title]] if title in groups else _reference_category(title)
         records.append(ToolRecord('reference:' + _slug(title), title, category, 'reference',
                                   _plain_text(body)[:240], ('offline reference', _plain_text(body)), title))
     records.extend(extra)

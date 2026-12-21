@@ -340,6 +340,22 @@ class MainWindow(QMainWindow):
         """Select an Investigate result section by its displayed name."""
         self.tabs.show_section(name)
 
+    def navigate_to(self, kind, name):
+        """Follow a field library link to a workspace, result section or configuration section."""
+        try:
+            if kind == "workspace":
+                self.show_workspace(name)
+            elif kind == "result":
+                self.show_result(name)
+                self.show_workspace("Investigate")
+            elif kind == "configuration":
+                self.show_configuration(name)
+            else:
+                return False
+        except (KeyError, ValueError):
+            return False
+        return True
+
     def current_workspace(self):
         item = self.nav.currentItem()
         return item.text() if item is not None else None
@@ -805,6 +821,7 @@ class MainWindow(QMainWindow):
     def build_toolbox(self):
         from .toolbox_ui import ToolboxPage
         self.toolbox_page = ToolboxPage(self)
+        self.toolbox_page.navigate_requested.connect(self.navigate_to)
         self.add_scroll_page(self.toolbox_page)
 
     def open_rf_calculators(self):
