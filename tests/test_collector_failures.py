@@ -223,10 +223,40 @@ class ModemFailureTests(SerialTestCase):
         FakeSerial.script['AT+COPS?'] = '\r\n+COPS: 0,0,"SYNTHETIC",13\r\nOK\r\n'
         metrics, notes = self.collector().collect()
         self.assertTrue(metrics['cellular_read_only'])
-        self.assertNotIn('rssi_dbm', metrics)
-        self.assertNotIn('csq', metrics)
+        self.assertNotIn('rssi', metrics)
+        self.assertNotIn('csq_rssi_code', metrics)
         self.assertTrue(any(n.startswith('AT+CSQ:') and 'no final result code' in n for n in notes), notes)
         self.assertFalse(any(n.startswith('AT+COPS?:') for n in notes), notes)
+
+    def test_complete_lines_without_final_result_are_kept_and_noted(self):
+        # Regression fixture from the Codex review (2026-12-20): a parseable line with no final OK.
+        FakeSerial.script['AT+CSQ'] = '\r\n+CSQ: 15,99\r\n'
+        metrics, notes = self.collector().collect()
+        self.assertEqual(metrics['csq_rssi_code'], 15)
+        self.assertEqual(metrics['rssi'], -83)
+        note = next(n for n in notes if n.startswith('AT+CSQ:'))
+        self.assertIn('no final result code', note)
+        self.assertIn('1 complete response line was kept', note)
+        self.assertNotIn('discarded', note)
+
+    def test_unterminated_trailing_line_is_discarded(self):
+        # The read ended mid-line: "+CSQ: 1" could be the start of "+CSQ: 15,99".
+        FakeSerial.script['AT+CSQ'] = '\r\n+CSQ: 1'
+        metrics, notes = self.collector().collect()
+        self.assertNotIn('csq_rssi_code', metrics)
+        self.assertNotIn('rssi', metrics)
+        note = next(n for n in notes if n.startswith('AT+CSQ:'))
+        self.assertIn("unterminated trailing line was discarded: '+CSQ: 1'", note)
+        self.assertIn('remain unknown', note)
+
+    def test_session_returns_only_complete_lines_on_timeout(self):
+        FakeSerial.script['AT+CSQ'] = '\r\n+CSQ: 15,99\r\n+CSQ: 2'
+        with core.ATSerialSession('/dev/fake-modem', 115200, 0.2) as at:
+            self.assertEqual(at.command('AT+CSQ', 0.2), '+CSQ: 15,99')
+            self.assertEqual(at.last_fragment, '+CSQ: 2')
+            FakeSerial.script['AT'] = '\r\nOK\r\n'
+            self.assertEqual(at.command('AT', 0.2), 'OK')
+            self.assertEqual(at.last_fragment, '')
 
     def test_disconnect_mid_session_keeps_partial_evidence_and_notes(self):
         FakeSerial.script['AT+CPIN?'] = '\r\n+CPIN: READY\r\nOK\r\n'
