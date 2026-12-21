@@ -101,6 +101,98 @@ def _curve(snapshot):
     return chart
 
 
+def _steps(snapshot):
+    v, outputs = snapshot['inputs'], snapshot['outputs']
+    changes = [('TX power', v['tx_power']), ('TX antenna gain', v['tx_gain']), ('TX feed loss', -v['tx_loss'])]
+    if snapshot['tool_id'] == 'link_budget':
+        changes += [('Path loss', -v['path_loss']), ('RX antenna gain', v['rx_gain']),
+                    ('RX feed loss', -v['rx_loss']), ('Additional loss', -v['other_loss'])]
+        title, final_label = 'Link budget', 'Estimated received power'
+        final = outputs['Estimated received power (dBm)']
+        reference, reference_label = v['sensitivity'], 'Receiver sensitivity'
+        shortfall = outputs['Margin above sensitivity (dB)'] < 0
+    else:
+        title, final_label = 'EIRP build-up', 'EIRP'
+        final = outputs['EIRP (dBm)']
+        reference = reference_label = None
+        shortfall = False
+    steps, running = [], None
+    for label, value in changes:
+        # Same order of operations as the calculator, so the last step equals its output.
+        running = value if running is None else running + value
+        steps.append((label, value, running))
+    summary = f'{title}: {final_label.lower()} {_fmt(final)} dBm.'
+    if reference is not None:
+        margin = outputs['Margin above sensitivity (dB)']
+        summary += f' Margin above sensitivity {_fmt(margin)} dB' + (' (shortfall).' if shortfall else '.')
+    return {'kind': 'steps', 'title': title, 'unit': 'dBm', 'steps': steps, 'final': final,
+            'final_label': final_label, 'reference': reference, 'reference_label': reference_label,
+            'shortfall': shortfall, 'notice': NOTICE, 'summary': f'{summary} {NOTICE}.'}
+
+
+def _stack(snapshot):
+    v = snapshot['inputs']
+    labels = (('propagation', 'Propagation'), ('serialization', 'Serialization'), ('switching', 'Switching / routing'),
+              ('queueing', 'Queueing'), ('processing', 'Other processing'))
+    total = snapshot['outputs']['One-way budget (ms)']
+    return {'kind': 'stack', 'title': 'One-way latency budget', 'unit': 'ms',
+            'segments': [(label, v[key]) for key, label in labels], 'total': total, 'notice': NOTICE,
+            'summary': f'One-way latency budget: {_fmt(total)} ms in five parts. {NOTICE}.'}
+
+
+def _layout(snapshot):
+    v, outputs = snapshot['inputs'], snapshot['outputs']
+    segments = [('Encapsulation', v['encapsulation']), ('IP header', v['ip_header']),
+                ('TCP header', v['tcp_header']), ('TCP payload (MSS)', outputs['TCP MSS (bytes)'])]
+    return {'kind': 'layout', 'title': 'Packet layout within the link MTU', 'unit': 'bytes',
+            'segments': segments, 'total': v['mtu'], 'notice': NOTICE,
+            'summary': (f'Link MTU {_fmt(v["mtu"])} bytes leaves a TCP MSS of '
+                        f'{_fmt(outputs["TCP MSS (bytes)"])} bytes. {NOTICE}.')}
+
+
+POWER_MARKS = [('1 pW', -90), ('1 nW', -60), ('1 µW', -30), ('1 mW', 0), ('1 W', 30), ('1 kW', 60)]
+# ITU-R V.431 band names; each band runs from above its lower edge up to and including its upper edge (MHz).
+BANDS = [('VLF', .003, .03), ('LF', .03, .3), ('MF', .3, 3), ('HF', 3, 30), ('VHF', 30, 300),
+         ('UHF', 300, 3000), ('SHF', 3000, 30000), ('EHF', 30000, 300000)]
+BAND_MARKS = [('3 kHz', .003), ('30 kHz', .03), ('300 kHz', .3), ('3 MHz', 3), ('30 MHz', 30),
+              ('300 MHz', 300), ('3 GHz', 3000), ('30 GHz', 30000), ('300 GHz', 300000)]
+
+
+def band_name(frequency_mhz):
+    for name, low, high in BANDS:
+        if low < frequency_mhz <= high:
+            return name
+    return 'below VLF' if frequency_mhz <= BANDS[0][1] else 'above EHF'
+
+
+def _metres(value):
+    return f'{format(value, ".3g")} m'
+
+
+def _scale(snapshot):
+    outputs = snapshot['outputs']
+    if snapshot['tool_id'] == 'wavelength':
+        frequency = snapshot['inputs']['frequency']
+        wavelength, quarter = outputs['Wavelength (m)'], outputs['Quarter wavelength (m)']
+        band = band_name(frequency)
+        return {'kind': 'scale', 'title': 'Frequency and ITU band', 'unit': 'MHz', 'log': True,
+                'unit_marks': BAND_MARKS, 'bands': BANDS, 'marker': frequency,
+                'marker_label': f'{_fmt(frequency)} MHz · {band}',
+                'annotations': [f'Full wave {_metres(wavelength)}', f'Half wave {_metres(wavelength / 2)}',
+                                f'Quarter wave {_metres(quarter)}'],
+                'notice': NOTICE,
+                'summary': f'{_fmt(frequency)} MHz is in the {band} band; quarter wave {_metres(quarter)}. {NOTICE}.'}
+    dbm = outputs['Power (dBm)']
+    return {'kind': 'scale', 'title': 'Power on a decibel scale', 'unit': 'dBm', 'log': False,
+            'unit_marks': POWER_MARKS, 'bands': [], 'marker': dbm, 'marker_label': f'{_fmt(dbm)} dBm',
+            'annotations': [], 'notice': NOTICE,
+            'summary': f'{_fmt(dbm)} dBm, shown against reference powers from 1 pW to 1 kW. {NOTICE}.'}
+
+
+_BUILDERS = {'eirp': _steps, 'link_budget': _steps, 'latency_budget': _stack, 'mtu_mss': _layout,
+             'power_dbm': _scale, 'power_mw': _scale, 'power_w': _scale, 'wavelength': _scale}
+
+
 def chart_data(snapshot):
     """Return a chart description for a calculator snapshot, or ``None`` if there is none."""
     if not snapshot:
@@ -108,4 +200,6 @@ def chart_data(snapshot):
     tool_id = snapshot.get('tool_id')
     if tool_id in _CURVES:
         return _curve(snapshot)
+    if tool_id in _BUILDERS:
+        return _BUILDERS[tool_id](snapshot)
     return None
