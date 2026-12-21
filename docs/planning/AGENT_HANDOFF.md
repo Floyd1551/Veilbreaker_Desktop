@@ -10,6 +10,24 @@ Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest
 - Headless Linux needs the Qt runtime libraries listed in `.github/workflows/build.yml` plus `QT_QPA_PLATFORM=offscreen`.
 - Some dialog-size tests depend on the system font. Ubuntu CI uses DejaVu Sans. See the open item below.
 
+## 2026-12-21 (night) — Claude: reconciliation with Codex's handoff
+
+**Source:** the owner gave Claude Codex's `HANDOFF.md` (prepared 2026-12-20). The documents it links (`AGENTS.md`, `PROJECT_STATE.md`, `PERMISSIONS.md`, `FEATURE_MATRIX.md`, `docs/handoff/*`, `docs/planning/MOBILE_MASTER_DIRECTIVE.md`) are not on GitHub in any branch, so Claude has not read them. `HANDOFF.md` itself is not committed here: it is Codex's lane, and its links would be broken until the rest arrives.
+
+**Codex's snapshot versus this branch.** Codex reviewed the candidate as eight commits ending `643b313`. Since then the branch has added the collector work in the evening entry above and the commits below. It is still unmerged. Codex's findings, by status:
+
+| Codex finding | Status |
+|---|---|
+| AT timeout note contradicts accepted partial values (`+CSQ: 15,99` without OK → RSSI -83, note says unknown) | **Fixed, `1d0ca84`.** Rule: on a timeout, `ATSerialSession.command` keeps line-terminated output only. An unterminated last line is discarded (exposed as `last_fragment`) because it may be a value cut short: `+CSQ: 1` parsed as -111 dBm. Complete lines are parsed as before, and the note states how many were kept and quotes any discarded fragment. Codex's fixture is a regression test. The earlier test asserted on keys the parser never produces; it now checks `rssi` and `csq_rssi_code` |
+| Raw-sweep copy errors silently skipped | Fixed earlier in the candidate (`1bd40e9`): recorded in `collector_notes.txt` |
+| Phone-duration error contains mojibake | **Fixed, `bdc5a73`**, together with a second instance in phone-cell import notes. A repository test now rejects double-encoding markers in `src/` |
+| Production-style dialog/font coverage incomplete | Partly: the spatial dialog and whole-window text checks use the production style. A broader resolution and scaling matrix remains open |
+| Release, version and qualification debt | Not touched. No version, packaging or installer change |
+
+**Possible conflict:** Codex records an owner edit (`SA34Ez`) to the FSPL line of `docs/planning/PROGRESS_CHECKLIST.md` in its local checkout. This branch also edited that file in `643b313`. Whoever integrates should merge the two by hand.
+
+**Ownership declaration (per Codex's handoff):** base `f4f1c68`. Claude's lane remains the files listed for the candidate plus `android_import.py` and `android_usb.py` (text only), and the new tests `test_starlink_collector.py`, `test_hackrf_failures.py`, `test_windows_collectors.py`, `test_json_adapter.py` and `test_ping_parsing.py`. No capture-contract, Mobile, version or release-script change. Claude has not started any of Codex's tasks B–F. The owner chooses.
+
 ## 2026-12-21 (evening) — Claude: collector honesty fixes after items 1–7
 
 **Control:** Claude is handing development back. Nothing is in progress and there is no uncommitted work. The owner asked to keep the branch separate from `main` for now, so `claude/sleepy-maxwell-cb546k` **has not been merged**. Run `git log --oneline main..claude/sleepy-maxwell-cb546k` for the full list since `main` (`f4f1c68`).
