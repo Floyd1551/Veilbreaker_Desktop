@@ -1009,54 +1009,6 @@ class VeilbreakerLogicEngine:
 
 
 # =============================================================================
-# HUMAN-READABLE RENDERER
-# =============================================================================
-
-def render_console(report: DiagnosticReport) -> str:
-    lines: List[str] = []
-    lines += ["=" * 78, "VEILBREAKER DIAGNOSTIC REASONING ENGINE", "=" * 78]
-    lines += [f"[+] {x}" for x in report.summary]
-
-    lines += ["", "RANKED HYPOTHESES", "-" * 78]
-    if not report.hypotheses:
-        lines.append("No hypotheses could be ranked from the supplied evidence.")
-    else:
-        for idx, h in enumerate(report.hypotheses[:6], 1):
-            lines.append(f"{idx:>2}. {h.title:<46} {h.confidence:>6.0%}  [{h.status}]")
-            for ev in h.evidence[:3]:
-                symbol = "+" if ev.direction == Direction.SUPPORT else "-"
-                lines.append(f"      {symbol} {ev.statement}")
-
-    lines += ["", "FINDINGS", "-" * 78]
-    if not report.findings:
-        lines.append("No material findings.")
-    else:
-        for f in report.findings:
-            lines += [
-                f"[{f.severity.value.upper():8}] {f.finding_id}  {f.title}",
-                f"  Observation   : {f.observation}",
-                f"  Interpretation: {f.interpretation}",
-                f"  Action        : {f.recommendation}",
-                f"  Confidence    : {f.confidence:.0%}",
-                "",
-            ]
-
-    lines += ["NEXT BEST TESTS", "-" * 78]
-    if not report.next_tests:
-        lines.append("No additional test is currently recommended.")
-    else:
-        for idx, t in enumerate(report.next_tests, 1):
-            lines += [
-                f"{idx}. {t.title}  [diagnostic value {t.diagnostic_value:.0%}]",
-                f"   Why    : {t.purpose}",
-                f"   Action : {t.action}",
-                f"   Signal : {t.expected_signal}",
-                "",
-            ]
-    return "\n".join(lines)
-
-
-# =============================================================================
 # APPLICATION INFRASTRUCTURE
 # =============================================================================
 
