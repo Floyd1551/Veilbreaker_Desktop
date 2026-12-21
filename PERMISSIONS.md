@@ -10,6 +10,8 @@ Read-only repository/history inspection, comparison with supplied commit `643b31
 
 On 2026-12-21 the owner explicitly instructed: “Commit the documents. I’m ready to get moving.” This authorizes committing the prepared handoff and its documentation indexes. It does not include the unrelated pre-existing progress-checklist edit or merge Claude's product changes.
 
+The owner then instructed: “Continue with developing additional feature sets.” The subsequent field-planning Tools increment is ordinary implementation under the previously approved tooling direction. The original handoff's docs-only restriction describes that earlier assignment. This later request does not merge Claude's branch, change hardware permissions or include the unowned checklist edit.
+
 ## Directly recorded prior user authorizations
 
 | Authorization | Evidence in the available owner conversation | Applicable scope |

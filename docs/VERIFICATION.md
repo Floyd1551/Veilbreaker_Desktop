@@ -195,3 +195,14 @@ No physical Samsung survey capture or user installation change was performed.
 - Production installer: `dist/Veilbreaker-0.43.0rc1-Setup-x64.exe`, 182366012 bytes. SHA-256 independently matched its sidecar: `06396bd9cfd16a2e2e1d4f978fdd84165e982b67bbdac1f76283abf42daeba18`.
 - Build log: `test-artifacts/build-0.43.0rc1.log`; lifecycle log: `test-artifacts/installer-0.43.0rc1-validation.log`.
 - This unsigned Windows x64 preview includes manual survey placement and searchable Tools. Linux packaging and new physical hardware qualification were not performed for this build.
+
+## December 21, 2026 — field-planning Tools development batch
+
+Branch `codex/field-planning-tools-dec21`, based on published handoff `90a4e7a`. Six additive calculators, five offline reference pages and native snapshot-driven schematics; no release version, installer, collector, Mobile or band-table change. Existing saved-preset numeric precision is preserved on reload.
+
+- **846 tests passed across 133 isolated source modules**, with no failures/skips, using the repository release test runner and the branch's explicit `src` path. Local log: `test-artifacts/field-planning-source-tests.log`.
+- New focused modules: 26 numerical tests, nine reference tests, 12 diagram tests and five workbench/preset/export/survey tests. Initial missing-feature failures were observed; optical precision, diagram-headroom and preset-rounding regressions were tested before their fixes.
+- Production-style source UI passed **48 offscreen viewport cases**: six calculators at 1280×720, 1366×768, 1920×1080 and 1024×576, each at Qt scale factors 1 and 1.25. No page/result horizontal scrolling; source screenshots and JSON reports are under `test-artifacts/field-planning-ui-{1,1.25}`. Optical reference rendering was also checked.
+- Diagrams were rendered at widths 220, 270, 480 and 900 pixels. Full numeric facts remain in accessible descriptions and saved snapshots; compact labels do not become measured evidence.
+- Independent code review passed after fixes for canonical optical headroom and preset numeric reload. Existing Tools vertical-scroll layout debt was kept separate from this increment.
+- Original field-planning documentation is retained and extended. Tests used temporary survey/preset/evidence directories; no new hardware collection or installed-app update was performed. Offscreen scaling checks are not native Windows DPI/accessibility certification or physical field qualification.

@@ -97,6 +97,10 @@ class RFToolsDialog(QDialog):
         self.flow_diagram = EngineeringDiagram(self)
         self.flow_diagram.hide()
         layout.addWidget(self.flow_diagram)
+        from .planning_diagrams import PlanningDiagram
+        self.planning_diagram = PlanningDiagram(self)
+        self.planning_diagram.hide()
+        layout.addWidget(self.planning_diagram)
         self.result = QTextBrowser()
         self.result.setAccessibleName('Calculation result and assumptions')
         layout.addWidget(self.result, 2)
@@ -220,7 +224,10 @@ class RFToolsDialog(QDialog):
         self._source = None
         self.source_label.hide()
         for key, value in record['inputs'].items():
-            self.inputs[key].setText(f'{value:g}')
+            # Keep the saved numeric value on reload; general formatting defaults
+            # to six significant digits and silently changes precise presets.
+            number = float(value)
+            self.inputs[key].setText(str(int(number)) if number.is_integer() else repr(number))
         self.invalidate()
         self.preset_status.setText(f'Loaded operator inputs from {record["name"]}. Choose Calculate for a new result.')
         return True
@@ -254,6 +261,7 @@ class RFToolsDialog(QDialog):
         self.result.clear()
         self.diagram.set_snapshot(None)
         self.flow_diagram.set_snapshot(None)
+        self.planning_diagram.set_snapshot(None)
         self.copy_button.setEnabled(False)
         self.save_button.setEnabled(False)
         self.handoff_button.setEnabled(False)
@@ -274,6 +282,7 @@ class RFToolsDialog(QDialog):
         self.result.setPlainText(format_snapshot(self.snapshot))
         self.diagram.set_snapshot(self.snapshot)
         self.flow_diagram.set_snapshot(self.snapshot)
+        self.planning_diagram.set_snapshot(self.snapshot)
         self.copy_button.setEnabled(True)
         self.save_button.setEnabled(True)
         self.handoff_button.setEnabled(self.snapshot['tool_id'] == 'fspl')

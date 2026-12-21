@@ -4,6 +4,8 @@
 
 **Current baseline:** Desktop/CLI **0.77.0rc1**, local `main` at **`f4f1c68`**. Android source is **0.8.39-dev / code 48**. Claude's owner-supplied **`643b313`** is an **eight-commit unmerged candidate**, reviewed separately. The documentation assignment adds no product functionality and does not merge that candidate.
 
+**Later development, 2026-12-21:** the owner subsequently requested additional feature sets. Codex's independent `codex/field-planning-tools-dec21` branch starts from published handoff `90a4e7a` and adds [six field-planning calculators, five reference pages and schematics](docs/field-planning-tools.md). The original docs-only assignment and baseline statements above describe the prior task, not a prohibition on this subsequent development. Claude's newer candidate is still separate; consult live refs and its log before overlapping work.
+
 ## Start here
 
 1. Read [AGENTS.md](AGENTS.md), [PROJECT_STATE.md](PROJECT_STATE.md) and [PERMISSIONS.md](PERMISSIONS.md).
@@ -93,7 +95,7 @@ Maintain [FEATURE_MATRIX](FEATURE_MATRIX.md) when a feature changes; keep older 
 | Owner / lane | State at handoff | Files to preserve / coordination |
 | --- | --- | --- |
 | Owner/unattributed existing edit | `SA34Ez` appended to progress-checklist FSPL line | `docs/planning/PROGRESS_CHECKLIST.md`; leave separate from documentation integration |
-| Codex: this assignment | Documentation, source/history review and verification only; no product implementation pending under this task | Root handoff/instruction docs, `docs/handoff/*`, preserved Mobile directive and small README/agent-log index entries |
+| Codex: later field-planning increment | Six additive Tools calculators, five references and schematics; isolated branch from `90a4e7a` | `planning_tools.py`, `planning_references.py`, `planning_diagrams.py`, shared field-tool dispatch/registry/reference/host integration, dedicated tests, exact inventory assertions and documentation; no collectors, existing formulas or Mobile changes |
 | Claude: supplied candidate | Eight unmerged commits ending `643b313`; broader current private task/status unavailable | `core.py`, `gui.py`, `command_palette.py`, `overview_ui.py`, `survey_spatial_ui.py`, `survey_ui.py`, `toolbox_ui.py`, six new test modules, spatial tests and planning docs |
 | Audit helpers | Architecture, matrix and validation documents completed; no independent product patches or commits | Their findings are incorporated here. Recheck live status rather than assuming a listed agent is still working. |
 

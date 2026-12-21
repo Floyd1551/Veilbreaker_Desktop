@@ -2,6 +2,12 @@
 
 Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest entries at the top. Record what was verified, not just what was changed. The project owner has final authority over scope, architecture and releases.
 
+## 2026-12-21 — Codex: field-planning Tools batch completed on feature branch
+
+Owner requested continued additional feature sets. Base `90a4e7a`; branch `codex/field-planning-tools-dec21` in isolated sibling checkout `Veilbreaker-Field-Tools`. Delivered six additive planning calculators, five offline reference pages, snapshot-driven schematics and existing-workbench integration. Plan: [field-planning tools](../superpowers/plans/2026-12-21-field-planning-tools.md); operator guide: [field tools](../field-planning-tools.md). New modules/tests were owned by calculator, reference and visualization helpers; root owned `field_tools.py`, `tool_registry.py`, `toolbox_reference.py`, `rf_tools_ui.py`, relevant inventory/UI tests and documentation. Existing preset reload now retains full numeric precision. No existing calculator formulas, collectors/core, navigation, band tables, Mobile, versions or release scripts changed. Claude's current calculator audit and two review findings remain separate. Original checkout's unowned checklist edit is preserved; no main/Claude merge is included.
+
+Verification: 846 tests/133 isolated modules passed; 48 production-style source viewport cases at 100%/125% Qt scaling passed, including 1280×720, 1366×768 and 1920×1080. Schematics additionally rendered at 220–900 px. Independent review passed after optical-headroom and preset-precision regression fixes. Source-only results are not installer/native-DPI/physical hardware qualification. No additional product task remains in progress for this lane; future integration uses the feature branch and preserves Claude's separate fixes.
+
 ## 2026-12-21 America/Chicago — Codex: owner-requested documentation commit
 
 Owner requested committing the prepared shared handoff. Base `f4f1c68`; owned scope is the root handoff/instruction files, `docs/handoff/*`, the preserved Mobile directive, and README/agent-log indexes. Product source, datasets, binaries and Claude's unmerged candidate are excluded. The pre-existing `PROGRESS_CHECKLIST.md` suffix edit remains separate and unstaged. Verification for this delivery checks UTF-8, local document links, credentials, staged whitespace and exact documentation-only scope; the prior software test results remain tied to their recorded revisions.

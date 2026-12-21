@@ -11,7 +11,7 @@ class ToolRegistryTests(unittest.TestCase):
     def test_registry_has_unique_stable_routes_for_existing_content(self):
         ids = [record.record_id for record in self.records]
         self.assertEqual(len(ids), len(set(ids)))
-        self.assertEqual(len(self.records), 40)
+        self.assertEqual(len(self.records), 51)
         self.assertEqual(set(record.kind for record in self.records), {'calculator', 'inspector', 'planner', 'reference'})
         self.assertIn('calculator:fspl', ids)
         self.assertIn('inspector:subnet', ids)
@@ -30,6 +30,8 @@ class ToolRegistryTests(unittest.TestCase):
         self.assertIn('calculator:tcp_window_rate', ids)
         self.assertIn('calculator:latency_budget', ids)
         self.assertIn('calculator:battery_runtime', ids)
+        for key in ('rf_loss_stack', 'sinr_margin', 'doppler_shift', 'power_density', 'propagation_delay', 'optical_attenuator'):
+            self.assertIn('calculator:' + key, ids)
         self.assertIn('inspector:cell_channel', ids)
         self.assertIn('inspector:signal_guide', ids)
         self.assertEqual(CATEGORIES, ('RF', 'Cellular', 'Wi-Fi', 'Networking', 'Fiber & Power', 'References'))
@@ -50,7 +52,7 @@ class ToolRegistryTests(unittest.TestCase):
         self.assertIn('inspector:signal_guide', [record.record_id for record in search_registry(self.records, 'RSRP SINR')])
         self.assertTrue(any('RSRP' in record.description for record in search_registry(self.records, '', 'Cellular')))
         references = search_registry(self.records, '', 'References')
-        self.assertEqual(len(references), 11)
+        self.assertEqual(len(references), 16)
         self.assertTrue(all(record.kind == 'reference' for record in references))
 
     def test_whitespace_and_unknown_category_are_safe(self):

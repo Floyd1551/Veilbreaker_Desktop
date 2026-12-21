@@ -1,4 +1,5 @@
 """Original offline field notes; links provide optional primary-source background."""
+from .planning_references import REFERENCES as PLANNING_REFERENCES
 
 REFERENCES = (
     ('Cellular channel numbering', '''<h2>LTE EARFCN and NR ARFCN</h2>
@@ -74,4 +75,4 @@ REFERENCES = (
 <table border="1" cellpadding="6"><tr><th>Path element</th><th>Planning input</th><th>Field check</th></tr><tr><td>Fiber</td><td>Length × attenuation per distance at the wavelength</td><td>Use cable specification and test at the applicable wavelength.</td></tr><tr><td>Connector</td><td>Loss per mated pair</td><td>Inspect and clean; count connections along the full link.</td></tr><tr><td>Splice</td><td>Loss per splice</td><td>Use actual splice specifications and test results.</td></tr><tr><td>Transceiver</td><td>Worst-case transmit power, sensitivity and maximum input</td><td>Use the actual module and link specifications.</td></tr></table>
 <p><b>Limitations:</b> A calculated loss budget is not measured loss or proof of performance. Bend loss, contamination, mismatched launch conditions, measurement uncertainty and receiver overload can affect results. Do not apply one generic attenuation value to every fiber or wavelength. Follow the appropriate link standard and manufacturer instructions.</p>
 <p>Source: <a href="https://www.flukenetworks.com/knowledge-base/simplifiber-pro/loss-budget-calculation-simplifiber-pro">Fluke Networks, Fiber Optic Link Loss Budget Calculation (2014-03-03)</a>; reference checked 2026-10-30.</p>'''),
-)
+) + PLANNING_REFERENCES

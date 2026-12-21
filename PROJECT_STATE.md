@@ -2,6 +2,12 @@
 
 Snapshot: **2026-12-20, America/Chicago**. This document describes an inspected revision, not a continuously updated status service. Start with [HANDOFF.md](HANDOFF.md); consult [FEATURE_MATRIX.md](FEATURE_MATRIX.md) for source-linked capability detail and [validation/build evidence](docs/handoff/VALIDATION_AND_BUILD.md) for reproducible commands.
 
+## December 21 development follow-up
+
+At the owner's request to continue additional feature sets, Codex implemented the [field-planning Tools batch](docs/field-planning-tools.md) on isolated branch `codex/field-planning-tools-dec21`, based on the published handoff commit `90a4e7a`. It adds six calculators, five offline reference pages and snapshot-driven diagrams. Its catalog has 31 numeric calculators and 16 articles (51 discovery records). Preset reload now preserves saved numeric precision. Existing calculation, evidence and survey formats are unchanged.
+
+The original revision/version/qualification snapshot below remains historical. This increment does not update the installed 0.68 build, regenerate release artifacts, qualify hardware or integrate Claude's branch. Its implementation plan and verification record are in [the December 21 plan](docs/superpowers/plans/2026-12-21-field-planning-tools.md).
+
 ## Revision and working tree
 
 | Item | Verified state |

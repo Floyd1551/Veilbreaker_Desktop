@@ -2,6 +2,8 @@
 
 Audited on December 20, 2026 against branch **main** at **f4f1c68a759d44b13da1c9fc0478a7cf79b739e7**, Desktop **0.77.0rc1**. Its product source is identical to **9ce54e16cfed3dd9704f284e7947d674b5886929**; the additional main commit updates a Windows path assertion and documentation. Mobile source identifies itself as **0.8.39-dev**. This is an inventory of the inspected source, with separately identified qualification evidence. The repository state and fresh verification results are recorded in [PROJECT_STATE.md](PROJECT_STATE.md).
 
+**Development update, December 21:** the Tools section below includes the additive [field-planning batch](docs/field-planning-tools.md) on `codex/field-planning-tools-dec21`, based on `90a4e7a`. Other baseline and qualification statements retain their original scope. This is not a new installed release and does not include Claude's unmerged collector changes.
+
 ## How to read this inventory
 
 - **Implemented** means a usable code path exists in the inspected source. It does not establish physical qualification on every device or operating system.
@@ -107,14 +109,14 @@ The following counts were computed from the imported source catalogs during this
 
 | Inventory | Verified source count | Current scope |
 | --- | --- | --- |
-| RF numeric calculators | 17 | Three power conversions, wavelength, FSPL, EIRP, link budget/fade margin, Fresnel, Earth curvature, noise, cable loss, return loss, cascaded noise figure, VSWR, effective aperture, polarization mismatch and receiver sensitivity. |
-| Network/physical numeric calculators | 8 | MTU/MSS, TCP BDP, serialization delay, TCP window limit, latency budget, fiber budget, PoE budget and battery runtime. |
+| RF numeric calculators | 21 | Three power conversions, wavelength, FSPL, EIRP, link budget/fade margin, Fresnel, Earth curvature, noise, cable loss, return loss, cascaded noise figure, VSWR, effective aperture, polarization mismatch, receiver sensitivity, passive loss stack, SNR/SINR margin, one-way Doppler and far-field power density. |
+| Network/physical numeric calculators | 10 | MTU/MSS, TCP BDP, serialization delay, TCP window limit, latency budget, fiber budget, PoE budget, battery runtime, cable propagation delay and optical attenuator window. |
 | Inspectors | 3 | IPv4/IPv6 subnet; LTE/NR ARFCN; cellular signal interpretation. |
 | Planner/visual inspector | 1 | Nominal Wi-Fi channel overlap. |
-| Offline reference articles | 11 | Cellular numbering; RF power; RSSI/RSRP/RSRQ/SINR; propagation/materials; survey/AP/DAS identity; IP charts; DHCP/DNS/MTU; receiver noise; Ethernet frame/wire time; PoE; optical loss. |
-| Global discovery records | 40 | 25 numeric calculators + 3 inspectors + 1 planner + 11 references. |
+| Offline reference articles | 16 | Original 11 topics plus passive losses/splitters, additive noise/SINR, Doppler/far-field density, propagation versus serialization, and optical receiver/attenuator windows. |
+| Global discovery records | 51 | 31 numeric calculators + 3 inspectors + 1 planner + 16 references. |
 
-Sources: [combined tool catalog](src/veilbreaker/field_tools.py), [RF calculators](src/veilbreaker/rf_tools.py), [engineering calculators](src/veilbreaker/engineering_tools.py), [registry](src/veilbreaker/tool_registry.py), [reference articles](src/veilbreaker/toolbox_reference.py).
+Sources: [combined tool catalog](src/veilbreaker/field_tools.py), [RF calculators](src/veilbreaker/rf_tools.py), [engineering calculators](src/veilbreaker/engineering_tools.py), [field-planning calculators](src/veilbreaker/planning_tools.py), [registry](src/veilbreaker/tool_registry.py), [reference articles](src/veilbreaker/toolbox_reference.py), [new practical notes](src/veilbreaker/planning_references.py).
 
 | Supporting feature | Actual status | Source and coverage |
 | --- | --- | --- |
@@ -122,6 +124,7 @@ Sources: [combined tool catalog](src/veilbreaker/field_tools.py), [RF calculator
 | Multiple open calculators/references | **Implemented.** Independent tabs retain in-session work, reopen existing entries and support closing independently. Discovery/filter changes preserve open calculations. | [Toolbox](src/veilbreaker/toolbox_ui.py), [UI tests](tests/test_visual_toolbox.py) |
 | Calculation snapshots and presets | **Implemented.** Validated numeric calculation output, method/limitations, copy and file export; reusable input presets. Saved inputs and finished calculation evidence have different schemas/meaning. | [Calculator UI](src/veilbreaker/rf_tools_ui.py), [presets](src/veilbreaker/tool_presets.py), [tests](tests/test_tool_presets.py), [accuracy tests](tests/test_rf_accuracy.py) |
 | Visual calculation output | **Implemented for selected tools.** Fresnel/curvature and engineering schematics follow calculation inputs. A schematic is not measured terrain or a propagation simulation. | [RF diagrams](src/veilbreaker/rf_diagrams.py), [engineering diagrams](src/veilbreaker/engineering_diagrams.py), [tests](tests/test_rf_tools_ui.py), [engineering tests](tests/test_engineering_tools.py) |
+| Field-planning batch | **Implemented on the development branch.** Six additive tools, five reference pages, responsive snapshot-driven schematics and existing preset/export/survey attachment support. Optical infeasibility and SINR shortfall remain explicit; saved preset numbers reload without six-digit rounding. | [Guide](docs/field-planning-tools.md), [new diagrams](src/veilbreaker/planning_diagrams.py), [numerical tests](tests/test_planning_tools.py), [workflow tests](tests/test_planning_workbench_ui.py) |
 | Tool chaining | **Partial.** Explicit FSPL-to-link-budget handoff preserves the original inputs and limitations. General arbitrary tool pipelines are future work. | [Handoff](src/veilbreaker/tool_handoff.py), [tests](tests/test_tool_handoff.py), [attachment validation](src/veilbreaker/survey_calculations.py) |
 | Comprehensive engineering workbench | **Partial.** The catalog above is implemented. The user's larger 50-tool/50-reference inventory and the WLAN Pros research inventory are broader targets, not delivered Desktop parity. | [Direction](docs/planning/FIELD_WORKSTATION_DIRECTION.md), [inventory](docs/planning/WLANPROS_FEATURE_INVENTORY.md) |
 
@@ -176,7 +179,7 @@ Sources for historical bounds: [original verification](docs/VERIFICATION.md), [p
 | Complete terrain/no-data preparation | Batches and sparse 11/21/41 grids exist. Full/dense no-data assurance and qualified nationwide area preparation remain incomplete. | [Area sampler](src/veilbreaker/terrain_area_sample.py), [regional guide](docs/regional-data-packs.md) |
 | Guarded estimated heat maps | Measured-point coloring and walk journals exist. No production interpolation surface was located. Required future guards include compatible identity/source/metric/band/channel/floor, sufficient samples/density, distance limits and a distinct Estimated surface display. | [Approved direction](docs/planning/FIELD_WORKSTATION_DIRECTION.md) |
 | Full environmental context | Observations, edit history, photos and calculation attachments exist. Independent obstacle positions/dimensions/conditions, richer floor annotations and defensible obstacle models remain partial. | [Observations guide](docs/survey-observations.md), [1.0 requirements](docs/planning/V1_FIELD_PLATFORM.md) |
-| Complete engineering catalog | Desktop has 25 numeric calculators and 11 articles; Mobile has its separate larger catalog. The full requested Desktop 50-tool/50-reference list and WLAN Pros inventory are not fully implemented. | [Direction](docs/planning/FIELD_WORKSTATION_DIRECTION.md), [research inventory](docs/planning/WLANPROS_FEATURE_INVENTORY.md) |
+| Complete engineering catalog | This development branch has 31 numeric calculators and 16 articles; Mobile has its separate larger catalog. The full requested Desktop 50-tool/50-reference list and WLAN Pros inventory are not fully implemented. | [Direction](docs/planning/FIELD_WORKSTATION_DIRECTION.md), [research inventory](docs/planning/WLANPROS_FEATURE_INVENTORY.md) |
 | General tool integration/equipment library | Presets, saved output, FSPL handoff and survey attachments exist. General investigation attachments/chaining and editable equipment/component libraries remain future work. | [Direction](docs/planning/FIELD_WORKSTATION_DIRECTION.md) |
 | Global search and explanations | Ctrl+K handles existing workspaces/configuration/tools/references; local cellular explanations exist. Searching all investigations/surveys, generic explain-this-value and broad correlation plots remain incomplete. | [Palette](src/veilbreaker/command_palette.py), [direction](docs/planning/FIELD_WORKSTATION_DIRECTION.md) |
 | Guided field templates | Survey queue templates and next-point guidance exist. Full domain-specific DAS acceptance/PTP commissioning/branch outage playbooks remain a broader future scope. | [Survey templates](src/veilbreaker/survey_templates.py), [direction](docs/planning/FIELD_WORKSTATION_DIRECTION.md) |
@@ -196,7 +199,7 @@ The following older statements are superseded by the current source inventory. T
 | Environmental observations and calculation attachments are unchecked there. | Implemented with bounded records, photos/journals and supported calculator attachments. |
 | Batch terrain preparation/contextual Evidence remain incomplete there. | Reviewed sequential terrain batches and row context menus are implemented; physical qualification remains separate. |
 | Manual placement guide says metric coloring is future work. | Geographic and floor-plan measured-value coloring is implemented. |
-| Early Tools descriptions list only six articles/no presets or chaining. | Current Desktop registry has 11 articles, input presets, independent tabs and explicit FSPL handoff. |
+| Early Tools descriptions list only six articles/no presets or chaining. | This development branch has 16 articles, input presets, independent tabs and explicit FSPL handoff. The original audited main had 11 articles. |
 | Early README/VERIFICATION passages describe five pages, Tools & readiness and Linux not yet run. | Current seven-workspace labels and later source/CI records supersede those historical UI/version claims. Fresh platform qualification still requires its own evidence. |
 | Mobile README heading identifies 0.8.30. | Current Gradle source is 0.8.39-dev; current artifact/envelope distinction is documented above. |
 
