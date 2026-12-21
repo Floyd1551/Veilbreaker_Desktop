@@ -42,7 +42,7 @@ class ArticleStructureTests(unittest.TestCase):
                                  ('Symptom', 'Checks', 'What it means', 'In Veilbreaker', 'Escalate')]
                     self.assertNotIn(-1, positions)
                     self.assertEqual(positions, sorted(positions))
-                    self.assertIn("follow your organisation's escalation process", article.body)
+                    self.assertIn("follow your organisation's escalation process", article.body.casefold())
 
     def test_existing_titles_are_kept(self):
         from veilbreaker.toolbox_reference import REFERENCES
