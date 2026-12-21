@@ -108,5 +108,77 @@ class SweepChartTests(unittest.TestCase):
                 self.assertIn(format(chart['marker'][1], '.4g'), chart['summary'])
 
 
+class StepLayoutScaleChartTests(unittest.TestCase):
+    def test_step_charts_end_at_calculator_output(self):
+        eirp = snapshot('eirp')
+        chart = chart_data(eirp)
+        self.assertEqual(chart['kind'], 'steps')
+        self.assertEqual([step[0] for step in chart['steps']], ['TX power', 'TX antenna gain', 'TX feed loss'])
+        self.assertEqual(chart['steps'][-1][2], eirp['outputs']['EIRP (dBm)'])
+        self.assertEqual(chart['final'], eirp['outputs']['EIRP (dBm)'])
+        budget = snapshot('link_budget')
+        chart = chart_data(budget)
+        self.assertEqual(len(chart['steps']), 7)
+        self.assertEqual(chart['steps'][-1][2], budget['outputs']['Estimated received power (dBm)'])
+        for previous, step in zip(chart['steps'], chart['steps'][1:]):
+            self.assertTrue(math.isclose(step[2], previous[2] + step[1], abs_tol=1e-9))
+        latency = snapshot('latency_budget')
+        chart = chart_data(latency)
+        self.assertEqual(chart['kind'], 'stack')
+        self.assertEqual(len(chart['segments']), 5)
+        self.assertEqual(chart['total'], latency['outputs']['One-way budget (ms)'])
+        mtu = snapshot('mtu_mss', encapsulation=8)
+        chart = chart_data(mtu)
+        self.assertEqual(chart['kind'], 'layout')
+        self.assertEqual([segment[0] for segment in chart['segments']],
+                         ['Encapsulation', 'IP header', 'TCP header', 'TCP payload (MSS)'])
+        self.assertEqual(chart['total'], mtu['inputs']['mtu'])
+        self.assertEqual(sum(segment[1] for segment in chart['segments']), mtu['inputs']['mtu'])
+        self.assertEqual(chart['segments'][-1][1], mtu['outputs']['TCP MSS (bytes)'])
+
+    def test_link_budget_shortfall(self):
+        chart = chart_data(snapshot('link_budget', sensitivity=-40))
+        self.assertTrue(chart['shortfall'])
+        self.assertEqual(chart['reference'], -40)
+        self.assertEqual(chart['reference_label'], 'Receiver sensitivity')
+        self.assertFalse(chart_data(snapshot('link_budget'))['shortfall'])
+        self.assertIsNone(chart_data(snapshot('eirp'))['reference'])
+
+    def test_power_scale_marker(self):
+        chart = chart_data(snapshot('power_w', power=1))
+        self.assertEqual(chart['kind'], 'scale')
+        self.assertEqual(chart['marker'], 30.0)
+        self.assertEqual(chart['unit_marks'], [('1 pW', -90), ('1 nW', -60), ('1 µW', -30), ('1 mW', 0), ('1 W', 30), ('1 kW', 60)])
+        for tool_id, value in (('power_mw', 1e-30), ('power_dbm', -300), ('power_dbm', 100), ('power_w', 1e7)):
+            with self.subTest(tool=tool_id, power=value):
+                chart = chart_data(snapshot(tool_id, power=value))
+                self.assertTrue(math.isfinite(chart['marker']))
+                self.assertIn(format(chart['marker'], '.4g'), chart['summary'])
+
+    def test_wavelength_band(self):
+        result = snapshot('wavelength', frequency=2400)
+        chart = chart_data(result)
+        self.assertEqual(chart['kind'], 'scale')
+        self.assertEqual(chart['marker'], 2400)
+        self.assertIn('UHF', chart['marker_label'])
+        self.assertIn('VHF', chart_data(snapshot('wavelength', frequency=146))['marker_label'])
+        self.assertIn('VHF', chart_data(snapshot('wavelength', frequency=300))['marker_label'])
+        quarter = format(result['outputs']['Quarter wavelength (m)'], '.3g')
+        self.assertEqual(quarter, '0.0312')
+        self.assertTrue(any(quarter in note for note in chart['annotations']))
+        self.assertEqual([mark[0] for mark in chart['unit_marks']][:2], ['3 kHz', '30 kHz'])
+        for frequency in (0.001, 1_000_000):
+            self.assertTrue(math.isfinite(chart_data(snapshot('wavelength', frequency=frequency))['marker']))
+
+    def test_every_chart_has_notice_and_summary(self):
+        for tool in field_tools.TOOLS:
+            with self.subTest(tool=tool.key):
+                chart = chart_data(snapshot(tool.key))
+                if chart is not None:
+                    self.assertEqual(chart['notice'], NOTICE)
+                    self.assertTrue(chart['summary'])
+                    self.assertTrue(chart['title'])
+
+
 if __name__ == '__main__':
     unittest.main()
