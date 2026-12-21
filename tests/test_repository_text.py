@@ -22,6 +22,16 @@ class RepositoryTextTests(unittest.TestCase):
         self.assertGreater(checked, 100)
         self.assertEqual(invalid, [])
 
+    def test_application_text_has_no_double_encoding(self):
+        # UTF-8 read as Windows-1252, e.g. an em dash shown as "\u00e2\u20ac\u201d".
+        markers = ('\u00e2\u20ac', '\u00c3\u00a2', '\u00c3\u00a9', '\u00c2\u00b0')
+        found = []
+        for path in (ROOT / 'src').rglob('*.py'):
+            for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
+                if any(marker in line for marker in markers):
+                    found.append(f'{path.relative_to(ROOT)}:{number}')
+        self.assertEqual(found, [])
+
 
 if __name__ == '__main__':
     unittest.main()

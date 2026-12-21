@@ -78,7 +78,7 @@ def prepare_live_input(envelope):
             notes.append(f"Phone cell {index} {name}: {stats['min']} to {stats['max']} {stats['unit']}; first-to-last change {stats['change']}.")
     engine = core.ProfessionalVeilbreakerEngine()
     for index, selected in enumerate(cells.values(), 1):
-        notes.extend('Phone cell ' + str(index) + ': ' + f.title + ' â€” ' + f.observation for f in engine.analyze(selected['metrics']).findings)
+        notes.extend('Phone cell ' + str(index) + ': ' + f.title + ' — ' + f.observation for f in engine.analyze(selected['metrics']).findings)
     if not cells and not location_only: notes.append('No registered LTE/NR cell was available for RF assessment.')
     if location_only: notes.append('Location-only input; cellular measurements were not requested.')
     return {'metrics': {'android_source': 'usb_live', 'observation_count': summary['observations'], 'registered_cell_count': len(cells)},
