@@ -22,6 +22,57 @@ class SpatialUITests(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
+    def test_dialog_fits_720_pixel_screen_with_production_style(self):
+        """The production stylesheet, not the unstyled default, determines the real layout."""
+        from veilbreaker.gui import STYLE
+        previous_sheet, previous_style = self.app.styleSheet(), self.app.style().name()
+        self.app.setStyle('Fusion')
+        self.app.setStyleSheet(STYLE)
+        try:
+            with tempfile.TemporaryDirectory() as folder:
+                cfg = AppConfig(data_dir=folder)
+                made = create_survey(cfg, 'Indoor', [{'label': 'Lobby'}, {'label': 'Hall'}])
+                path = made['survey_path']
+                image = QImage(200, 100, QImage.Format.Format_RGB32)
+                image.fill(QColor('white'))
+                source = Path(folder) / 'floor.png'
+                image.save(str(source))
+                floor = import_floor(cfg, path, source, 'Floor 1')
+                for step in made['survey']['steps']:
+                    save_placement(cfg, path, step['run_id'], {'kind': 'floor', 'floor_id': floor, 'x': .25, 'y': .5})
+                session = copy.deepcopy(made['survey'])
+                for step, value in zip(session['steps'], (-110, -80)):
+                    step['metrics'] = {'rsrp': value}
+                with patch('veilbreaker.survey_spatial_ui.read_session', return_value=session):
+                    dialog = SpatialDialog(None, cfg, path)
+                try:
+                    dialog.metric_selector.setCurrentIndex(dialog.metric_selector.findData('rsrp'))
+                    dialog.surface.setCurrentIndex(dialog.surface.findData(floor))
+                    dialog.cell_row.show()
+                    dialog.integrity_warning.setText('Mobile evidence unavailable or invalid. ' * 4)
+                    dialog.resize(900, 680)
+                    dialog.show()
+                    QTest.qWait(30)
+                    self.assertLessEqual(dialog.minimumSizeHint().height(), 720)
+                    self.assertLessEqual(dialog.height(), 720)
+                    self.assertGreaterEqual(dialog.canvas.height(), 280)
+                    for button in (dialog.save_button, dialog.clear_button):
+                        self.assertTrue(button.isVisible())
+                        bottom = button.mapTo(dialog, button.rect().bottomLeft()).y()
+                        self.assertLessEqual(bottom, dialog.height())
+                    for control in (dialog.point, dialog.surface, dialog.metric_selector, dialog.cell_selector,
+                                    dialog.source_filter, dialog.calibrate_button):
+                        dialog.controls_scroll.ensureWidgetVisible(control)
+                        QTest.qWait(5)
+                        viewport = dialog.controls_scroll.viewport()
+                        top_left = control.mapTo(viewport, control.rect().topLeft())
+                        self.assertTrue(viewport.rect().contains(top_left), control.accessibleName() or control.text())
+                finally:
+                    dialog.close()
+        finally:
+            self.app.setStyleSheet(previous_sheet)
+            self.app.setStyle(previous_style)
+
     def test_refresh_revalidates_sources_and_preserves_healthy_point_selection(self):
         from veilbreaker.survey_mobile_evidence import attach_mobile_survey
         with tempfile.TemporaryDirectory() as folder:
