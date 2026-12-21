@@ -18,6 +18,9 @@ from .widgets import FlowLayout
 
 
 class ToolboxPage(QWidget):
+    # Browse plus six built-in tools; tabs opened from cards follow and can be closed.
+    PINNED_TAB_COUNT = 7
+
     def __init__(self, parent=None):
         super().__init__(parent)
         layout = QVBoxLayout(self)
@@ -47,33 +50,36 @@ class ToolboxPage(QWidget):
         self.clear_filters_button.clicked.connect(self.clear_discovery_filters)
         filters.addWidget(self.clear_filters_button)
         layout.addLayout(filters)
-        self.result_count = QLabel()
-        layout.addWidget(self.result_count)
-        self.discovery = QScrollArea()
-        self.discovery.setWidgetResizable(True)
-        self.discovery.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.discovery.setMinimumHeight(170)
-        self.discovery.setMaximumHeight(260)
-        self.discovery_widget = QWidget()
-        self.discovery_layout = FlowLayout(self.discovery_widget)
-        self.discovery.setWidget(self.discovery_widget)
-        layout.addWidget(self.discovery)
-        self.empty_state = QLabel('No matching tools or references. Try a broader term or choose All categories.')
-        self.empty_state.setWordWrap(True)
-        layout.addWidget(self.empty_state)
-        self.result_cards = []
         self.workspace_tabs = QTabWidget()
         self.workspace_tabs.setAccessibleName('Open Tools workspace tabs')
         self.workspace_tabs.setTabsClosable(True)
         self.workspace_tabs.setElideMode(Qt.TextElideMode.ElideRight)
         self.workspace_tabs.setUsesScrollButtons(True)
-        layout.addWidget(self.workspace_tabs)
-        self.tabs = QTabWidget(self.workspace_tabs)
+        layout.addWidget(self.workspace_tabs, 1)
+        self.browse = QWidget()
+        browse_layout = QVBoxLayout(self.browse)
+        browse_layout.setContentsMargins(0, 10, 0, 0)
+        self.result_count = QLabel()
+        browse_layout.addWidget(self.result_count)
+        self.discovery = QScrollArea()
+        self.discovery.setWidgetResizable(True)
+        self.discovery.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.discovery.setMinimumHeight(170)
+        self.discovery_widget = QWidget()
+        self.discovery_layout = FlowLayout(self.discovery_widget)
+        self.discovery.setWidget(self.discovery_widget)
+        browse_layout.addWidget(self.discovery, 1)
+        self.empty_state = QLabel('No matching tools or references. Try a broader term or choose All categories.')
+        self.empty_state.setWordWrap(True)
+        browse_layout.addWidget(self.empty_state)
+        self.result_cards = []
+        self.workspace_tabs.addTab(self.browse, 'Browse')
         self.opened_tabs = {}
         self.calculators = RFToolsDialog(self, embedded=True, preset_path=self.preset_path)
         self.calculators.handoff_requested.connect(self.open_link_budget_from_fspl)
-        self.tabs.addTab(self.calculators, 'Calculators')
+        self.workspace_tabs.addTab(self.calculators, 'Calculators')
         network = QWidget()
+        self.network_panel = network
         form = QVBoxLayout(network)
         title = QLabel('IPv4 / IPv6 subnet inspector')
         title.setObjectName('section')
@@ -95,14 +101,15 @@ class ToolboxPage(QWidget):
         self.copy_subnet.clicked.connect(lambda: QApplication.clipboard().setText(self.subnet_output.toPlainText()))
         form.addWidget(self.copy_subnet)
         self.address.textChanged.connect(self.clear_subnet)
-        self.tabs.addTab(network, 'Networking')
+        self.workspace_tabs.addTab(network, 'Networking')
         self.wifi_planner = WifiChannelsPanel(self)
-        self.tabs.addTab(self.wifi_planner, 'Wi-Fi channels')
+        self.workspace_tabs.addTab(self.wifi_planner, 'Wi-Fi channels')
         self.cell_channel = CellChannelPanel(self)
-        self.tabs.addTab(self.cell_channel, 'Cellular channels')
+        self.workspace_tabs.addTab(self.cell_channel, 'Cellular channels')
         self.signal_guide = CellSignalPanel(self)
-        self.tabs.addTab(self.signal_guide, 'Signal guide')
+        self.workspace_tabs.addTab(self.signal_guide, 'Signal guide')
         reference = QWidget()
+        self.reference_panel = reference
         ref_layout = QVBoxLayout(reference)
         self.reference_search = QLineEdit()
         self.reference_search.setPlaceholderText('Search RF, wireless or networking references…')
@@ -121,10 +128,10 @@ class ToolboxPage(QWidget):
         ref_layout.addWidget(footer)
         self.reference_list.currentIndexChanged.connect(self.show_reference)
         self.reference_search.textChanged.connect(self.filter_references)
-        self.tabs.addTab(reference, 'References && charts')
-        self.workspace_tabs.addTab(self.tabs, 'Browse tools')
-        self.workspace_tabs.tabBar().setTabButton(0, QTabBar.ButtonPosition.LeftSide, None)
-        self.workspace_tabs.tabBar().setTabButton(0, QTabBar.ButtonPosition.RightSide, None)
+        self.workspace_tabs.addTab(reference, 'References && charts')
+        for index in range(self.PINNED_TAB_COUNT):
+            self.workspace_tabs.tabBar().setTabButton(index, QTabBar.ButtonPosition.LeftSide, None)
+            self.workspace_tabs.tabBar().setTabButton(index, QTabBar.ButtonPosition.RightSide, None)
         self.workspace_tabs.tabCloseRequested.connect(self.close_workspace_tab)
         self.workspace_tabs.currentChanged.connect(self._workspace_tab_changed)
         self.filter_references('')
@@ -135,10 +142,7 @@ class ToolboxPage(QWidget):
         self.refresh_discovery()
 
     def _workspace_tab_changed(self, index):
-        browsing = index == 0
-        self.result_count.setVisible(browsing)
-        self.discovery.setVisible(browsing)
-        self.empty_state.setVisible(browsing and not self.result_cards)
+        self.empty_state.setVisible(not self.result_cards)
 
     def _show_browse_for_search(self, *_):
         if self.workspace_tabs.currentIndex() != 0:
@@ -165,7 +169,7 @@ class ToolboxPage(QWidget):
         scope = '' if category == 'All' else f' · {category}'
         self.result_count.setText(f'{len(matches)} result' + ('' if len(matches) == 1 else 's') + scope)
         self.clear_filters_button.setEnabled(bool(self.global_search.text()) or category != 'All')
-        self.empty_state.setVisible(not matches and self.workspace_tabs.currentIndex() == 0)
+        self.empty_state.setVisible(not matches)
         self.discovery_widget.updateGeometry()
 
     def open_record_tab(self, record_id):
@@ -219,7 +223,7 @@ class ToolboxPage(QWidget):
         return True
 
     def close_workspace_tab(self, index):
-        if index <= 0 or index >= self.workspace_tabs.count():
+        if index < self.PINNED_TAB_COUNT or index >= self.workspace_tabs.count():
             return
         widget = self.workspace_tabs.widget(index)
         self.opened_tabs = {key: value for key, value in self.opened_tabs.items() if value is not widget}
@@ -230,27 +234,26 @@ class ToolboxPage(QWidget):
         record = next((record for record in self.records if record.record_id == record_id), None)
         if record is None:
             return
-        self.workspace_tabs.setCurrentIndex(0)
         if record.kind == 'calculator':
-            self.tabs.setCurrentIndex(0)
+            self.workspace_tabs.setCurrentWidget(self.calculators)
             self.calculators.search.clear()
             index = self.calculators.selector.findData(record.target_id)
             if index >= 0:
                 self.calculators.selector.setCurrentIndex(index)
         elif record.kind == 'inspector':
             if record.target_id == 'cell_channel':
-                self.tabs.setCurrentWidget(self.cell_channel)
+                self.workspace_tabs.setCurrentWidget(self.cell_channel)
                 self.cell_channel.channel.setFocus()
             elif record.target_id == 'signal_guide':
-                self.tabs.setCurrentWidget(self.signal_guide)
+                self.workspace_tabs.setCurrentWidget(self.signal_guide)
                 self.signal_guide.inputs['rsrp'].setFocus()
             else:
-                self.tabs.setCurrentIndex(1)
+                self.workspace_tabs.setCurrentWidget(self.network_panel)
                 self.address.setFocus()
         elif record.kind == 'planner':
-            self.tabs.setCurrentWidget(self.wifi_planner)
+            self.workspace_tabs.setCurrentWidget(self.wifi_planner)
         elif record.kind == 'reference':
-            self.tabs.setCurrentIndex(5)
+            self.workspace_tabs.setCurrentWidget(self.reference_panel)
             self.reference_search.clear()
             index = self.reference_list.findText(record.target_id)
             if index >= 0:

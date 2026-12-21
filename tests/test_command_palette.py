@@ -43,7 +43,7 @@ class CommandPaletteTests(unittest.TestCase):
         self.assertIn('channel', item.text().lower())
         self.palette.activate_current()
         self.assertEqual(self.window.nav.currentRow(), 5)
-        self.assertIs(self.window.toolbox_page.tabs.currentWidget(), self.window.toolbox_page.cell_channel)
+        self.assertIs(self.window.toolbox_page.workspace_tabs.currentWidget(), self.window.toolbox_page.cell_channel)
         self.assertIsNone(self.window.process)
 
     def test_no_matches_cannot_run_or_change_workspace(self):
