@@ -349,6 +349,10 @@ class MainWindow(QMainWindow):
             compact = self.width() < 1050
             self.sidebar.setVisible(not compact)
             self.compact_navigation.setVisible(compact)
+            for name in ("tabs", "configuration_tabs"):
+                navigator = getattr(self, name, None)
+                if hasattr(navigator, "set_compact"):
+                    navigator.set_compact(compact)
 
     def focus_search(self):
         if self.current_workspace() == "Investigate":

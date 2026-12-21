@@ -131,5 +131,32 @@ class SectionNavigatorTests(unittest.TestCase):
         self.assertLessEqual(self.nav.section_list.width(), 184)
 
 
+    def test_compact_mode_swaps_the_list_for_a_picker_with_every_section(self):
+        self.nav.set_compact(True)
+        QTest.qWait(20)
+        picker = self.nav.section_picker
+        self.assertFalse(self.nav.section_list.isVisible())
+        self.assertTrue(picker.isVisible())
+        self.assertTrue(picker.accessibleName())
+        self.assertEqual([picker.itemText(i) for i in range(picker.count())], ['A', 'One', 'Two', 'B', 'Three'])
+        headings = [i for i in range(picker.count()) if not picker.model().item(i).isEnabled()]
+        self.assertEqual([picker.itemText(i) for i in headings], ['A', 'B'])
+        picker.setCurrentIndex(4)
+        self.assertIs(self.nav.currentWidget(), self.panels[2])
+        self.assertEqual(self.emitted[-1], 2)
+        self.nav.setCurrentIndex(1)
+        self.assertEqual(picker.currentText(), 'Two')
+        self.nav.set_compact(False)
+        QTest.qWait(20)
+        self.assertTrue(self.nav.section_list.isVisible())
+        self.assertFalse(picker.isVisible())
+
+    def test_picker_follows_removed_sections(self):
+        self.nav.removeTab(0)
+        picker = self.nav.section_picker
+        self.assertEqual([picker.itemText(i) for i in range(picker.count())], ['A', 'Two', 'B', 'Three'])
+        self.assertEqual(picker.currentText(), 'Two')
+
+
 if __name__ == '__main__':
     unittest.main()
