@@ -4,7 +4,7 @@ import json
 import math
 from copy import deepcopy
 from pathlib import Path
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
     QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QScrollArea,
@@ -300,6 +300,22 @@ class RFToolsDialog(QDialog):
         self.handoff_button.setVisible(self.selector.currentData() == 'fspl')
         self.status.setText('Enter values and choose Calculate.' if self.inputs else '')
 
+    def _reveal_result(self):
+        """Scroll each enclosing scroll area (the page's too, in short windows) to the result.
+
+        ensureWidgetVisible() aims at a text widget's cursor rectangle, which is
+        already in view when only the result's first line shows, so scroll to
+        the whole widget rectangle instead.
+        """
+        parent = self.output_area.parentWidget()
+        while parent is not None:
+            content = parent.widget() if isinstance(parent, QScrollArea) else None
+            if content is not None and content.isAncestorOf(self.result):
+                top = self.result.mapTo(content, QPoint(0, 0)).y()
+                half = min(self.result.height(), parent.viewport().height()) // 2
+                parent.ensureVisible(0, top + half, 0, half)
+            parent = parent.parentWidget()
+
     def run_calculation(self):
         self.invalidate()
         if not self.selector.currentData():
@@ -316,6 +332,7 @@ class RFToolsDialog(QDialog):
         self.flow_diagram.set_snapshot(self.snapshot)
         self.chart.set_snapshot(self.snapshot)
         self.output_area.verticalScrollBar().setValue(0)
+        self._reveal_result()
         self.copy_button.setEnabled(True)
         self.save_button.setEnabled(True)
         self.handoff_button.setEnabled(self.snapshot['tool_id'] == 'fspl')

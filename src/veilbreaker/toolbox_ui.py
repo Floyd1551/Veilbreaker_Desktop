@@ -89,7 +89,8 @@ class ToolboxPage(QWidget):
         self.workspace_tabs = QTabWidget()
         self.workspace_tabs.setAccessibleName('Open Tools workspace tabs')
         self.workspace_tabs.setTabsClosable(True)
-        self.workspace_tabs.setElideMode(Qt.TextElideMode.ElideRight)
+        # Keep labels whole; a full bar scrolls rather than cutting every label short.
+        self.workspace_tabs.setElideMode(Qt.TextElideMode.ElideNone)
         self.workspace_tabs.setUsesScrollButtons(True)
         browser.addWidget(self.workspace_tabs, 1)
         self.browse = QWidget()
