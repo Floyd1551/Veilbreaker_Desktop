@@ -52,7 +52,7 @@ class OverviewWorkspace(QWidget):
         super().__init__()
         self.window = window
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(24, 20, 24, 24)
+        outer.setContentsMargins(28, 24, 28, 22)
         outer.setSpacing(12)
 
         header = QHBoxLayout()
@@ -159,8 +159,12 @@ class OverviewWorkspace(QWidget):
         recent_box.addWidget(self.recent)
         outer.addWidget(recent)
 
-        window.overview_status = _label('', 'muted')
-        outer.addWidget(window.overview_status)
+        from .gui import path_field
+        location = QHBoxLayout()
+        location.addWidget(_label('Saved evidence', 'muted'))
+        window.overview_status = path_field('', 'Saved evidence folder')
+        location.addWidget(window.overview_status, 1)
+        outer.addLayout(location)
         outer.addWidget(_label('Hardware readiness and current connection state require an explicit check. Hypothesis rankings are not calibrated probabilities.', 'muted'))
         outer.addStretch(1)
         self.update_task(False)

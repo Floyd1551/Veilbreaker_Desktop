@@ -84,6 +84,22 @@ QProgressBar { background: #18283b; border: none; border-radius: 3px; height: 5p
 QProgressBar::chunk { background: #65dbe7; }
 QScrollArea { border: none; }
 QStatusBar { background: #0b111b; color: #a1b4c7; }
+QMenuBar { background: #080f15; color: #b4c6d0; border-bottom: 1px solid #263944; padding: 2px 6px; }
+QMenuBar::item { background: transparent; padding: 4px 10px; border-radius: 4px; }
+QMenuBar::item:selected { background: #12404c; color: #8debf2; }
+QMenu { background: #121e27; border: 1px solid #304653; padding: 4px; }
+QMenu::item { padding: 6px 24px 6px 12px; border-radius: 4px; }
+QMenu::item:selected { background: #12404c; color: #8debf2; }
+QMenu::separator { height: 1px; background: #263944; margin: 4px 8px; }
+QScrollBar:vertical { background: #080f15; width: 10px; margin: 0; border: none; }
+QScrollBar:horizontal { background: #080f15; height: 10px; margin: 0; border: none; }
+QScrollBar::handle:vertical { background: #304653; min-height: 28px; border-radius: 5px; margin: 2px; }
+QScrollBar::handle:horizontal { background: #304653; min-width: 28px; border-radius: 5px; margin: 2px; }
+QScrollBar::handle:hover { background: #65dbe7; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; border: none; background: none; }
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; border: none; background: none; }
+QScrollBar::add-page, QScrollBar::sub-page { background: none; }
+QLineEdit#pathField { background: #0f1820; color: #c8dce5; border-color: #263944; }
 """.replace("ASSET_ROOT", (Path(__file__).parent / "assets").as_posix())
 
 
@@ -97,6 +113,22 @@ def label(text, name=None):
 
 # Sidebar workspaces in display order. Navigate by name with MainWindow.show_workspace.
 WORKSPACES = ("Overview", "Investigate", "Evidence", "Surveys", "Configuration", "Tools", "Settings")
+
+
+def path_field(value, accessible_name):
+    """Read-only, selectable file-system location; the full path stays in the tooltip."""
+    field = QLineEdit()
+    field.setObjectName("pathField")
+    field.setReadOnly(True)
+    field.setAccessibleName(accessible_name)
+    set_path(field, value)
+    return field
+
+
+def set_path(field, value):
+    field.setText(str(value))
+    field.setToolTip(str(value))
+    field.setCursorPosition(0)
 
 
 def button(text, callback, primary=False):
@@ -695,14 +727,16 @@ class MainWindow(QMainWindow):
         for title, action in [("Check readiness", "doctor"), ("List serial ports", "ports"),
                               ("Modem driver matrix", "drivers"), ("Engine self-test", "selftest")]:
             actions.addWidget(button(title, lambda checked=False, a=action: self.start_job(a)))
+        actions.addWidget(button("Check selected diagnostic prerequisites", self.check_selected_readiness))
         readiness_layout.addLayout(actions)
-        readiness_layout.addWidget(button("Check selected diagnostic prerequisites", self.check_selected_readiness))
         self.readiness_caption = label("No selected-test check yet. Results are snapshots; recheck after changing settings or devices.", "muted")
         readiness_layout.addWidget(self.readiness_caption)
         self.readiness_table = table(["Prerequisite", "State", "Details / next action"])
         self.readiness_table.setMinimumHeight(200)
         readiness_layout.addWidget(self.readiness_table)
-        readiness_layout.addWidget(button("Open settings", lambda: self.show_workspace("Settings")))
+        readiness_followup = FlowLayout()
+        readiness_followup.addWidget(button("Open settings", lambda: self.show_workspace("Settings")))
+        readiness_layout.addLayout(readiness_followup)
         self.configuration_tabs.addTab(readiness, "Readiness")
         offline = QWidget()
         offline_layout = QVBoxLayout(offline)
@@ -715,7 +749,9 @@ class MainWindow(QMainWindow):
         self.tool_output.setReadOnly(True)
         self.tool_output.setPlaceholderText("Choose a check above. Missing optional hardware does not prevent offline analysis.")
         layout.addWidget(self.tool_output, 1)
-        layout.addWidget(button("Cancel running task", self.cancel_task))
+        output_actions = FlowLayout()
+        output_actions.addWidget(button("Cancel running task", self.cancel_task))
+        layout.addLayout(output_actions)
         self.add_scroll_page(widget)
 
     def build_toolbox(self):
@@ -740,10 +776,16 @@ class MainWindow(QMainWindow):
 
     def build_settings(self):
         widget, layout = page("Settings", "Manage local storage and advanced application settings.")
-        self.settings_location = label("", "muted")
-        self.settings_location.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        layout.addWidget(self.settings_location)
-        layout.addWidget(button("Open data folder", self.open_data_folder))
+        storage = QFormLayout()
+        storage.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        self.settings_location = path_field(core.default_config_path(), "Configuration file location")
+        self.settings_data_path = path_field(self.config.root, "Data folder location")
+        storage.addRow("Configuration file", self.settings_location)
+        storage.addRow("Data folder", self.settings_data_path)
+        layout.addLayout(storage)
+        storage_actions = FlowLayout()
+        storage_actions.addWidget(button("Open data folder", self.open_data_folder))
+        layout.addLayout(storage_actions)
         self.connection_layout.addWidget(label("Connection changes apply to the next investigation. Saving never starts a test.", "muted"))
         self.settings_tabs = QTabWidget()
         self.settings_tabs.setUsesScrollButtons(True)
@@ -788,7 +830,9 @@ class MainWindow(QMainWindow):
         advanced_layout.setContentsMargins(18, 18, 18, 18)
         layout.addWidget(advanced, 1)
         advanced_layout.addWidget(label("Adapter commands run as your user when their collector is used. Save connection edits before editing JSON. Each save protects unsaved edits in the other editor.", "muted"))
-        advanced_layout.addWidget(button("Save advanced JSON", self.save_settings))
+        json_actions = FlowLayout()
+        json_actions.addWidget(button("Save advanced JSON", self.save_settings))
+        advanced_layout.addLayout(json_actions)
         self.config_editor = QPlainTextEdit(json.dumps(self.config.to_dict(), indent=2))
         self.config_editor.setAccessibleName("Configuration JSON")
         self.config_editor.setMinimumHeight(180)
@@ -1542,7 +1586,7 @@ class MainWindow(QMainWindow):
                                    "No saved runs yet. Run a diagnostic or import metrics to build your history.")
         self.history_empty.setVisible(total == 0)
         self.update_history_actions()
-        self.overview_status.setText(f"Saved evidence: {self.config.root}")
+        set_path(self.overview_status, self.config.root)
         self.overview_panel.refresh()
 
     def update_history_actions(self):
@@ -1759,7 +1803,8 @@ class MainWindow(QMainWindow):
         self.hardware_settings.sync(self.config)
         self.config_editor.setPlainText(json.dumps(self.config.to_dict(), indent=2))
         self.connection_snapshot = self.connection_values()
-        self.settings_location.setText(f"Configuration: {core.default_config_path()}\nData: {self.config.root}")
+        set_path(self.settings_location, core.default_config_path())
+        set_path(self.settings_data_path, self.config.root)
         self.update_settings_feedback()
 
     def connection_values(self):

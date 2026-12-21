@@ -21,6 +21,8 @@ class ToolboxPage(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(28, 24, 28, 22)  # Same header edge as gui.page().
+        layout.setSpacing(16)
         heading = QLabel('Tools')
         heading.setObjectName('title')
         layout.addWidget(heading)

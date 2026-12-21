@@ -136,6 +136,9 @@ def build_evidence_page(window, page, label, button, table):
     from .case_ui import show_cases
     utility_actions.addWidget(button("Confirmed cases…", lambda: show_cases(window)))
     window.evidence_utilities_button = _disclosure("Evidence utilities", "Hide evidence utilities", utilities)
-    layout.addWidget(window.evidence_utilities_button)
+    utilities_row = QHBoxLayout()
+    utilities_row.addWidget(window.evidence_utilities_button)
+    utilities_row.addStretch(1)
+    layout.addLayout(utilities_row)
     layout.addWidget(utilities)
     window.add_scroll_page(widget)
