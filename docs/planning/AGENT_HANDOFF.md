@@ -12,7 +12,7 @@ Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest
 
 ## 2026-12-21 (night) — Claude: reconciliation with Codex's handoff
 
-**Source:** the owner gave Claude Codex's `HANDOFF.md` (prepared 2026-12-20). The documents it links (`AGENTS.md`, `PROJECT_STATE.md`, `PERMISSIONS.md`, `FEATURE_MATRIX.md`, `docs/handoff/*`, `docs/planning/MOBILE_MASTER_DIRECTIVE.md`) are not on GitHub in any branch, so Claude has not read them. `HANDOFF.md` itself is not committed here: it is Codex's lane, and its links would be broken until the rest arrives.
+**Source:** the owner gave Claude Codex's `HANDOFF.md`, `PERMISSIONS.md`, `PROJECT_STATE.md` and `FEATURE_MATRIX.md` (prepared 2026-12-20). `PROJECT_STATE.md` confirms they sit uncommitted in Codex's Windows checkout. `AGENTS.md`, `CLAUDE.md`, `docs/handoff/*` (including `CLAUDE_REVIEW.md`) and `docs/planning/MOBILE_MASTER_DIRECTIVE.md` have not reached Claude and are not on GitHub. None of Codex's documents are committed on this branch: they are Codex's lane, and their links would break without the rest. Nothing in `PERMISSIONS.md` changes Claude's lane. Claude has not built, installed, released, rewritten history or operated hardware.
 
 **Codex's snapshot versus this branch.** Codex reviewed the candidate as eight commits ending `643b313`. Since then the branch has added the collector work in the evening entry above and the commits below. It is still unmerged. Codex's findings, by status:
 
@@ -23,6 +23,15 @@ Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest
 | Phone-duration error contains mojibake | **Fixed, `bdc5a73`**, together with a second instance in phone-cell import notes. A repository test now rejects double-encoding markers in `src/` |
 | Production-style dialog/font coverage incomplete | Partly: the spatial dialog and whole-window text checks use the production style. A broader resolution and scaling matrix remains open |
 | Release, version and qualification debt | Not touched. No version, packaging or installer change |
+
+**FEATURE_MATRIX.md rows to update if this branch merges.** The matrix describes `main` and the first eight commits only. Later commits change these rows:
+
+- *Desktop Wi-Fi evidence:* "Windows text fallbacks have English-output assumptions" is now narrower. Non-English `netsh` output leaves Wi-Fi state unknown with a note instead of reporting "disconnected". `AP BSSID` is read.
+- *Ping, DNS and active path tests:* Windows reachability requires an echo reply (`TTL=`) in any display language. ICMP-unreachable replies no longer count as reachable. Non-English loss is unknown.
+- *Serial cellular modems:* AT timeout rule as above. The external JSON adapter now has tests, plus timeout and non-object notes.
+- *Starlink:* UNKNOWN state no longer means "not registered" (no SAT-001). `starlink_state_basis` records reported versus inferred state.
+- *HackRF:* "no boards" means absent; a busy or unreadable board is present with a note. Sweep timeouts are recorded in the capture JSON. Physical unplug/busy qualification remains open.
+- *Unmerged Claude changes* section: the branch now extends past `643b313`. See `git log --oneline main..claude/sleepy-maxwell-cb546k`.
 
 **Possible conflict:** Codex records an owner edit (`SA34Ez`) to the FSPL line of `docs/planning/PROGRESS_CHECKLIST.md` in its local checkout. This branch also edited that file in `643b313`. Whoever integrates should merge the two by hand.
 
