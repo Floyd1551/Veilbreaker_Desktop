@@ -2207,12 +2207,17 @@ class JSONCommandAdapter(Collector):
         if not self.available():
             return {}, [f"{self.name} adapter command unavailable: {self.config.command[0]}"]
         result = run_command(self.config.command, self.config.timeout_s)
+        if result.timed_out:
+            return {}, [f"{self.name} adapter timed out after {self.config.timeout_s:g} s"]
         if result.returncode != 0:
-            return {}, [f"{self.name} adapter failed rc={result.returncode}: {result.stderr.strip()}"]
+            detail = result.stderr.strip() or result.stdout.strip()
+            return {}, [f"{self.name} adapter failed rc={result.returncode}: {detail}"]
         try:
             raw = json.loads(result.stdout)
         except Exception as exc:
             return {}, [f"{self.name} adapter did not return valid JSON: {exc}"]
+        if not isinstance(raw, Mapping):
+            return {}, [f"{self.name} adapter output is not a JSON object ({type(raw).__name__}); no fields were read"]
         flat = self._flatten(raw)
         out: Dict[str, Any] = {}
         field_map = self.config.field_map or {}
