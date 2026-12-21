@@ -1918,6 +1918,8 @@ def _powershell_json(script: str, timeout_s: float = 8.0) -> Tuple[Optional[Any]
     if not exe:
         return None, "PowerShell not found"
     res = run_command([exe, "-NoProfile", "-NonInteractive", "-Command", script], timeout_s)
+    if res.timed_out:
+        return None, f"PowerShell timed out after {timeout_s:g} s"
     if res.returncode != 0:
         return None, (res.stderr.strip() or res.stdout.strip() or f"PowerShell rc={res.returncode}")
     text = res.stdout.strip()
@@ -1996,11 +1998,16 @@ $v6 = @($cfg.IPv6Address | Where-Object { $_.IPAddress -notlike 'fe80:*' } | For
             notes.append(f"NetTCPIP query failed: {err}")
 
         if not m.get("gateway_ip") and command_exists("route"):
+            # route.exe headings are localized, but the numeric route rows are not.
             res = run_command(["route", "print", "-4"], 5)
             if res.returncode == 0:
-                m.update(self._parse_route_print(res.stdout))
-            elif res.stderr.strip():
-                notes.append(f"route fallback failed: {res.stderr.strip()}")
+                parsed = self._parse_route_print(res.stdout)
+                m.update(parsed)
+                if not parsed:
+                    notes.append("route fallback found no IPv4 default route in route print output")
+            else:
+                detail = res.stderr.strip() or res.stdout.strip()
+                notes.append(f"route fallback failed rc={res.returncode}" + (f": {detail}" if detail else ""))
 
         return m, notes
 
@@ -2024,8 +2031,12 @@ class WindowsWiFiCollector(Collector):
                 values[key] = value
         if not values:
             return {}
+        # netsh field names and values are localized. Without the English "State"
+        # field the connection state is unknown, not "disconnected".
+        if "state" not in values:
+            return {}
 
-        state = values.get("state", "").lower()
+        state = values["state"].lower()
         out: Dict[str, Any] = {
             "wifi_interface": values.get("name"),
             "wifi_connected": state == "connected",
@@ -2036,12 +2047,13 @@ class WindowsWiFiCollector(Collector):
         mapping = {
             "ssid": "wifi_ssid",
             "bssid": "wifi_bssid",
+            "ap bssid": "wifi_bssid",
             "radio type": "wifi_radio_type",
             "authentication": "wifi_authentication",
             "cipher": "wifi_cipher",
         }
         for src, dst in mapping.items():
-            if src in values:
+            if src in values and dst not in out:
                 out[dst] = values[src]
 
         numeric = {
@@ -2067,9 +2079,19 @@ class WindowsWiFiCollector(Collector):
         if not self.available():
             return {}, ["netsh WLAN interface query unavailable"]
         res = run_command(["netsh", "wlan", "show", "interfaces"], 5)
+        if res.timed_out:
+            return {}, ["netsh wlan timed out after 5 s; Wi-Fi state remains unknown."]
         if res.returncode != 0:
             return {}, [f"netsh wlan failed: {res.stderr.strip() or res.stdout.strip()}"]
-        return self._parse_interfaces(res.stdout), []
+        parsed = self._parse_interfaces(res.stdout)
+        if parsed:
+            return parsed, []
+        lines = [line.strip() for line in res.stdout.splitlines() if line.strip()]
+        fields = [line for line in lines if re.match(r"^[^:]+\s:\s*\S", line)]
+        if len(fields) >= 2:
+            return {}, ["netsh wlan output not recognised (the parser reads English field names); "
+                        "Wi-Fi state remains unknown."]
+        return {}, [f"netsh wlan: {lines[0]}"] if lines else []
 
 
 class GenericNetworkCollector(Collector):
