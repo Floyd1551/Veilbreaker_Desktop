@@ -4,7 +4,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import tempfile
 import unittest
 
-from PySide6.QtCore import QPoint
+from PySide6.QtCore import QEvent, QPoint
 from PySide6.QtWidgets import QApplication, QLabel, QLineEdit, QPushButton, QTabWidget
 from PySide6.QtTest import QTest
 
@@ -19,12 +19,15 @@ class GuiFinishBase(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
         cls.previous_style = cls.app.styleSheet()
-        cls.app.setStyleSheet(STYLE)
+        # setStyleSheet re-polishes every live widget even for an identical sheet; skip no-ops.
+        if cls.previous_style != STYLE:
+            cls.app.setStyleSheet(STYLE)
 
     @classmethod
     def tearDownClass(cls):
         # Leave the shared QApplication as found so later test modules see their own state.
-        cls.app.setStyleSheet(cls.previous_style)
+        if cls.app.styleSheet() != cls.previous_style:
+            cls.app.setStyleSheet(cls.previous_style)
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -35,7 +38,10 @@ class GuiFinishBase(unittest.TestCase):
         QTest.qWait(50)
 
     def tearDown(self):
+        # Destroy the window so later modules do not pay for its widgets.
         self.window.close()
+        self.window.deleteLater()
+        QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         self.app.processEvents()
         self.temp.cleanup()
 
@@ -215,6 +221,8 @@ class ToolsCompactTests(GuiFinishBase):
             self.assertLessEqual(page.height(), 900)
         finally:
             page.close()
+            page.deleteLater()
+            QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 
