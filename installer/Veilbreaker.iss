@@ -27,8 +27,11 @@ Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription
 [InstallDelete]
 ; Bundled data is replaced whole. Copying over an older install would otherwise
 ; keep its data snapshots beside the new ones. Files the operator saved
-; elsewhere in the program folder are not touched.
+; elsewhere in the program folder are not touched. A build without its own
+; offline data (such as a CI build) leaves the installed data in place.
+#if FileExists(AddBackslash(SourcePath) + "..\dist\Veilbreaker\offline-data\manifest.json")
 Type: filesandordirs; Name: "{app}\offline-data"
+#endif
 
 [Files]
 Source: "..\dist\Veilbreaker\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

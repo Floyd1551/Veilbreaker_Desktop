@@ -21,12 +21,15 @@ class WindowsInstallerTests(unittest.TestCase):
         section = re.search(r'^\[InstallDelete\]\s*\n(.*?)(?=^\[|\Z)', script, re.M | re.S)
         self.assertIsNotNone(section, 'installer has no [InstallDelete] section')
         entries = [line.strip() for line in section.group(1).splitlines() if line.strip() and not line.startswith(';')]
-        self.assertEqual(entries, ['Type: filesandordirs; Name: "{app}\\offline-data"'])
+        # Only a build that carries its own offline data may replace the installed data.
+        self.assertEqual(entries, ['#if FileExists(AddBackslash(SourcePath) + "..\\dist\\Veilbreaker\\offline-data\\manifest.json")',
+                                   'Type: filesandordirs; Name: "{app}\\offline-data"',
+                                   '#endif'])
 
 
 @unittest.skipIf(os.name == 'nt' or shutil.which('sh') is None, 'needs a POSIX shell')
 class LinuxArchiveInstallerTests(unittest.TestCase):
-    def make_release(self, folder, snapshot):
+    def make_release(self, folder, snapshot, with_data=True):
         bundle = folder / 'release'
         (bundle / 'installer').mkdir(parents=True)
         shutil.copy2(ROOT / 'installer/install-linux.sh', bundle / 'installer/install-linux.sh')
@@ -34,10 +37,28 @@ class LinuxArchiveInstallerTests(unittest.TestCase):
             (bundle / name).write_text('#!/bin/sh\n', encoding='utf-8')
             (bundle / name).chmod(0o755)
         (bundle / 'build-manifest.json').write_text('{}', encoding='utf-8')
-        current = bundle / 'offline-data/cell-reference' / snapshot
-        current.mkdir(parents=True)
-        (current / 'cells.sqlite').write_bytes(b'current')
+        if with_data:
+            current = bundle / 'offline-data/cell-reference' / snapshot
+            current.mkdir(parents=True)
+            (current / 'cells.sqlite').write_bytes(b'current')
+            (bundle / 'offline-data/manifest.json').write_text('{}', encoding='utf-8')
         return bundle
+
+    def test_release_without_offline_data_keeps_the_installed_data(self):
+        with tempfile.TemporaryDirectory() as name:
+            home = Path(name)
+            env = dict(os.environ, HOME=str(home), XDG_DATA_HOME=str(home / 'data'))
+            prefix = home / 'data/veilbreaker-app'
+            installed = prefix / 'offline-data/cell-reference' / ('a' * 32)
+            installed.mkdir(parents=True)
+            (installed / 'cells.sqlite').write_bytes(b'installed data')
+            (prefix / 'offline-data/manifest.json').write_text('{"map_sha256": "x"}', encoding='utf-8')
+            (prefix / 'build-manifest.json').write_text('{}', encoding='utf-8')
+            bundle = self.make_release(home, 'b' * 32, with_data=False)
+            subprocess.run(['sh', str(bundle / 'installer/install-linux.sh')], env=env, check=True,
+                           capture_output=True)
+            self.assertEqual((installed / 'cells.sqlite').read_bytes(), b'installed data')
+            self.assertEqual((prefix / 'offline-data/manifest.json').read_text(encoding='utf-8'), '{"map_sha256": "x"}')
 
     def test_reinstall_replaces_bundled_data_and_keeps_other_files(self):
         with tempfile.TemporaryDirectory() as name:

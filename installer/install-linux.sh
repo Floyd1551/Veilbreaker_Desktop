@@ -21,7 +21,10 @@ for name in veilbreaker veilbreaker-desktop; do
 done
 mkdir -p "$prefix" "$bindir" "$desktopdir"
 # Bundled data is replaced whole; copying over an older install would keep its snapshots.
-rm -rf "$prefix/offline-data"
+# A release without its own offline data leaves the installed data in place.
+if test -f "$bundle/offline-data/manifest.json"; then
+    rm -rf "$prefix/offline-data"
+fi
 cp -R "$bundle/." "$prefix/"
 ln -sfn "$prefix/veilbreaker" "$bindir/veilbreaker"
 ln -sfn "$prefix/VeilbreakerDesktop" "$bindir/veilbreaker-desktop"
