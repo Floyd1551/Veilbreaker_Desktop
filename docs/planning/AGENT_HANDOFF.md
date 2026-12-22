@@ -21,6 +21,7 @@ Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest
   - Restored with the owner's approval: 107 files, all hashes matching.
   - Installers fixed. `installer/Veilbreaker.iss` and `installer/install-linux.sh` now clear `offline-data` only when the new build contains `offline-data/manifest.json`. A data-less build, such as a CI build, keeps the installed CONUS map, cell references and structures.
   - Tests: `tests/test_installer_bundled_data.py`. The ISCC `#if` was checked with Inno Setup 6 on the owner's PC.
+  - `tools/test-installer.ps1` now checks both reinstall cases. CI run 51155138552 passed on windows-latest and ubuntu-24.04 for `8bf7af4`. CI run 51152494860, for `2e8f8e6`, failed only because the install test still expected deletion.
 
 ## 2026-12-22 — Claude: field capabilities (spectrum traces, Nearby Wi-Fi, path trace, map export)
 
