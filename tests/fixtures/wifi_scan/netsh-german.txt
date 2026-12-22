@@ -1,0 +1,14 @@
+
+Schnittstellenname : WLAN
+Momentan sind 1 Netzwerke sichtbar.
+
+SSID 1 : HomeNet
+    Netzwerktyp             : Infrastruktur
+    Authentifizierung       : WPA2-Personal
+    Verschlüsselung         : CCMP
+    BSSID 1                 : aa:bb:cc:00:00:01
+         Signal             : 88%
+         Funktyp            : 802.11ax
+         Band               : 5 GHz
+         Kanal              : 36
+

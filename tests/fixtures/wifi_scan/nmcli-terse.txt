@@ -1,0 +1,4 @@
+HomeNet:AA\:BB\:CC\:00\:00\:01:36:5180 MHz:88:WPA2:*
+HomeNet:AA\:BB\:CC\:00\:00\:02:6:2437 MHz:70:WPA2: 
+:AA\:BB\:CC\:00\:00\:03:3:2422 MHz:40:: 
+Lab\:Net:AA\:BB\:CC\:00\:00\:06:37:6135 MHz:52:WPA3: 
