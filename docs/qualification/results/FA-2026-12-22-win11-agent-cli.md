@@ -164,5 +164,5 @@ Evidence files are in the owner's history folder `%USERPROFILE%\Veilbreaker-hist
      - the included CONUS basemap, which the survey map loads from the program folder;
      - the included cell reference and the included structures.
 
-   The 12-20 local build's `offline-data` (107 files, 488 MB, one snapshot) is still in the owner's `dist` folder; copying it back awaits the owner's approval. A release candidate must be built where the offline inputs exist, or the installer must not clear offline data the build does not replace.
+   With the owner's approval, the 12-20 local build's `offline-data` (107 files, 488 MB, one cell-reference snapshot, the CONUS basemap and the structure packs) was copied back into the install folder; all 107 SHA-256 values match the source. Both installers now replace `offline-data` only when the new build carries its own (`offline-data/manifest.json`); the Windows guard was checked with Inno Setup 6 on the owner's PC both ways.
 
