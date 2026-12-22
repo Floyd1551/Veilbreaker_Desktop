@@ -2,6 +2,15 @@
 
 Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest entries at the top. Record what was verified, not just what was changed. The project owner has final authority over scope, architecture and releases.
 
+## 2026-12-22 — Claude: real Windows output, third-party notices (branch `claude/sleepy-maxwell-cb546k`)
+
+- Ran `netsh wlan show networks mode=bssid`, `tracert` and `ping` on the owner's Windows 11 PC (read-only commands) and fed the output to the Wi-Fi and path-trace collectors. Both parsed correctly. Two copy defects were fixed:
+  - Wi-Fi: "1 access points on 1 networks" is now singular.
+  - Path trace: "No sustained loss on 13 hops" counted 5 hops that never answered; it now counts the answering hops and states the silent ones.
+- Anonymized copies of that output are fixtures: `netsh-win11-single.txt` and `tracert-win11-silent-hops.txt`, tested in `tests/test_real_windows_output.py`.
+- Third-party notices are generated from the installed dependency closure, with a native-library inventory that stops the build on an unidentified library. The new tool is `tools/third_party_notices.py`, called by `tools/build_release.py`. Details and open owner items: [third-party licensing](../qualification/third-party-licensing-2026-12-22.md).
+- The field-capabilities review minors (`c172bc6`) passed CI run 51006118310 on windows-latest and ubuntu-24.04.
+
 ## 2026-12-22 — Claude: field capabilities (spectrum traces, Nearby Wi-Fi, path trace, map export)
 
 Owner request: research comparable tools and add capabilities, "incredibly advanced but accessible to entry level and professionals". Spec [2026-12-22-field-capabilities-design](../superpowers/specs/2026-12-22-field-capabilities-design.md), plan [2026-12-22-field-capabilities](../superpowers/plans/2026-12-22-field-capabilities.md). Base `a3a087c` on `claude/sleepy-maxwell-cb546k`; not merged to `main`.
