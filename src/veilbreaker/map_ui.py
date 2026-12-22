@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 from PySide6.QtCore import QObject,Signal,Slot,Qt,QUrl,QSettings,QTimer,QStandardPaths
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QCheckBox,QComboBox,QSplitter,QTableWidget,QTableWidgetItem,QHeaderView,QFileDialog,QMessageBox,QWidget)
-from .map_data import map_bounds,export_geojson
+from .map_data import map_bounds
 from .map_server import MapServer
 from .survey_metrics import (METRICS, UNATTRIBUTED, available_metrics, clean_metrics,
     metric_scale, point_metric, provenance_label, source_options, source_matches, cell_group_options, select_cell_group)
@@ -62,7 +62,7 @@ class MapWindow(QDialog):
         action('Fit measurements',lambda:self.bridge.fit.emit())
         action('Import offline map…',self.import_pack)
         action('Clear basemap',self.clear_pack)
-        action('Export GeoJSON…',self.export)
+        action('Export map data…',self.export)
         if config:action('Cell references / assess path…',self.cell_references)
         self.questionable=QCheckBox('Show questionable fixes');actions.addWidget(self.questionable)
         outer.addLayout(actions)
@@ -381,11 +381,22 @@ class MapWindow(QDialog):
         if path:
             try:self.load_pack(path)
             except (OSError,ValueError) as exc:QMessageBox.warning(self,'Cannot load map',str(exc))
+    EXPORT_FILTERS=('GeoJSON (*.geojson)','KML for Google Earth (*.kml)','CSV for QGIS or spreadsheets (*.csv)')
     def export(self):
-        path,_=QFileDialog.getSaveFileName(self,'Export visible location evidence','survey-locations.geojson','GeoJSON (*.geojson)')
-        if path:
-            try:Path(path).write_text(export_geojson(self.model,[f['id'] for f in self.visible_features()]),encoding='utf-8')
-            except OSError as exc:QMessageBox.warning(self,'Cannot export',str(exc))
+        from . import map_export
+        path,chosen=QFileDialog.getSaveFileName(self,'Export visible map data','survey-locations.geojson',';;'.join(self.EXPORT_FILTERS))
+        if not path:return
+        ids=[f['id'] for f in self.visible_features()]
+        suffix=Path(path).suffix.lower()
+        kind='kml' if chosen.startswith('KML') or suffix=='.kml' else 'csv' if chosen.startswith('CSV') or suffix=='.csv' else 'geojson'
+        if kind=='kml':
+            metric=self.metric_selector.currentData()
+            metric=metric if metric in map_export.METRICS else None
+            text=map_export.to_kml(map_export.export_rows(self.model,ids),metric,self.model)
+        elif kind=='csv':text=map_export.to_csv(map_export.export_rows(self.model,ids))
+        else:text=map_export.to_geojson(self.model,ids)
+        try:Path(path).write_text(text,encoding='utf-8',newline='')
+        except OSError as exc:QMessageBox.warning(self,'Cannot export',str(exc))
     def create_web(self):
         from .map_web import create_view
         self.web,self.profile,self.interceptor=create_view(self,self.server.url,self.bridge)

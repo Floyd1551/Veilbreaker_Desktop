@@ -393,7 +393,7 @@ class MapUiTests(unittest.TestCase):
             w.show()
             QTest.qWait(30)
             for button in w.findChildren(QPushButton):
-                if button.text() in ('Fit measurements', 'Import offline map…', 'Clear basemap', 'Export GeoJSON…'):
+                if button.text() in ('Fit measurements', 'Import offline map…', 'Clear basemap', 'Export map data…'):
                     self.assertLessEqual(button.mapTo(w,button.rect().bottomRight()).x(),w.width(),button.text())
         finally:
             w.close()

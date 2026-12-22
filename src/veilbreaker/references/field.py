@@ -99,4 +99,23 @@ ARTICLES = (
 <p><b>Sources:</b> <a href="https://www.itu.int/rec/R-REC-P.525/en">ITU-R P.525</a>; <a href="https://developer.android.com/reference/android/telephony/CellSignalStrengthLte">Android LTE measurement API</a>; <a href="https://www.rfc-editor.org/rfc/rfc1191">RFC 1191</a>; <a href="https://gpsd.gitlab.io/gpsd/gpsd_json.html">gpsd JSON protocol</a>.</p>''',
             related_tools=('power_dbm', 'eirp', 'mtu_mss', 'tcp_bdp', 'battery_runtime'),
             keywords=('glossary', 'units', 'abbreviations', 'dB', 'dBm', 'dBi', 'EIRP', 'RSRP', 'RSRQ', 'SINR', 'MTU', 'MSS', 'HDOP', 'PCI', 'ARFCN', 'BSSID')),
+    Article('exporting-survey-maps-to-google-earth-and-qgis', 'Exporting survey maps to Google Earth and QGIS', GROUP, '2026-12-22', '''<h2>Exporting survey maps to Google Earth and QGIS</h2>
+<p><b>Reviewed 2026-12-22.</b> How to take survey points out of Veilbreaker with Surveys › map › Export map data…, and what each file can and cannot claim.</p>
+<h3>Which format for which tool</h3>
+<ul><li><b>KML</b> opens in Google Earth. Each point is a placemark whose description lists the position source and every measurement with its source. When a metric is selected on the map, the placemarks are coloured with the same scale.</li>
+<li><b>CSV</b> opens in a spreadsheet, or in QGIS as a delimited-text layer (X field <code>longitude</code>, Y field <code>latitude</code>, EPSG:4326). Each metric has a value column and a source column; an empty cell means not measured, never zero.</li>
+<li><b>GeoJSON</b> opens in QGIS and most web maps directly and keeps every location field Veilbreaker stores, plus a <code>measurements</code> object per point.</li></ul>
+<p>Only the points currently visible on the map are exported, so set the run filter and the questionable-fix option first.</p>
+<h3>Measured and operator-placed positions</h3>
+<p>A <b>GPS fix</b> is a measured position with its own accuracy. An <b>operator placement</b> is where someone said the scan happened; it is operator-confirmed, not measured. Every format keeps that distinction in <code>position_source</code> and <code>position_kind</code>, and KML puts "Operator placement — not a GPS fix" first in the description.</p>
+<h3>Measurements are per run</h3>
+<p>Values such as RSRP or latency are summaries of a whole run. Every point from the same run carries the same values; they do not describe each fix separately.</p>
+<h3>Interpolation and heat maps</h3>
+<p>GIS tools can draw smooth surfaces between points. Those surfaces are estimates. If you make one, label it as estimated, state the method, and keep the measured points visible on top.</p>
+<h3>Coordinates</h3>
+<p>All formats use WGS 84 (EPSG:4326). GeoJSON and KML write longitude before latitude; the CSV has separate named columns. Check the axis order when importing into other tools.</p>
+<p><b>Limitations:</b> Exports contain locations; treat them as sensitive and share them deliberately. Text cells that begin with characters a spreadsheet treats as a formula are prefixed with an apostrophe. Colours in KML are a visual aid and carry no more precision than the values listed beside them.</p>
+<p><b>Sources:</b> <a href="https://www.ogc.org/standard/kml/">OGC KML 2.2 standard</a>; <a href="https://www.rfc-editor.org/rfc/rfc7946">RFC 7946, The GeoJSON Format</a>; <a href="https://docs.qgis.org/latest/en/docs/user_manual/managing_data_source/opening_data.html">QGIS User Manual, opening data</a>; <a href="https://owasp.org/www-community/attacks/CSV_Injection">OWASP, CSV injection</a>.</p>''',
+            related_tools=(),
+            keywords=('KML', 'Google Earth', 'QGIS', 'GeoJSON', 'CSV', 'GIS', 'export', 'map', 'WGS 84', 'heat map')),
 )
