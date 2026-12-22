@@ -10,6 +10,13 @@ Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest
 - Anonymized copies of that output are fixtures: `netsh-win11-single.txt` and `tracert-win11-silent-hops.txt`, tested in `tests/test_real_windows_output.py`.
 - Third-party notices are generated from the installed dependency closure, with a native-library inventory that stops the build on an unidentified library. The new tool is `tools/third_party_notices.py`, called by `tools/build_release.py`. Details and open owner items: [third-party licensing](../qualification/third-party-licensing-2026-12-22.md).
 - The field-capabilities review minors (`c172bc6`) passed CI run 51006118310 on windows-latest and ubuntu-24.04.
+- `884e041` passed CI run 51081910604 on both platforms; the Windows build wrote the notices and passed the completeness check. (`800d580` failed on Windows: CRLF checkout changed the licence-text hash, and a wrong assertion that `colorama` is bundled. Both fixed in `884e041`.)
+- Ran the CI build of `884e041` from the command line on the owner's PC, with a scratch data folder; the owner's install and data were untouched. Results: [FA-2026-12-22-win11-agent-cli](../qualification/results/FA-2026-12-22-win11-agent-cli.md).
+  - Self-test passed.
+  - Nearby Wi-Fi and path trace worked on real hardware.
+  - The evidence ZIP verified, and a one-byte change was detected.
+  - A missing trace target is reported, not fatal.
+  - Open owner decision: whether path-trace results count as reachability evidence. Today a path-trace-only run still says "Collect reachability, loss/latency".
 
 ## 2026-12-22 — Claude: field capabilities (spectrum traces, Nearby Wi-Fi, path trace, map export)
 
