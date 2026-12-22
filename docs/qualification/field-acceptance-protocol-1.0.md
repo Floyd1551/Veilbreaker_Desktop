@@ -146,6 +146,21 @@ From the survey map: **Cell references / assess path…**
 | TB-2 | Give each calculator from TB-1 an invalid input (negative distance, zero frequency) | A clear message; no crash or misleading result |
 | TB-3 | Search the field library for a troubleshooting topic relevant to the site | Relevant articles are found and their sources and review dates are shown |
 
+## 11. Field capabilities
+
+These steps cover the spectrum traces, Nearby Wi-Fi, path trace and map export added on 2026-12-22. They are fixture-tested; these steps are their first check against real hardware and real networks.
+
+| ID | Action | Expected |
+|---|---|---|
+| FC-1 | Open a saved SDR run with at least 10 sweeps in **Investigate › Spectrum**. Turn on Max hold and Min hold, press **M** at two peaks and **P** for the next peak | Max hold sits on or above the median and Min hold on or below it at every frequency. Markers read frequency and "dB relative", and the delta line shows ΔM2−M1. Nothing is labelled dBm |
+| FC-2 | Raise the occupancy threshold until the gold strip clears, then lower it | The busy percentage in the summary follows the threshold. The summary says occupancy is not proof of interference or of a transmitter's identity |
+| FC-3 | On Windows 11, run with **Nearby Wi-Fi** selected, first with location access for desktop apps granted, then denied | Granted: the access point count, channel chart and table appear, with the note that Windows reports its most recent scan. Denied: no access points are invented; the collection note names location permission and the section stays "Not run" or empty |
+| FC-4 | On Linux with NetworkManager, run with **Nearby Wi-Fi** selected | Access points are listed with reported bands. Compare the count and the strongest networks with another scanner on the same machine, and record both |
+| FC-5 | With the public ping target set, run with **Path trace** selected | Hops are listed in order, hidden hops read "No reply (hidden hop)", and loss and delay per hop are shown with the number of echo requests. Compare with a manual `tracert -d` or `traceroute -n` and record differences |
+| FC-6 | Clear the public ping target, check readiness, then run with **Path trace** selected | Readiness shows "Trace target" as Missing. The run completes; the collection note asks for a target; no trace command is started |
+| FC-7 | On the survey map, choose a metric and **Export map data…** as KML; open the file in Google Earth | Placemarks sit at the surveyed positions with the same colours as the map. Operator placements say "Operator placement — not a GPS fix". Descriptions list each measurement with its source |
+| FC-8 | Export the same points as CSV and load it in QGIS as delimited text (X longitude, Y latitude, EPSG:4326) | Points line up with the GeoJSON export of the same view. Empty metric cells stay empty (not zero), and negative values such as RSRP stay numeric |
+
 ## 10. Sign-off
 
 The sheet ends with:
