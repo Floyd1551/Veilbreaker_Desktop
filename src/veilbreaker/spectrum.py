@@ -7,6 +7,10 @@ from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget, QSizePolicy
 from .core import HackRFCollector
 from .bandplan import default_plan, bands_at, band_description
+from . import spectrum_traces
+
+TRACE_MODES = ('median', 'max', 'min', 'mean')
+MAX_MARKERS = 4
 
 
 class SpectrumView(QWidget):
@@ -24,6 +28,13 @@ class SpectrumView(QWidget):
         self.drag = None
         self.band_plan = default_plan()
         self.show_bands = True
+        self.trace_modes = {'median', 'max'}
+        self.traces = None
+        self.samples = {}
+        self.occupancy_rows = []
+        self.threshold = None
+        self.trace_summary = None
+        self.markers = []
         self.setMinimumSize(360, 320)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setMouseTracking(True)
@@ -35,10 +46,20 @@ class SpectrumView(QWidget):
         self.summary = summary
         self.reference_points = []
         self.cursor = None
+        self.traces = None
+        self.samples = {}
+        self.occupancy_rows = []
+        self.threshold = None
+        self.trace_summary = None
+        self.markers = []
         if summary:
             try:
-                from .rf_workflow import read_trace
-                self.points = read_trace(summary)
+                self.samples = spectrum_traces.load_samples(summary['csv_path'], summary['min_mhz'], summary['max_mhz'])
+                if self.samples:
+                    self.traces = spectrum_traces.traces(self.samples)
+                    self.points = list(zip(self.traces['frequencies_mhz'], self.traces['median'], self.traces['max']))
+                    self.threshold = spectrum_traces.default_threshold(self.samples)
+                    self._update_occupancy()
                 self.caption = (f"{summary['label']} • {summary['min_mhz']:g}–{summary['max_mhz']:g} MHz • "
                                 f"{summary['bin_width_hz'] / 1000:g} kHz bins • {len(self.points)} frequency bins")
                 self.full_bounds = (float(summary['min_mhz']), float(summary['max_mhz']))
@@ -49,6 +70,69 @@ class SpectrumView(QWidget):
         else:
             self.caption = "No spectrum in this run. Capture a sweep or reopen a saved SDR run."
         self.reset_view()
+
+    def _update_occupancy(self):
+        self.occupancy_rows = spectrum_traces.occupancy(self.samples, self.threshold) if self.samples and self.threshold is not None else []
+        self.trace_summary = (spectrum_traces.summary(self.traces, self.occupancy_rows, self.threshold)
+                              if self.traces and self.threshold is not None else None)
+
+    def set_trace_modes(self, modes):
+        modes = set(modes)
+        unknown = modes - set(TRACE_MODES)
+        if unknown:
+            raise ValueError(f"Unknown trace mode: {', '.join(sorted(unknown))}")
+        self.trace_modes = modes
+        self.update()
+
+    def set_threshold(self, db):
+        self.threshold = None if db is None else float(db)
+        self._update_occupancy()
+        self.update()
+
+    def _median_at(self, mhz):
+        point = min(self.points, key=lambda p: abs(p[0] - mhz))
+        return point[0], point[1]
+
+    def add_marker(self, mhz=None):
+        """Mark a saved bin (the cursor bin when no frequency is given)."""
+        if not self.points:
+            return
+        if mhz is None:
+            if self.cursor is None:
+                return
+            mhz = self.cursor[0]
+        if len(self.markers) >= MAX_MARKERS:
+            return
+        self.markers.append(self._median_at(mhz)[0])
+        self.inspected.emit(self.marker_readout())
+        self.update()
+
+    def clear_markers(self):
+        self.markers = []
+        self.update()
+
+    def next_peak(self):
+        """Mark the strongest median peak not already marked; None when none remains."""
+        if not self.points or len(self.markers) >= MAX_MARKERS:
+            return None
+        frequencies = [p[0] for p in self.points]
+        values = [p[1] for p in self.points]
+        for mhz, _value in spectrum_traces.find_peaks(frequencies, values, count=len(frequencies)):
+            if mhz not in self.markers:
+                self.add_marker(mhz)
+                return mhz
+        return None
+
+    def marker_readout(self):
+        """Saved median at each marker, relative and uncalibrated."""
+        if not self.markers or not self.points:
+            return ''
+        values = [self._median_at(mhz) for mhz in self.markers]
+        lines = [f"M{i} {mhz:.3f} MHz · {db:.1f} dB relative" for i, (mhz, db) in enumerate(values, 1)]
+        if len(values) > 1:
+            (f1, d1), (f2, d2) = values[0], values[1]
+            lines.append(f"ΔM2−M1 {f2 - f1:+.3f} MHz · {d2 - d1:+.1f} dB")
+        return '  ·  '.join(lines)
 
     def set_reference(self, summary):
         from .rf_workflow import read_trace
@@ -140,6 +224,12 @@ class SpectrumView(QWidget):
             self.zoom(1.333333)
         elif key == Qt.Key.Key_Home:
             self.reset_view()
+        elif key == Qt.Key.Key_M:
+            self.add_marker()
+        elif key == Qt.Key.Key_P:
+            self.next_peak()
+        elif key == Qt.Key.Key_Delete:
+            self.clear_markers()
         elif key in (Qt.Key.Key_Left, Qt.Key.Key_Right):
             low, high = self.bounds
             shift = (high - low) * (0.2 if key == Qt.Key.Key_Right else -0.2)
@@ -158,8 +248,9 @@ class SpectrumView(QWidget):
         plot = self.plot_rect()
         painter.fillRect(plot, QColor("#07131a"))
         xlow, xhigh = self.bounds
-        visible = [p for p in self.points if xlow <= p[0] <= xhigh]
-        values = [v for p in (visible or self.points) for v in (p[1:2] if self.reference_points else p[1:])]
+        series = self._series()
+        span = [i for i, p in enumerate(self.points) if xlow <= p[0] <= xhigh] or range(len(self.points))
+        values = [data[i] for _key, data, _color, _width, _style in series for i in span]
         values += [p[1] for p in self.reference_points if xlow <= p[0] <= xhigh]
         low, high = min(values) - 5, max(values) + 5
         def xcoord(x):
@@ -204,25 +295,40 @@ class SpectrumView(QWidget):
                     text = painter.fontMetrics().elidedText(band['label'], Qt.TextElideMode.ElideRight, int(rect.width())-8)
                     painter.drawText(QRectF(rect.left()+4, plot.top()+3+lane*18, rect.width()-8, 18), Qt.AlignmentFlag.AlignLeft, text)
                     label_ends[lane] = rect.right()
-        series = ((1, "#36dce4", 2.0),) if self.reference_points else ((2, "#e9b86e", 1.4), (1, "#36dce4", 2.0))
-        for index, color, width in series:
+        for key, data, color, width, style in series:
             path = QPainterPath()
             for i, point in enumerate(self.points):
                 if i == 0:
-                    path.moveTo(xcoord(point[0]), ycoord(point[index]))
+                    path.moveTo(xcoord(point[0]), ycoord(data[i]))
                 else:
-                    path.lineTo(xcoord(point[0]), ycoord(point[index]))
-            if index == 1 and not self.reference_points and len(self.points) > 1:
+                    path.lineTo(xcoord(point[0]), ycoord(data[i]))
+            if key == 'median' and not self.reference_points and len(self.points) > 1:
                 area = QPainterPath(path)
                 area.lineTo(xcoord(self.points[-1][0]), plot.bottom())
                 area.lineTo(xcoord(self.points[0][0]), plot.bottom())
                 area.closeSubpath()
                 painter.fillPath(area, QColor(54, 220, 228, 25))
             pen = QPen(QColor(color), width)
-            if index == 2:
-                pen.setStyle(Qt.PenStyle.DashLine)
+            pen.setStyle(style)
             painter.setPen(pen)
             painter.drawPath(path)
+        if self.threshold is not None and not self.reference_points and low <= self.threshold <= high:
+            ty = ycoord(self.threshold)
+            painter.setPen(QPen(QColor('#e7c66b'), 1, Qt.PenStyle.DotLine))
+            painter.drawLine(plot.left(), ty, plot.right(), ty)
+        if self.occupancy_rows and not self.reference_points:
+            step = (self.points[1][0] - self.points[0][0]) if len(self.points) > 1 else (xhigh - xlow)
+            for mhz, pct in self.occupancy_rows:
+                if xlow - step <= mhz <= xhigh + step and pct > 0:
+                    left_x, right_x = xcoord(mhz - step / 2), xcoord(mhz + step / 2)
+                    painter.fillRect(QRectF(left_x, plot.bottom() - 6, max(1.0, right_x - left_x), 6),
+                                     QColor(231, 198, 107, int(40 + 2.15 * pct)))
+        for number, mhz in enumerate(self.markers, 1):
+            if xlow <= mhz <= xhigh:
+                mx = xcoord(mhz)
+                painter.setPen(QPen(QColor('#f3d06e'), 1))
+                painter.drawLine(mx, plot.top(), mx, plot.bottom())
+                painter.drawText(QRectF(mx + 3, plot.top() + 58, 40, 18), Qt.AlignmentFlag.AlignLeft, f"M{number}")
         if self.reference_points:
             path = QPainterPath()
             for i, point in enumerate(self.reference_points):
@@ -257,4 +363,28 @@ class SpectrumView(QWidget):
         painter.restore()
         painter.setPen(QColor("#a9bdc8"))
         painter.drawText(16, 63, "Relative power (dB; uncalibrated)")
-        painter.drawText(QRectF(16, self.height() - 24, self.width() - 32, 20), Qt.AlignmentFlag.AlignCenter, "Frequency (MHz)  •  Cyan: after median  •  Purple: before median" if self.reference_points else "Frequency (MHz)  •  Cyan: median  •  Amber dashed: maximum")
+        legend = "Frequency (MHz)  •  Cyan: after median  •  Purple: before median" if self.reference_points else self.legend_text()
+        legend = painter.fontMetrics().elidedText(legend, Qt.TextElideMode.ElideRight, int(self.width() - 32))
+        painter.drawText(QRectF(16, self.height() - 24, self.width() - 32, 20), Qt.AlignmentFlag.AlignCenter, legend)
+
+    def legend_text(self):
+        names = {'median': 'Cyan median', 'max': 'Amber max hold', 'min': 'Blue min hold',
+                 'mean': 'Green power average'}
+        parts = ['Frequency (MHz)'] + [names[key] for key in TRACE_MODES if key in self.trace_modes]
+        if self.occupancy_rows:
+            parts.append('Gold strip occupancy')
+        return '  •  '.join(parts)
+
+    def _series(self):
+        """(key, values, colour, width, pen style) for each visible trace."""
+        medians = [p[1] for p in self.points]
+        if self.reference_points:
+            return [('median', medians, '#36dce4', 2.0, Qt.PenStyle.SolidLine)]
+        tr = self.traces or {'max': [p[2] for p in self.points], 'min': medians, 'mean': medians}
+        styles = {'max': (tr['max'], '#e9b86e', 1.4, Qt.PenStyle.DashLine),
+                  'min': (tr['min'], '#8fa6c8', 1.4, Qt.PenStyle.DotLine),
+                  'mean': (tr['mean'], '#8fd694', 1.6, Qt.PenStyle.SolidLine),
+                  'median': (medians, '#36dce4', 2.0, Qt.PenStyle.SolidLine)}
+        order = ('max', 'min', 'mean', 'median')
+        shown = [(key, *styles[key]) for key in order if key in self.trace_modes]
+        return shown or [('median', medians, '#36dce4', 2.0, Qt.PenStyle.SolidLine)]

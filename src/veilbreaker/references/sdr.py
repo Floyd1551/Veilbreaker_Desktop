@@ -104,4 +104,23 @@ ARTICLES = (
 <p><b>Sources:</b> <a href="https://github.com/greatscottgadgets/hackrf">HackRF host software and udev rule (Great Scott Gadgets)</a>; <a href="https://hackrf.readthedocs.io/en/latest/faq.html">Great Scott Gadgets, HackRF FAQ</a>; <a href="https://zadig.akeo.ie/">Zadig</a>; <a href="https://github.com/pbatard/libwdi/wiki/Zadig">Zadig documentation (libwdi)</a>.</p>''',
             related_tools=(),
             keywords=('HackRF', 'SDR', 'not found', 'No HackRF boards found', 'hackrf_info', 'udev', 'Zadig', 'WinUSB', 'driver', 'USB', 'permissions', 'troubleshooting')),
+    Article('spectrum-traces-markers-and-occupancy', 'Spectrum traces, markers and occupancy', GROUP, '2026-12-22', '''<h2>Spectrum traces, markers and occupancy</h2>
+<p><b>Reviewed 2026-12-22.</b> How to read the trace options, markers and occupancy strip in Investigate › Spectrum for a saved capture with several sweeps.</p>
+<h3>In one line</h3>
+<p>Max hold shows the loudest moment, min hold the quietest, the median a typical sweep and the average the mean power. A big gap between max hold and the others means something came and went.</p>
+<h3>The traces</h3>
+<ul><li><b>Median</b> (cyan): the middle level in each frequency bin across the sweeps. Short bursts barely move it.</li>
+<li><b>Max hold</b> (amber dashed): the highest level seen in each bin. Intermittent and bursty signals show up here first.</li>
+<li><b>Min hold</b> (blue dotted): the lowest level seen. It approximates the receiver's quiet floor at these settings where nothing is always present.</li>
+<li><b>Average (power)</b> (green): levels are converted to linear power, averaged and converted back to dB. Averaging dB values directly would understate signals that are only present part of the time, so a power average sits above the median when a signal is intermittent.</li></ul>
+<p>With a single sweep all four traces are the same. Capture more sweeps (Configuration › RF receiver) to see variation.</p>
+<h3>Markers</h3>
+<p>Press <b>P</b> or <b>Next peak</b> to mark the strongest unmarked peak, <b>M</b> to mark the bin under the cursor and <b>Delete</b> to clear. Up to four markers are kept. With two or more, the readout shows the difference M2 − M1 in frequency and level. Marker levels are the saved median for that bin.</p>
+<h3>Occupancy</h3>
+<p>Occupancy is the share of sweeps in which a bin was at or above the threshold. The default threshold is the capture's median level plus 6 dB; adjust it to suit the band. The gold strip along the bottom of the plot darkens as occupancy rises, and the summary counts bins that were above the threshold in at least half the sweeps.</p>
+<p>Occupancy says where energy was present. It is not proof of interference, does not identify a transmitter, and depends on receiver gain, antenna, bin width and sweep timing.</p>
+<p><b>Limitations:</b> Levels are relative dB from an uncalibrated receiver; they are not dBm and cannot be compared across different gain, antenna or bin settings. A sweep visits each frequency only briefly, so short transmissions can be missed between sweeps. Occupancy here is a per-bin sweep count, not the time-based duty cycle defined for regulatory monitoring.</p>
+<p><b>Sources:</b> <a href="https://hackrf.readthedocs.io/en/latest/hackrf_tools.html">HackRF tools documentation (hackrf_sweep)</a>; <a href="https://www.itu.int/rec/R-REC-SM.1880">ITU-R SM.1880, Spectrum occupancy measurement and evaluation</a>; <a href="https://www.keysight.com/us/en/assets/7018-06714/application-notes/5952-0292.pdf">Keysight Application Note 150, Spectrum Analysis Basics</a>.</p>''',
+            related_tools=(),
+            keywords=('max hold', 'min hold', 'occupancy', 'marker', 'peak', 'power average', 'waterfall')),
 )
