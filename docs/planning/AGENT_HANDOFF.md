@@ -2,6 +2,21 @@
 
 Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest entries at the top. Record what was verified, not just what was changed. The project owner has final authority over scope, architecture and releases.
 
+## 2026-12-22 — Claude: owner's install upgraded to 0.77.0rc1; upgrade defect fixed
+
+With the owner's authorization, the installed 0.68.0rc1 on the owner's Windows PC was replaced with the owner's own local `0.77.0rc1` build. That build dates from 2026-12-20, was made from `main` with the commit unknown, and does not contain this branch's fixes.
+
+Before installing, the program folder (including the owner's saved evidence ZIPs) was archived as a tar and the data folder copied, each with SHA-256 lists, in `%USERPROFILE%\Veilbreaker-history\2026-12-22-before-0.77.0rc1-install\`. That folder has a README. Old builds in `dist` are kept: the owner wants the program's history retained.
+
+Results, recorded as a partial acceptance sheet ([FA-2026-12-22-win11-upgrade](../qualification/results/FA-2026-12-22-win11-upgrade.md)):
+- IN-2 Pass (version and self-test).
+- IN-3 not run: command-line checks only. Data was unchanged except SQLite file bytes; dumps were identical. Existing bundles verify.
+- IN-4 Fail: 318 bundled-data files were left from older builds. Seven cell-reference snapshots made "Install included cell reference" fail ("exactly one snapshot"); reproduced with the real data.
+
+Fixed in source (`deployment_data._bundled_snapshot`, four tests RED→GREEN, suite 147 modules / 1035 tests). The fix reaches the install only with a new build.
+
+Proposed to the owner rather than done, because it is an installer change: delete `{app}\offline-data` before installing (`[InstallDelete]`), so old bundled data doesn't accumulate. The owner's files in the program folder root would be untouched.
+
 ## 2026-12-22 — Claude: 1.0 field acceptance worksheet (handoff task E)
 
 **Active work declared:** base `91da779`. New files only: `docs/qualification/field-acceptance-protocol-1.0.md`, `field-acceptance-results-template.md`, `README.md` and `tests/test_qualification_docs.py`. The historical progress checklist is untouched.
