@@ -29,7 +29,7 @@ The owner's bar: **"incredibly advanced but accessible to entry level and profes
 3. **Path trace:** a diagnostic that traces the route several times over a short window, using the OS `tracert`/`traceroute` with bounded probes.
    - Per-hop loss and latency.
    - A finding that says where loss begins, with the caveat that routers often deprioritise replies to these probes.
-4. **Map export** of a survey: KML for Google Earth; GeoJSON and CSV for QGIS. Includes points with measured values, observations and line-of-sight paths. Every value keeps its measured, estimated or unknown label.
+4. **Map export** of a survey: KML for Google Earth; GeoJSON and CSV for QGIS. Includes points with their measured values and observations. Line-of-sight paths are not stored with surveys, so they stay in the path assessment report (ruling recorded in the plan). Every value keeps its measured, estimated or unknown label.
 
 ## Accessibility for entry level and professionals
 
