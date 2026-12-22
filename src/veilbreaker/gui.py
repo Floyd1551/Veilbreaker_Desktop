@@ -132,7 +132,7 @@ CONFIGURATION_GROUPS = (
 # Investigate result sections, grouped. Navigate by name with MainWindow.show_result.
 RESULT_GROUPS = (
     ("Assessment", ("Summary", "Hypotheses", "Findings", "Next tests")),
-    ("Measurements", ("Metrics", "Collection", "Collection notes", "Nearby Wi-Fi")),
+    ("Measurements", ("Metrics", "Collection", "Collection notes", "Nearby Wi-Fi", "Path trace")),
     ("Radio and location", ("Spectrum", "SDR report", "Cellular", "Location")),
 )
 
@@ -506,6 +506,7 @@ class MainWindow(QMainWindow):
             ("sdr", "SDR sweep", "Receive-only HackRF sweep of configured ranges."),
             ("throughput", "Throughput", "Generate traffic to the configured iperf3 server."),
             ("wifi_scan", "Nearby Wi-Fi", "Read the operating system's list of nearby Wi-Fi networks. Receive-only."),
+            ("path_trace", "Path trace", "Trace the route to the ping target and measure loss and latency at each hop. Sends bounded probes."),
         ]:
             check = QCheckBox(title)
             check.setToolTip(tip)
@@ -520,7 +521,7 @@ class MainWindow(QMainWindow):
             card_icon = QLabel()
             card_icon.setObjectName('collectorIcon')
             card_icon.setAccessibleName(title + ' collector icon')
-            card_icon.setPixmap(ui_icon({'active': 'network', 'guided': 'guided', 'wifi_scan': 'wifi'}.get(key, key)).pixmap(22, 22))
+            card_icon.setPixmap(ui_icon({'active': 'network', 'guided': 'guided', 'wifi_scan': 'wifi', 'path_trace': 'network'}.get(key, key)).pixmap(22, 22))
             card_header.addWidget(card_icon)
             card_header.addWidget(check, 1)
             card_layout.addLayout(card_header)
@@ -750,7 +751,9 @@ class MainWindow(QMainWindow):
         self.location_report_view.setHtml('<p>No location evidence loaded.</p>')
         from .wifi_scan_ui import WiFiScanPanel
         self.wifi_scan_panel = WiFiScanPanel()
-        panels = {"Nearby Wi-Fi": self.wifi_scan_panel, "Summary": self.summary, "Hypotheses": self.hypotheses, "Findings": self.findings,
+        from .path_trace_ui import PathTracePanel
+        self.path_trace_panel = PathTracePanel()
+        panels = {"Nearby Wi-Fi": self.wifi_scan_panel, "Path trace": self.path_trace_panel, "Summary": self.summary, "Hypotheses": self.hypotheses, "Findings": self.findings,
                   "Next tests": followup_panel, "Metrics": metrics_panel, "Collection": self.collection_table,
                   "Collection notes": self.notes, "Spectrum": spectrum_panel, "SDR report": sdr_panel,
                   "Cellular": self.cellular_report_view, "Location": self.location_report_view}
@@ -1010,6 +1013,7 @@ class MainWindow(QMainWindow):
             'sdr': {'hackrf_info', 'hackrf_sweep', 'SDR ranges', 'HackRF connection'},
             'throughput': {'iperf3', 'Throughput server'},
             'wifi_scan': {'netsh', 'nmcli', 'Wi-Fi scan'},
+            'path_trace': {'tracert', 'traceroute', 'ping', 'Trace target'},
         }
         for key in snapshot.get('selected', []):
             if key not in self.collector_badges:
@@ -1071,6 +1075,8 @@ class MainWindow(QMainWindow):
                 parts.append(title)
         if self.flags["throughput"].isChecked():
             parts.append(f"throughput to {self.config.iperf3_server or 'an unconfigured server (set it in Configuration › Network)'}")
+        if self.flags["path_trace"].isChecked():
+            parts.append(f"path trace to {self.config.public_ping_target or 'an unconfigured target (set it in Configuration › Network)'}")
         if self.flags["guided"].isChecked():
             parts.append("one guided follow-up cycle")
         if getattr(self, 'android_input', None):
@@ -1412,6 +1418,7 @@ class MainWindow(QMainWindow):
         self.filter_metrics()
         self.notes.setPlainText("\n".join(readable_text(note) for note in payload.get("notes", [])) or "No collection notes recorded.")
         self.wifi_scan_panel.show_scan(payload["metrics"].get("wifi_scan"))
+        self.path_trace_panel.show_trace(payload["metrics"].get("path_trace"))
         self.export_button.setEnabled(bool(payload.get("evidence_zip")))
         self.view_report_button.setEnabled(bool(payload.get("evidence_zip") or payload.get("artifact_dir")))
         self.map_button.setEnabled(bool(payload.get("run_id")))
