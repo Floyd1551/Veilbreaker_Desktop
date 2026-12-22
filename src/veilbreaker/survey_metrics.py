@@ -17,6 +17,8 @@ METRICS = {
     'latency_ms': ('Latency', 'ms'),
     'jitter_ms': ('Jitter', 'ms'),
     'packet_loss_pct': ('Packet loss', '%'),
+    'wifi_scan_ap_count': ('Nearby access points', 'APs'),
+    'wifi_scan_connected_channel_aps': ('APs sharing connected channel', 'APs'),
     'phone_lte_rsrp': ('Phone LTE RSRP', 'dBm'),
     'phone_lte_rsrq': ('Phone LTE RSRQ', 'dB'),
     'phone_lte_rssi': ('Phone LTE RSSI', 'dBm'),

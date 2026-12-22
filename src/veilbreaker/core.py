@@ -240,7 +240,8 @@ class MetricNormalizer:
     }
     INTS = {"mtu", "pci", "earfcn", "nrarfcn", "bandwidth_mhz", "carrier_aggregation_count",
             "lte_pci", "nr_pci", "lte_earfcn", "nr_nrarfcn", "lte_bandwidth_mhz",
-            "nr_bandwidth_mhz", "neighbor_cell_count"}
+            "nr_bandwidth_mhz", "neighbor_cell_count", "wifi_scan_ap_count",
+            "wifi_scan_busiest_channel_aps", "wifi_scan_connected_channel_aps"}
     BOOLS = {
         "dns_success", "gateway_reachable", "internet_reachable",
         "ipv4_present", "ipv6_present", "gps_fix", "modem_registered",
@@ -298,6 +299,7 @@ class VeilbreakerLogicEngine:
         self._mtu(m, findings, evidence)
         self._performance(m, findings, evidence)
         self._wifi(m, findings, evidence)
+        self._wifi_neighbourhood(m, findings, evidence)
         self._device(m, findings, evidence)
         self._cross_domain(m, findings, evidence)
 
@@ -644,6 +646,17 @@ class VeilbreakerLogicEngine:
     # ---------------------------------------------------------------------
     # DNS / MTU / performance
     # ---------------------------------------------------------------------
+
+    def _wifi_neighbourhood(self, m, findings, evidence):
+        shared = m.get("wifi_scan_connected_channel_aps")
+        if shared is not None and shared >= 5:
+            self._finding(findings, "WIFI-SCAN-001", Severity.NOTICE, Domain.WIFI,
+                "Busy Wi-Fi channel",
+                f"{shared} other access points share or overlap the connected channel.",
+                "Devices on shared channels take turns, which can lower throughput and raise latency. "
+                "This is a count of beacons heard, not a measurement of airtime.",
+                "Compare channel choices in the Nearby Wi-Fi section; in 2.4 GHz use 1, 6 or 11, or move the connection to 5 GHz.",
+                0.6, ["wifi_scan_connected_channel_aps"])
 
     def _dns(self, m, findings, evidence):
         if m.get("dns_success") is False and m.get("internet_reachable") is True:
@@ -3886,6 +3899,7 @@ class ProfessionalVeilbreakerEngine(VeilbreakerLogicEngine):
         self._mtu(m, findings, evidence)
         self._performance(m, findings, evidence)
         self._wifi(m, findings, evidence)
+        self._wifi_neighbourhood(m, findings, evidence)
         self._device(m, findings, evidence)
         self._cross_domain(m, findings, evidence)
 
@@ -4768,6 +4782,7 @@ class VeilbreakerApplication:
 
     def run(self, *, active: bool = False, sdr: bool = False, throughput: bool = False,
             guided: bool = False, starlink: bool = False, cellular: bool = False,
+            wifi_scan: bool = False,
             metrics_file: Optional[str] = None, note: Optional[str] = None, run_id: Optional[str] = None,
             android_input: Optional[Dict[str, Any]] = None, android_live: Optional[Dict[str, Any]] = None,
             cancelled=None) -> RunResult:
@@ -4794,6 +4809,17 @@ class VeilbreakerApplication:
             part, _ = self.acquisition.collect("imported_metrics", lambda: (imported, []))
             metrics.update(part)
         sweep_summaries: List[SweepSummary] = []
+
+        if wifi_scan:
+            from .wifi_scan import WiFiScanCollector, infer_band
+            channel = metrics.get("wifi_channel")
+            channel = channel if isinstance(channel, int) and not isinstance(channel, bool) else None
+            band = infer_band(channel, metrics.get("wifi_radio_type"))[0]
+            connected = (band, channel) if band and channel is not None else None
+            part, n = self.acquisition.collect("wifi_scan", WiFiScanCollector(connected).collect,
+                                               expected=(("wifi_scan_ap_count",),))[:2]
+            metrics.update(part)
+            notes.extend(f"wifi_scan: {x}" for x in n)
 
         if active:
             expected = []
@@ -5227,6 +5253,7 @@ def build_parser() -> argparse.ArgumentParser:
     runp.add_argument("--guided", action="store_true", help="Execute one bounded next-best-test cycle and re-analyze")
     runp.add_argument("--sdr", action="store_true", help="Run configured receive-only HackRF sweeps")
     runp.add_argument("--throughput", action="store_true", help="Run configured iperf3 test")
+    runp.add_argument("--wifi-scan", action="store_true", help="Read the operating system's list of nearby Wi-Fi networks (receive-only)")
     runp.add_argument("--starlink", action="store_true", help="Collect read-only Starlink terminal telemetry for this run")
     runp.add_argument("--cellular", action="store_true", help="Collect native/read-only cellular modem telemetry for this run")
     runp.add_argument("--metrics", help="Merge JSON metrics from a file or '-' for stdin")
@@ -5476,7 +5503,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if args.command == "run":
             result = app.run(active=args.active or args.guided, sdr=args.sdr, throughput=args.throughput,
                              guided=args.guided, starlink=args.starlink, cellular=args.cellular,
-                             metrics_file=args.metrics, note=args.note)
+                             wifi_scan=args.wifi_scan, metrics_file=args.metrics, note=args.note)
             if args.json:
                 print(result.report.to_json())
             else:
