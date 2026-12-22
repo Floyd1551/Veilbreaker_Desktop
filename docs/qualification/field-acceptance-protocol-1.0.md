@@ -1,0 +1,157 @@
+# Veilbreaker Desktop 1.0 field acceptance protocol
+
+Version 1, 2026-12-22. This is the planned test. Record what actually happened in a copy of the [results sheet](field-acceptance-results-template.md), never in this file. The protocol follows the 1.0 checklist in [V1_FIELD_PLATFORM](../planning/V1_FIELD_PLATFORM.md) and the release gates in the progress checklist. It replaces neither.
+
+## Rules
+
+- **One build, one sheet.** A run of this protocol qualifies only the build identified in section 0. Another build needs a new sheet, even when the version string is the same; see the [version audit](source-artifact-version-audit-2026-12-22.md).
+- **Planned and observed stay apart.** Each step states an expected outcome. The sheet records what was seen, in the tester's words, with the evidence file that shows it.
+- **Results:**
+  - **Pass:** the expected outcome was seen on real equipment or data.
+  - **Fail:** something else was seen.
+  - **Blocked:** a prerequisite was missing; name it.
+  - **Not run.**
+  - **N/A:** the step doesn't apply to this build; say why.
+
+  Automated tests, CI runs and the demo dataset never make a step Pass.
+- **Label every value as measured, calculated, estimated, inferred, operator-confirmed or unknown,** the way the application does. Never fill a field with an assumed value. Leave it blank and write "unknown".
+- **No transmission.** No step transmits, intercepts, bypasses or interferes. The HackRF is used receive-only. If a step seems to need more, stop and record it as Blocked.
+- **Keep the evidence.** Name files `<sheet-id>_<step-id>_<short-description>.<ext>`. Keep screenshots, exported reports and evidence ZIPs with the sheet. Store the sheet and its evidence together, and record their SHA-256 values at the end.
+- **Order.** Run sections 1–2 first. Sections 3–9 assume a working install. Section 10 can run after any section.
+
+## 0. Identify the run
+
+Fill this in on the sheet before any step. A step whose identity fields are blank cannot Pass.
+
+| Item | Record |
+|---|---|
+| Build | Version from Settings or `veilbreaker --version`; installer or archive file name and SHA-256; CI run ID and source commit, or "local build, commit unknown" |
+| Build manifest | SHA-256 of `build-manifest.json` in the install folder; its `version`, `checks` and `offline_data` source dates |
+| Machine | OS name, edition and build; CPU; memory; disk free; display resolution and Windows scaling (or Linux desktop and scale) |
+| Network | How "offline" is enforced in section 4 (adapter disabled, cable out, airplane mode) and how it was confirmed |
+| Phone | Model and Android version; Companion APK file name and SHA-256; version the app reports in its captures |
+| SDR | Receiver model and serial; firmware as reported by **Discover HackRF**; antenna |
+| GPS | Source (phone or receiver), model, and how fix quality is reported |
+| Datasets | For each map, terrain, cell-reference and structure pack used: name, source, source date, license, SHA-256 (from **Installed packs**) |
+| Area | Name and WGS84 bounds (west, south, east, north); site description; at least one location with known terrain and one with a known tower |
+
+## 1. Installation lifecycle
+
+Windows uses the per-user installer (`Veilbreaker-<version>-Setup-x64.exe`), which installs into `%LOCALAPPDATA%\Programs\Veilbreaker`. User data lives separately, in `%LOCALAPPDATA%\Veilbreaker` unless Settings names another folder.
+
+| ID | Action | Expected |
+|---|---|---|
+| IN-1 | On a Windows account that has never had Veilbreaker, run the installer | Installs without administrator rights; the Start menu entry opens the application; Settings shows the expected version |
+| IN-2 | Run `veilbreaker selftest` from the install folder | Exit 0 and a self-test summary; no network needed |
+| IN-3 | Upgrade path. Copy the data folder and the old install folder elsewhere, with a hash list. Then install the candidate over the previous release | Existing runs, surveys, field areas and regional packs open unchanged. Settings are kept. The version shown is the candidate's |
+| IN-4 | After IN-3, list files in the install folder that the candidate's archive doesn't contain | Record them. Leftover files from the old version are a finding, because the installer replaces files but does not remove obsolete ones |
+| IN-5 | Uninstall from Windows Settings → Apps | Program folder removed; data folder kept |
+| IN-6 | Reinstall the candidate | Data from before IN-5 opens unchanged |
+| IN-7 | Linux: install the `.deb` with the package manager, launch from the desktop menu, run `veilbreaker selftest`, then remove the package | Same expectations as IN-1, IN-2 and IN-5; the user data folder is kept |
+| IN-8 | Linux: install from the archive with `installer/install-linux.sh`, then remove with `uninstall-linux.sh` | Same as IN-7 |
+
+## 2. Display and legibility
+
+| ID | Action | Expected |
+|---|---|---|
+| DS-1 | Open all seven workspaces at 1280×720, 1366×768 and 1920×1080, each at 100% and 125% Windows scaling | No clipped text, buttons or labels; every control reachable by scrolling; nothing overlaps |
+| DS-2 | At the smallest size, open a calculator in Tools, calculate, and look at the result | The result is in view after **Calculate** without scrolling by hand |
+| DS-3 | Narrow the window below 1050 px wide | Compact navigation replaces the sidebar and every workspace stays reachable |
+
+Record screenshots only for failures and one passing set per size.
+
+## 3. Prepare a field area (online)
+
+**Configuration → Field readiness → Offline data → Regional terrain and structure packs…**
+
+| ID | Action | Expected |
+|---|---|---|
+| AP-1 | In **Add / download**, enter the area bounds and choose **Find USGS terrain for area**, then **Review suggested tiles…** | Each tile shows its source, date, size and whether it is already installed |
+| AP-2 | **Download selected tiles** | Progress shows downloading, checking raster data and installing. Each installed tile appears in **Installed packs** with its provider, source date, license, bounds, SHA-256 and integrity status |
+| AP-3 | **Install included CONUS structures** | Physical-structure packs installed; the counts reported match **Installed packs** |
+| AP-4 | Open a survey map, choose **Cell references / assess path…**, and choose **Install included cell reference** or import an authorized dataset | The reference source, license and dataset date appear in the dialog |
+| AP-5 | In **Area preview**, enter the same bounds, choose **Check local data**, then **Save new** with the area name | The result lists maps, terrain, cell references and structures with their gaps. The area is saved with its check time |
+| AP-6 | In a survey, choose **Prepare report map…** and **Download USGS aerial preview** for the site | Imagery is saved with its bounds, source, date and hash. Leave N/A if aerial imagery isn't needed for the site |
+| AP-7 | **Installed packs → Verify SHA-256** on every pack | All verify |
+
+## 4. Work offline
+
+| ID | Action | Expected |
+|---|---|---|
+| OF-1 | Enforce offline as recorded in section 0 and confirm it (for example, a browser can't load a site) | Confirmation recorded |
+| OF-2 | Close and reopen Veilbreaker | It opens normally with no waits or errors about the network |
+| OF-3 | **Area preview → Load area**, then **Check local data** | Same datasets and gaps as AP-5, with a new check time |
+| OF-4 | Open the survey map | The CONUS overview renders; receiver positions are labelled as receiver positions, not tower locations |
+| OF-5 | Try one online-only action, such as **Find USGS terrain for area** | A clear unavailable or failed message; no hang; installed packs unaffected |
+| OF-6 | Tools: open five calculators from different categories and two field-library articles, and follow one link inside an article | Everything works offline; the link opens inside the application |
+
+## 5. Survey with real equipment
+
+**Surveys → New survey**. Name the survey after the sheet ID.
+
+| ID | Action | Expected |
+|---|---|---|
+| SV-1 | Build a survey of at least four points with the tests the site needs, then **Save survey** | The survey is saved without starting a test |
+| SV-2 | **Run next unrun test / continue session** at point 1 | The result shows in Investigate. Missing measurements are shown as unknown, not zero |
+| SV-3 | At point 2: **Capture next point with phone…**, connect over USB, approve the code on the phone, then **Connect and capture this point** | Phone evidence is attached to the point. Identity, freshness and location quality are labelled. Capture pauses after one point |
+| SV-4 | At point 3: **Configuration → Receiver → RF receiver**, **Discover HackRF**, then **Capture selected preset** (receive only) | The sweep is saved with receiver, frequency range, bin width and gain. The SDR report doesn't claim interference or carrier identity |
+| SV-5 | **Survey map** | Points with GPS evidence are placed. Points without GPS are not given an invented position |
+| SV-6 | **Operator observations…**: record a feature with GPS at one point, and a survey-wide observation without GPS; attach a photo to one | Both saved with time and ID. Unknown material is accepted. The photo is attached and no GPS position is taken from it |
+| SV-7 | Take repeat measurements on either side of the observed feature, keeping device, band and antenna orientation | Both runs are attached. The report shows the difference as measured values, without asserting material loss |
+| SV-8 | **Survey calculations…**: attach a calculation snapshot, such as free-space path loss for the site | The snapshot keeps its inputs, units, assumptions and version. Changing an input afterwards doesn't change any measurement |
+
+## 6. Towers, cell references and line of sight
+
+From the survey map: **Cell references / assess path…**
+
+| ID | Action | Expected |
+|---|---|---|
+| TL-1 | **Match serving cells in selected test** on a run with a complete serving-cell identity | Status shows the match type. The reference's source and dataset date are shown with it |
+| TL-2 | Match a run where only partial identity (for example PCI and EARFCN) is known | The application presents candidates, not an identification. Ambiguity is kept in the saved context |
+| TL-3 | **Nearby structures / assess path…** at the same point | Physical structures are listed separately from estimated cell locations. No structure is linked to a carrier without supporting evidence |
+| TL-4 | **Assess selected path…**, then **Use installed terrain** or **Use installed path coverage**; enter antenna heights and frequency; **Calculate terrain profile** | The profile shows terrain, Earth curvature and the Fresnel zone. Contributing tiles are listed with checksums and source dates. Assumptions are stated, including that bare-earth terrain omits buildings and vegetation |
+| TL-5 | Repeat TL-4 for a path that leaves installed coverage or crosses no-data | Gaps are reported as gaps. Unknown elevation is not drawn as zero. The assessment says it is incomplete |
+| TL-6 | **Keep assessment in context**, then **Save context to survey** | The context, with assumptions and candidates, is saved to the survey |
+| TL-7 | Compare TL-4's profile with the site, a known LOS or a published survey | Record the comparison as observed. Agreement here is evidence for this path only |
+
+## 7. Reports and portability
+
+| ID | Action | Expected |
+|---|---|---|
+| RP-1 | **View survey report / save HTML…** | The report includes measurements, observations, photos, calculation snapshots, LOS context and map, with measured, observed and modelled information visibly separate |
+| RP-2 | **Complete survey**, then **Reopen survey**, edit one observation, and check **View edit history** | The original time and ID are kept and the edit history shows both values |
+| RP-3 | **Export survey and all available evidence…** | A ZIP with an integrity manifest |
+| RP-4 | **Evidence → Verify evidence ZIP…** on RP-3's file | Verified |
+| RP-5 | Copy the ZIP to a second machine (the other OS if possible) that is offline, verify it and open the report | Verifies and renders without network access |
+| RP-6 | Change one byte of a copy of the ZIP and verify it | Verification fails. Record the message; it names the damaged entry when the archive itself still opens |
+
+## 8. Failure and recovery
+
+| ID | Action | Expected |
+|---|---|---|
+| FR-1 | Disconnect the network during **Download selected tiles** | The tile fails with a clear message. Packs installed earlier are unchanged and verify. A retry after reconnecting succeeds |
+| FR-2 | Cancel a tile download | Cancelled. Nothing partial appears in **Installed packs** |
+| FR-3 | Unplug the phone during a phone capture | Partial evidence is kept and labelled. The point can be captured again |
+| FR-4 | Unplug the HackRF during a sweep | The run ends with a clear error. Evidence captured before the unplug is kept |
+| FR-5 | End the Veilbreaker process from Task Manager during a survey run, then reopen and use **Recover interrupted captures** | The run is saved with status "interrupted" and the unfinished collector is named. Acquisition is not resumed. Other survey data is intact |
+| FR-6 | Unplug the GPS source during a survey point | Location is marked unknown or stale, never reused as current |
+| FR-7 | Fill or remove the destination during an evidence export (for example, a USB drive pulled out) | The export fails with a clear message. The survey itself is unchanged |
+| FR-8 | Expired or invalid provider credentials | N/A in this build: no provider used here needs a credential. Revisit if one is added |
+
+## 9. Toolbox and references (offline)
+
+| ID | Action | Expected |
+|---|---|---|
+| TB-1 | Check three calculator results against an independent reference (a datasheet, a textbook or another trusted tool) | Agreement within the stated rounding. Record both values and the source |
+| TB-2 | Give each calculator from TB-1 an invalid input (negative distance, zero frequency) | A clear message; no crash or misleading result |
+| TB-3 | Search the field library for a troubleshooting topic relevant to the site | Relevant articles are found and their sources and review dates are shown |
+
+## 10. Sign-off
+
+The sheet ends with:
+- counts of Pass, Fail, Blocked, Not run and N/A;
+- every Fail and Blocked with an issue reference;
+- the tester's name and date;
+- SHA-256 values for the sheet and its evidence folder.
+
+The owner decides whether the build meets 1.0. This protocol does not decide that.
