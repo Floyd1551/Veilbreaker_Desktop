@@ -12,7 +12,7 @@ import tempfile
 from PySide6.QtCore import Qt, QSize, QProcess, QSignalBlocker, QTimer, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QIcon, QFontDatabase, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QFrame,
+    QApplication, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout, QFrame,
     QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QMainWindow,
     QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea,
     QSpinBox, QSplitter, QStackedWidget, QTableWidget, QTableWidgetItem, QTabWidget, QSizePolicy,
@@ -424,6 +424,9 @@ class MainWindow(QMainWindow):
         layout.addWidget(view, 1)
         layout.addWidget(readout)
         view.load_sweep(self.sweep_selector.currentData())
+        view.set_trace_modes(self.spectrum.trace_modes)
+        if view.traces and self.spectrum.threshold is not None:
+            view.set_threshold(self.spectrum.threshold)
         self.spectrum_dialog = dialog
         dialog.showMaximized()
 
@@ -688,6 +691,37 @@ class MainWindow(QMainWindow):
         while spectrum_actions.count():
             band_actions.addWidget(spectrum_actions.takeAt(0).widget())
         spectrum_layout.addLayout(band_actions)
+        trace_actions = FlowLayout()
+        self.trace_checks = {}
+        for key, title, tip in (("median", "Median", "Middle level per bin across the sweeps."),
+                                ("max", "Max hold", "Highest level seen in each bin."),
+                                ("min", "Min hold", "Lowest level seen in each bin; approximates the quiet floor."),
+                                ("mean", "Average (power)", "Average of linear power, converted back to dB.")):
+            check = QCheckBox(title)
+            check.setToolTip(tip + " Relative dB; uncalibrated.")
+            check.setChecked(key in self.spectrum.trace_modes)
+            check.toggled.connect(self.apply_trace_modes)
+            trace_actions.addWidget(check)
+            self.trace_checks[key] = check
+        threshold_label = QLabel("Occupancy threshold (dB rel.)")
+        trace_actions.addWidget(threshold_label)
+        self.spectrum_threshold = QDoubleSpinBox()
+        self.spectrum_threshold.setRange(-200.0, 50.0)
+        self.spectrum_threshold.setSingleStep(1.0)
+        self.spectrum_threshold.setDecimals(1)
+        self.spectrum_threshold.setAccessibleName("Occupancy threshold, relative dB")
+        self.spectrum_threshold.setToolTip("Bins at or above this level count as occupied. Default: median level + 6 dB.")
+        threshold_label.setBuddy(self.spectrum_threshold)
+        self.spectrum_threshold.valueChanged.connect(self.apply_spectrum_threshold)
+        trace_actions.addWidget(self.spectrum_threshold)
+        next_peak = button("Next peak", self.spectrum_next_peak)
+        next_peak.setToolTip("Mark the strongest unmarked peak (key P). Key M marks the cursor; Delete clears.")
+        trace_actions.addWidget(next_peak)
+        trace_actions.addWidget(button("Clear markers", self.spectrum_clear_markers))
+        spectrum_layout.addLayout(trace_actions)
+        self.spectrum_summary = label("", "muted")
+        self.spectrum_summary.setWordWrap(True)
+        spectrum_layout.addWidget(self.spectrum_summary)
         spectrum_layout.addWidget(self.spectrum, 1)
         self.spectrum_readout = label("", "muted")
         self.spectrum.inspected.connect(self.spectrum_readout.setText)
@@ -1503,6 +1537,31 @@ class MainWindow(QMainWindow):
 
     def select_sweep(self, *_):
         self.spectrum.load_sweep(self.sweep_selector.currentData())
+        self.apply_trace_modes()
+        with QSignalBlocker(self.spectrum_threshold):
+            self.spectrum_threshold.setValue(self.spectrum.threshold if self.spectrum.threshold is not None else 0.0)
+        self.spectrum_threshold.setEnabled(self.spectrum.threshold is not None)
+        self.update_spectrum_summary()
+
+    def update_spectrum_summary(self):
+        summary = self.spectrum.trace_summary
+        self.spectrum_summary.setText(f"{summary['headline']} {summary['next_step']}" if summary else "")
+
+    def apply_trace_modes(self, *_):
+        self.spectrum.set_trace_modes({key for key, check in self.trace_checks.items() if check.isChecked()})
+
+    def apply_spectrum_threshold(self, value):
+        if self.spectrum.traces:
+            self.spectrum.set_threshold(value)
+            self.update_spectrum_summary()
+
+    def spectrum_next_peak(self):
+        if self.spectrum.next_peak() is None and self.spectrum.points:
+            self.spectrum_readout.setText(self.spectrum.marker_readout() or "No further peak to mark.")
+
+    def spectrum_clear_markers(self):
+        self.spectrum.clear_markers()
+        self.spectrum_readout.setText("Markers cleared.")
 
     def open_band_plan(self):
         from .bandplan_ui import BandPlanDialog
