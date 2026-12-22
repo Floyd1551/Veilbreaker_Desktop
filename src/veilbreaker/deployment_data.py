@@ -53,6 +53,22 @@ def _verify_copied_database(path, cancelled):
     return digest.hexdigest()
 
 
+def _bundled_snapshot(source_root, index):
+    """The snapshot the bundle index names; upgrades can leave older snapshot folders beside it."""
+    named = index.get('cell_dataset_id') if isinstance(index, dict) else None
+    if named is not None:
+        if not isinstance(named, str) or not re.fullmatch(r'[a-f0-9]{32}', named):
+            raise ValueError('Bundled cell index names an invalid snapshot.')
+        source = source_root / named
+        if _link_or_reparse(source) or not source.is_dir():
+            raise ValueError('Bundled cell reference snapshot named by its index is missing.')
+        return source
+    entries = [p for p in source_root.iterdir() if re.fullmatch(r'[a-f0-9]{32}', p.name)]
+    if len(entries) != 1 or _link_or_reparse(entries[0]) or not entries[0].is_dir():
+        raise ValueError('Bundled cell reference must contain exactly one snapshot.')
+    return entries[0]
+
+
 def install_bundled_reference(user_root, base=None, cancelled=lambda: False, progress=lambda _: None):
     """Install a verified bundled cell snapshot without changing the active selection.
 
@@ -70,14 +86,11 @@ def install_bundled_reference(user_root, base=None, cancelled=lambda: False, pro
         return {'status': 'unavailable', 'dataset_id': None}
     if _link_or_reparse(source_root) or not source_root.is_dir():
         raise ValueError('Bundled cell reference storage is invalid.')
-    entries = [p for p in source_root.iterdir() if re.fullmatch(r'[a-f0-9]{32}', p.name)]
-    if len(entries) != 1 or _link_or_reparse(entries[0]) or not entries[0].is_dir():
-        raise ValueError('Bundled cell reference must contain exactly one snapshot.')
-    source = entries[0]
     index_path = included / 'manifest.json'
     if _link_or_reparse(index_path): raise ValueError('Bundled cell index is invalid.')
     index = _json(index_path)
     if not isinstance(index, dict): raise ValueError('Bundled cell index is invalid.')
+    source = _bundled_snapshot(source_root, index)
     checksum = index.get('cell_database_sha256')
     manifest_path = source / 'manifest.json'
     if _link_or_reparse(manifest_path): raise ValueError('Bundled cell manifest is invalid.')
@@ -146,12 +159,9 @@ def seed_reference(user_root, base=None):
     source_root = included / 'cell-reference'
     if not source_root.is_dir():
         return None
-    entries = [p for p in source_root.iterdir() if p.is_dir() and re.fullmatch(r'[a-f0-9]{32}', p.name)]
-    if len(entries) != 1:
-        raise ValueError('Bundled cell reference must contain exactly one snapshot.')
-    source = entries[0]
-    manifest = json.loads((source / 'manifest.json').read_text(encoding='utf-8'))
     bundle_manifest = json.loads((included / 'manifest.json').read_text(encoding='utf-8'))
+    source = _bundled_snapshot(source_root, bundle_manifest)
+    manifest = json.loads((source / 'manifest.json').read_text(encoding='utf-8'))
     if manifest.get('dataset_id') != source.name or manifest.get('format') != 'opencellid':
         raise ValueError('Bundled cell reference manifest is invalid.')
     checksum = bundle_manifest.get('cell_database_sha256')
