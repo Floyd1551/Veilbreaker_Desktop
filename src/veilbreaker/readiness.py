@@ -27,6 +27,12 @@ def check_selected(config, options):
         executable('iperf3')
         add('Throughput server', 'Configured' if config.iperf3_server else 'Missing',
             f'{config.iperf3_server or "Set server in Configuration"}:{config.iperf3_port}. Server reachability and permission untested.')
+    if options.get('wifi_scan'):
+        if platform.system() == 'Windows':
+            executable('netsh')
+        elif platform.system() == 'Linux':
+            executable('nmcli')
+        add('Wi-Fi scan', 'Untested', 'Windows may require location permission; the Wi-Fi adapter must be enabled. No scan run by this checklist.')
     if options.get('sdr'):
         collector = core.HackRFCollector(config.sdr, config.artifacts_dir / 'readiness')
         for name in ('hackrf_info', 'hackrf_sweep'):

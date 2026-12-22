@@ -219,3 +219,66 @@ def scan_summary(aps, congestion, connected=None):
     return {'ap_count': len(aps), 'network_count': network_count, 'unplaced': unplaced, 'busiest': busiest,
             'connected_channel_aps': connected_aps, 'quietest_24': quietest, 'headline': headline,
             'next_step': next_step}
+
+
+MAX_STORED_APS = 200
+
+
+class WiFiScanCollector:
+    """Read the OS Wi-Fi scan list. Sends nothing; never joins a network."""
+    name = 'wifi_scan'
+
+    def __init__(self, connected=None):
+        self.connected = connected
+
+    def _command(self, system):
+        if system == 'Windows':
+            return ['netsh', 'wlan', 'show', 'networks', 'mode=bssid'], 10, 'windows_netsh_bssid'
+        return (['nmcli', '-t', '-f', 'SSID,BSSID,CHAN,FREQ,SIGNAL,SECURITY,IN-USE', 'device', 'wifi', 'list',
+                 '--rescan', 'auto'], 20, 'linux_nmcli')
+
+    def collect(self):
+        import platform
+        from . import core
+        system = platform.system()
+        if system not in ('Windows', 'Linux'):
+            return {}, [f'Nearby Wi-Fi scan is not implemented for {system}.']
+        argv, timeout, source = self._command(system)
+        if not core.command_exists(argv[0]):
+            return {}, [f'{argv[0]} is not available; nearby networks remain unknown.']
+        res = core.run_command(argv, timeout)
+        output = (res.stdout or '') + '\n' + (res.stderr or '')
+        if res.timed_out:
+            return {}, [f'{argv[0]} timed out after {timeout} s; nearby networks remain unknown.']
+        if system == 'Windows':
+            note = netsh_failure_note(output)
+            if note:
+                return {}, [note]
+        if res.returncode != 0:
+            first = next((line.strip() for line in output.splitlines() if line.strip()), 'no output')
+            return {}, [f'{argv[0]} failed: {first}']
+        if system == 'Windows':
+            aps = parse_netsh_bssids(res.stdout)
+            if aps is None:
+                return {}, ['netsh output not recognised (the parser reads English field names); '
+                            'nearby networks remain unknown.']
+        else:
+            aps = parse_nmcli(res.stdout)
+        from .core import utcnow_iso
+        aps = sorted(aps, key=lambda a: -(a['signal_pct'] if a.get('signal_pct') is not None else -1))
+        congestion = channel_congestion(aps)
+        summary = scan_summary(aps, congestion, self.connected)
+        metrics = {
+            'wifi_scan': {'source': source, 'scanned_utc': utcnow_iso(), 'aps': aps[:MAX_STORED_APS],
+                          'stored_aps': min(len(aps), MAX_STORED_APS), 'congestion': congestion,
+                          'summary': summary, 'connected': list(self.connected) if self.connected else None,
+                          'signal_units': SIGNAL_LABEL},
+            'wifi_scan_ap_count': len(aps),
+            'wifi_scan_busiest_channel_aps': summary['busiest']['aps'] if summary['busiest'] else 0,
+        }
+        if summary['connected_channel_aps'] is not None:
+            metrics['wifi_scan_connected_channel_aps'] = summary['connected_channel_aps']
+        notes = []
+        if system == 'Windows':
+            notes.append('Windows reports its most recent scan; it may not be from this moment.')
+        return metrics, notes
