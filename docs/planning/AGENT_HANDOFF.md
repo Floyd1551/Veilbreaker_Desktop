@@ -2,6 +2,21 @@
 
 Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest entries at the top. Record what was verified, not just what was changed. The project owner has final authority over scope, architecture and releases.
 
+## 2026-12-22 — Claude: field capabilities (spectrum traces, Nearby Wi-Fi, path trace, map export)
+
+Owner request: research comparable tools and add capabilities, "incredibly advanced but accessible to entry level and professionals". Spec [2026-12-22-field-capabilities-design](../superpowers/specs/2026-12-22-field-capabilities-design.md), plan [2026-12-22-field-capabilities](../superpowers/plans/2026-12-22-field-capabilities.md). Base `a3a087c` on `claude/sleepy-maxwell-cb546k`; not merged to `main`.
+
+What was added (all optional, offline, no transmission beyond the existing ping-style probes):
+- **Spectrum traces** (`spectrum_traces.py`, `spectrum.py`, Investigate › Spectrum): median, max hold, min hold and power-average traces; four markers with delta readout and next peak; occupancy threshold, gold occupancy strip and a plain summary. Values are dB relative.
+- **Nearby Wi-Fi** (`wifi_scan.py`, `wifi_scan_ui.py`, `run --wifi-scan`): reads `netsh wlan show networks mode=bssid` or `nmcli`. Channel chart, AP table, finding WIFI-SCAN-001. Localized netsh and Windows 24H2 location refusals leave the scan unknown with a note.
+- **Path trace** (`path_trace.py`, `path_trace_ui.py`, `run --path-trace`): `tracert -d` / `traceroute -n` to the public ping target, ten pings per hop, loss-onset classification, finding PATH-TRACE-001. The target is validated before any command runs.
+- **Map export** (`map_export.py`, `map_ui.py`): **Export map data…** writes GeoJSON, KML or CSV with per-run measurements and provenance.
+- Four Field library articles; acceptance steps FC-1 to FC-8 (protocol §11 and the results sheet).
+
+Contracts: no change to capture/storage contracts, evidence semantics or `android-companion/`. Additive only: metric keys `wifi_scan`, `wifi_scan_ap_count`, `wifi_scan_busiest_channel_aps`, `wifi_scan_connected_channel_aps`, `path_trace`, `path_trace_hops`, `path_trace_loss_onset_hop`, `path_trace_destination_loss_pct`; survey step flags `wifi_scan` and `path_trace` (older sessions default them to false and still run); the GeoJSON export gains a `measurements` property. Two new result sections ("Nearby Wi-Fi", "Path trace") under Measurements; the pinned section count in `test_gui_finish` moved 11 → 13.
+
+Verified here: full isolated gate, 157 modules / 1,131 tests, exit 0, one Windows-only skip. 1280×720 screenshots of the Spectrum, Nearby Wi-Fi and Path trace sections were reviewed. **Not hardware-validated:** netsh, nmcli, tracert and traceroute outputs are fixtures; no real Wi-Fi adapter, network path, Google Earth or QGIS has been used. The FC steps are how to check that.
+
 ## 2026-12-22 — Claude: owner's install upgraded to 0.77.0rc1; upgrade defect fixed
 
 With the owner's authorization, the installed 0.68.0rc1 on the owner's Windows PC was replaced with the owner's own local `0.77.0rc1` build. That build dates from 2026-12-20, was made from `main` with the commit unknown, and does not contain this branch's fixes.
