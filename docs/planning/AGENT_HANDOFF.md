@@ -2,6 +2,19 @@
 
 Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest entries at the top. Record what was verified, not just what was changed. The project owner has final authority over scope, architecture and releases.
 
+## 2026-12-22 — Claude: source, artifact and version audit (handoff task F, first pass)
+
+**Active work declared:** base `9495c4e`. Owned file: new `docs/qualification/source-artifact-version-audit-2026-12-22.md`. Read-only otherwise: no version, installer, packaging-script or installed-program change; existing manifests and `dist` artifacts untouched.
+
+Report: [source, artifact and version audit](../qualification/source-artifact-version-audit-2026-12-22.md). Main findings:
+- Build manifests list `veilbreaker-desktop 0.10.0rc1` because of a stale editable install on the build PC.
+- No manifest records the source commit or whether the tree was clean.
+- `0.77.0rc1` names several different builds.
+- The installed program is 0.68.0rc1.
+- No release or tag exists, so CI artifacts expiring 2027-03-22 are the only off-machine copies.
+
+Six delivery proposals await the owner. The 0.8.39 APK named in the handoff was not found in the owner's `dist`.
+
 ## 2026-12-22 — Claude: regional pack corruption and recovery (handoff task D)
 
 **Active work declared:** branch `claude/sleepy-maxwell-cb546k`, base `dfda25a`. Files: `src/veilbreaker/regional_packs.py`, `regional_pack_download.py`, a two-line progress label in `regional_packs_ui.py`, their three test modules, `docs/regional-data-packs.md` and the matrix row. No schema, manifest, provider or navigation change.
