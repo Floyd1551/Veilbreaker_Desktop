@@ -63,6 +63,7 @@ class RFToolsDialog(QDialog):
         layout.addLayout(preset_actions)
         self.preset_status = QLabel()
         self.preset_status.setWordWrap(True)
+        self.preset_status.hide()  # shown only while it has a message
         layout.addWidget(self.preset_status)
         self.source_label = QLabel()
         self.source_label.setWordWrap(True)
@@ -202,9 +203,9 @@ class RFToolsDialog(QDialog):
             records = list_presets(self.preset_path, self.selector.currentData())
         except ValueError as exc:
             records = ()
-            self.preset_status.setText(str(exc))
+            self._set_preset_status(str(exc))
         else:
-            self.preset_status.clear()
+            self._set_preset_status('')
         for record in records:
             self.preset_selector.addItem(record.get('name', 'Unnamed preset'), record['id'])
             self.preset_selector.setItemData(self.preset_selector.count() - 1,
@@ -239,10 +240,10 @@ class RFToolsDialog(QDialog):
             record = save_preset(self.preset_path, name, self.selector.currentData(),
                                  {key: entry.text() for key, entry in self.inputs.items()}, notes)
         except (ValueError, OSError) as exc:
-            self.preset_status.setText(f'Could not save preset: {exc}')
+            self._set_preset_status(f'Could not save preset: {exc}')
             return False
         self.refresh_presets(record['id'])
-        self.preset_status.setText(f'Saved operator input preset: {record["name"]}. No measurement was created.')
+        self._set_preset_status(f'Saved operator input preset: {record["name"]}. No measurement was created.')
         return True
 
     def load_selected_preset(self):
@@ -254,14 +255,14 @@ class RFToolsDialog(QDialog):
                 raise ValueError('Selected preset is unavailable or does not match this calculator.')
             calculate(record['tool_id'], record['inputs'])
         except (ValueError, OSError) as exc:
-            self.preset_status.setText(f'Could not load preset: {exc}')
+            self._set_preset_status(f'Could not load preset: {exc}')
             return False
         self._source = None
         self.source_label.hide()
         for key, value in record['inputs'].items():
             self.inputs[key].setText(f'{value:g}')
         self.invalidate()
-        self.preset_status.setText(f'Loaded operator inputs from {record["name"]}. Choose Calculate for a new result.')
+        self._set_preset_status(f'Loaded operator inputs from {record["name"]}. Choose Calculate for a new result.')
         return True
 
     def delete_selected_preset(self, confirm=True):
@@ -274,10 +275,10 @@ class RFToolsDialog(QDialog):
         try:
             removed = delete_preset(self.preset_path, preset_id)
         except (ValueError, OSError) as exc:
-            self.preset_status.setText(f'Could not delete preset: {exc}')
+            self._set_preset_status(f'Could not delete preset: {exc}')
             return False
         self.refresh_presets()
-        self.preset_status.setText('Deleted saved input preset.' if removed else 'Preset was already absent.')
+        self._set_preset_status('Deleted saved input preset.' if removed else 'Preset was already absent.')
         return removed
 
     def invalidate(self, *_):
@@ -315,6 +316,10 @@ class RFToolsDialog(QDialog):
                 half = min(self.result.height(), parent.viewport().height()) // 2
                 parent.ensureVisible(0, top + half, 0, half)
             parent = parent.parentWidget()
+
+    def _set_preset_status(self, text):
+        self.preset_status.setText(text)
+        self.preset_status.setVisible(bool(text))
 
     def run_calculation(self):
         self.invalidate()
