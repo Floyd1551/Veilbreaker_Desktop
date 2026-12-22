@@ -1011,13 +1011,14 @@ class RegionalPacksDialog(JobDialog):
                 if value.get('phase') == 'verify':
                     label += ' · Verifying installed checksum'
                 else:
-                    phase = 'Downloading' if value.get('phase') == 'download' else 'Installing'
+                    phase = {'download': 'Downloading', 'check': 'Checking raster data ·'}.get(value.get('phase'), 'Installing')
                     label += f" · {phase} {value.get('bytes', 0) / 1024 / 1024:.1f} MiB"
             elif value['event'] == 'result':
                 label += f" · {value['status']}"
             self.status.setText(label)
         else:
-            self.status.setText(f"{value.get('phase', 'Transferred').capitalize()} {value.get('bytes', 0) / 1024 / 1024:.1f} MiB…")
+            phase = 'Checking raster data ·' if value.get('phase') == 'check' else value.get('phase', 'Transferred').capitalize()
+            self.status.setText(f"{phase} {value.get('bytes', 0) / 1024 / 1024:.1f} MiB…")
 
     @Slot()
     def job_finished(self):

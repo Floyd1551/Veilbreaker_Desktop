@@ -83,6 +83,20 @@ class RegionalPacksUITests(unittest.TestCase):
                 self.assertIn('not proof',dialog.status.text())
             finally: dialog.close()
 
+    def test_install_progress_names_the_raster_read_check(self):
+        with tempfile.TemporaryDirectory() as folder:
+            dialog = RegionalPacksDialog(None, AppConfig(data_dir=folder))
+            try:
+                dialog.job_progress({'bytes': 2 * 1024 * 1024})
+                self.assertEqual(dialog.status.text(), 'Transferred 2.0 MiB…')
+                dialog.job_progress({'bytes': 2 * 1024 * 1024, 'phase': 'check'})
+                self.assertEqual(dialog.status.text(), 'Checking raster data · 2.0 MiB…')
+                dialog.job_progress({'event': 'progress', 'phase': 'check', 'index': 1, 'total': 2,
+                                     'title': 'Tile A', 'bytes': 1024 * 1024})
+                self.assertEqual(dialog.status.text(), 'Tile 1/2 · Tile A · Checking raster data · 1.0 MiB')
+            finally:
+                dialog.close()
+
     def test_included_conus_reference_runs_as_background_job_and_reports_limitations(self):
         from unittest.mock import patch
         from veilbreaker.regional_packs_ui import _bundled_structures_job
