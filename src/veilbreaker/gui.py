@@ -132,7 +132,7 @@ CONFIGURATION_GROUPS = (
 # Investigate result sections, grouped. Navigate by name with MainWindow.show_result.
 RESULT_GROUPS = (
     ("Assessment", ("Summary", "Hypotheses", "Findings", "Next tests")),
-    ("Measurements", ("Metrics", "Collection", "Collection notes")),
+    ("Measurements", ("Metrics", "Collection", "Collection notes", "Nearby Wi-Fi")),
     ("Radio and location", ("Spectrum", "SDR report", "Cellular", "Location")),
 )
 
@@ -505,6 +505,7 @@ class MainWindow(QMainWindow):
             ("starlink", "Starlink", "Read telemetry from the configured dish management endpoint."),
             ("sdr", "SDR sweep", "Receive-only HackRF sweep of configured ranges."),
             ("throughput", "Throughput", "Generate traffic to the configured iperf3 server."),
+            ("wifi_scan", "Nearby Wi-Fi", "Read the operating system's list of nearby Wi-Fi networks. Receive-only."),
         ]:
             check = QCheckBox(title)
             check.setToolTip(tip)
@@ -519,7 +520,7 @@ class MainWindow(QMainWindow):
             card_icon = QLabel()
             card_icon.setObjectName('collectorIcon')
             card_icon.setAccessibleName(title + ' collector icon')
-            card_icon.setPixmap(ui_icon({'active': 'network', 'guided': 'guided'}.get(key, key)).pixmap(22, 22))
+            card_icon.setPixmap(ui_icon({'active': 'network', 'guided': 'guided', 'wifi_scan': 'wifi'}.get(key, key)).pixmap(22, 22))
             card_header.addWidget(card_icon)
             card_header.addWidget(check, 1)
             card_layout.addLayout(card_header)
@@ -747,7 +748,9 @@ class MainWindow(QMainWindow):
         self.cellular_report_view.setHtml('<p>No Android cellular evidence in this run.</p>')
         self.location_report_view = OfflineReportBrowser()
         self.location_report_view.setHtml('<p>No location evidence loaded.</p>')
-        panels = {"Summary": self.summary, "Hypotheses": self.hypotheses, "Findings": self.findings,
+        from .wifi_scan_ui import WiFiScanPanel
+        self.wifi_scan_panel = WiFiScanPanel()
+        panels = {"Nearby Wi-Fi": self.wifi_scan_panel, "Summary": self.summary, "Hypotheses": self.hypotheses, "Findings": self.findings,
                   "Next tests": followup_panel, "Metrics": metrics_panel, "Collection": self.collection_table,
                   "Collection notes": self.notes, "Spectrum": spectrum_panel, "SDR report": sdr_panel,
                   "Cellular": self.cellular_report_view, "Location": self.location_report_view}
@@ -1006,6 +1009,7 @@ class MainWindow(QMainWindow):
             'starlink': {'Starlink backend', 'Starlink endpoint'},
             'sdr': {'hackrf_info', 'hackrf_sweep', 'SDR ranges', 'HackRF connection'},
             'throughput': {'iperf3', 'Throughput server'},
+            'wifi_scan': {'netsh', 'nmcli', 'Wi-Fi scan'},
         }
         for key in snapshot.get('selected', []):
             if key not in self.collector_badges:
@@ -1061,7 +1065,8 @@ class MainWindow(QMainWindow):
         active = self.flags["active"].isChecked() or self.flags["guided"].isChecked()
         if active:
             parts.append(f"ping {self.config.public_ping_target} and DNS {self.config.dns_test_host}")
-        for key, title in (("cellular", "read-only modem telemetry"), ("starlink", "Starlink telemetry"), ("sdr", "receive-only SDR sweep")):
+        for key, title in (("cellular", "read-only modem telemetry"), ("starlink", "Starlink telemetry"), ("sdr", "receive-only SDR sweep"),
+                           ("wifi_scan", "nearby Wi-Fi scan (receive-only)")):
             if self.flags[key].isChecked():
                 parts.append(title)
         if self.flags["throughput"].isChecked():
@@ -1406,6 +1411,7 @@ class MainWindow(QMainWindow):
         self.metrics.setSortingEnabled(True)
         self.filter_metrics()
         self.notes.setPlainText("\n".join(readable_text(note) for note in payload.get("notes", [])) or "No collection notes recorded.")
+        self.wifi_scan_panel.show_scan(payload["metrics"].get("wifi_scan"))
         self.export_button.setEnabled(bool(payload.get("evidence_zip")))
         self.view_report_button.setEnabled(bool(payload.get("evidence_zip") or payload.get("artifact_dir")))
         self.map_button.setEnabled(bool(payload.get("run_id")))
