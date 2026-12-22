@@ -27,7 +27,7 @@ Verified here: full isolated gate, 157 modules / 1,131 tests, exit 0, one Window
 - The map export no longer labels mock or questionable fixes as measured. KML descriptions are HTML-escaped and characters that are invalid in XML are removed.
 - The documentation claims about probes, rescans and locale handling were corrected.
 
-After the fixes: 158 modules / 1,150 tests, exit 0, one Windows-only skip. 1280×720 screenshots of the Spectrum, Nearby Wi-Fi and Path trace sections were reviewed. **Not hardware-validated:** netsh, nmcli, tracert and traceroute outputs are fixtures; no real Wi-Fi adapter, network path, Google Earth or QGIS has been used. The FC steps are how to check that.
+After the fixes: 158 modules / 1,150 tests, exit 0, one Windows-only skip, at `6b7a989`; CI run 50981305477 passed on windows-latest and ubuntu-24.04. 1280×720 screenshots of the Spectrum, Nearby Wi-Fi and Path trace sections were reviewed. **Not hardware-validated:** netsh, nmcli, tracert and traceroute outputs are fixtures; no real Wi-Fi adapter, network path, Google Earth or QGIS has been used. The FC steps are how to check that.
 
 ## 2026-12-22 — Claude: owner's install upgraded to 0.77.0rc1; upgrade defect fixed
 
