@@ -133,4 +133,23 @@ ARTICLES = (
 <p><b>Sources:</b> <a href="https://www.iana.org/assignments/service-names-port-numbers/service-names-port-numbers.xhtml">IANA Service Name and Transport Protocol Port Number Registry</a>; <a href="https://www.rfc-editor.org/rfc/rfc6335">RFC 6335, port ranges</a>; <a href="https://www.rfc-editor.org/rfc/rfc1035">RFC 1035, DNS</a>; <a href="https://www.rfc-editor.org/rfc/rfc7766">RFC 7766, DNS over TCP</a>; <a href="https://www.rfc-editor.org/rfc/rfc2131">RFC 2131, DHCP</a>; <a href="https://www.rfc-editor.org/rfc/rfc5905">RFC 5905, NTPv4</a>; <a href="https://www.rfc-editor.org/rfc/rfc9110">RFC 9110, HTTP semantics</a>; <a href="https://www.rfc-editor.org/rfc/rfc9114">RFC 9114, HTTP/3</a>; <a href="https://www.rfc-editor.org/rfc/rfc8415">RFC 8415, DHCPv6</a>; <a href="https://www.rfc-editor.org/rfc/rfc7858">RFC 7858, DNS over TLS</a>; <a href="https://software.es.net/iperf/invoking.html">iperf3 documentation</a>.</p>''',
             related_tools=('subnet',),
             keywords=('port', 'TCP', 'UDP', 'DNS 53', 'DHCP 67 68', 'NTP 123', 'HTTPS 443', 'iperf3 5201', 'Starlink 9200', 'firewall', 'IANA')),
+    Article('path-trace-finding-where-loss-begins', 'Path trace: finding where loss begins', GROUP, '2026-12-22', '''<h2>Path trace: finding where loss begins</h2>
+<p><b>Reviewed 2026-12-22.</b> How to read Investigate › Path trace after a run with the Path trace collector selected.</p>
+<h3>In one line</h3>
+<p>Loss that starts at one hop and continues all the way to the destination points at that hop or the link into it. Loss that appears at one router and disappears again further on is that router ignoring probes, not lost traffic.</p>
+<h3>How the trace works</h3>
+<p>Every IP packet carries a hop limit (TTL). <code>tracert</code> on Windows and <code>traceroute</code> on Linux send probes (ICMP echo on Windows, UDP by default on Linux) with a hop limit of 1, 2, 3 and so on; each router that drops a probe for running out of hops sends back an ICMP "time exceeded" message, which reveals its address. Veilbreaker runs the trace once (at most 20 hops, without name lookups), then sends ten echo requests to each router that answered, in parallel, to measure loss and delay per hop. This is the same idea as MTR and PingPlotter, compressed into one short window.</p>
+<h3>Reading the table</h3>
+<ul><li><b>Loss that persists:</b> if hop 5 shows 30% and every later hop, including the destination, shows about 30% or more, the problem is at hop 5 or on the link between hops 4 and 5. Those rows are tinted amber.</li>
+<li><b>Loss at one router only:</b> if hop 5 shows 60% but hops 6 onward are clean, hop 5 is rate-limiting its own replies. Traffic passing through it is fine. The Loss % cell says "probe replies limited".</li>
+<li><b>No reply (hidden hop):</b> some routers never answer probes. That is unknown, not 0% and not 100%.</li>
+<li><b>Hop 1</b> is your own gateway. Loss that starts there is the local link: Wi-Fi, cable, or the router itself.</li></ul>
+<h3>Why routers answer slowly</h3>
+<p>Routers forward traffic in hardware but answer probes in software, at low priority and often rate-limited. A high or jittery delay at one hop that does not carry on to later hops is that router's control plane being busy, not your traffic waiting. The return path can also differ from the outbound path (asymmetric routing), so a hop's delay can include a different route back.</p>
+<h3>What to send to a provider</h3>
+<p>Export the evidence: the trace rows, the time of day, the target, and an application-level result (throughput or a ping to the destination) that shows the loss is real. Name the first hop where loss starts and persists, and say whether it repeats at different times.</p>
+<p><b>Limitations:</b> One trace is a short sample; intermittent loss can be missed, so repeat it at different times. ICMP deprioritisation means per-hop loss is only meaningful when it continues to the destination. Some networks filter traceroute probes entirely, so a trace that does not reach the destination does not prove the destination is down. Probes are sent to the configured public ping target only.</p>
+<p><b>Sources:</b> <a href="https://www.rfc-editor.org/rfc/rfc1393">RFC 1393, Traceroute Using an IP Option</a>; <a href="https://www.rfc-editor.org/rfc/rfc792">RFC 792, Internet Control Message Protocol</a>; <a href="https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/tracert">Microsoft, tracert command reference</a>; <a href="https://www.bitwizard.nl/mtr/">MTR project</a>.</p>''',
+            related_tools=('subnet',),
+            keywords=('traceroute', 'tracert', 'MTR', 'hop', 'packet loss', 'TTL', 'ICMP', 'deprioritise', 'PingPlotter')),
 )
