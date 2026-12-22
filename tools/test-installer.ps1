@@ -77,11 +77,18 @@ try {
     if ($process.ExitCode -ne 0) { throw 'Reinstall failed.' }
     if ((Get-FileHash -LiteralPath (Join-Path $dataRoot 'config.json')).Hash -ne $configHash) { throw 'Reinstall modified user config.' }
     $checks.Add('Reinstall preserves user configuration')
-    if (Test-Path -LiteralPath $staleSnapshot) { throw 'Reinstall kept bundled data from an earlier build.' }
     if (-not (Test-Path -LiteralPath $operatorFile)) { throw 'Reinstall removed a file the operator saved in the program folder.' }
     $bundledIndex = Join-Path $projectRoot 'dist/Veilbreaker/offline-data/manifest.json'
-    if ((Test-Path -LiteralPath $bundledIndex) -and -not (Test-Path -LiteralPath (Join-Path $installRoot 'offline-data/manifest.json'))) { throw 'Reinstall lost the current bundled data.' }
-    $checks.Add('Reinstall replaces bundled data and keeps operator files')
+    if (Test-Path -LiteralPath $bundledIndex) {
+        # A build with its own offline data replaces the installed data whole.
+        if (Test-Path -LiteralPath $staleSnapshot) { throw 'Reinstall kept bundled data from an earlier build.' }
+        if (-not (Test-Path -LiteralPath (Join-Path $installRoot 'offline-data/manifest.json'))) { throw 'Reinstall lost the current bundled data.' }
+        $checks.Add('Reinstall replaces bundled data and keeps operator files')
+    } else {
+        # A build without offline data (such as a CI build) must not remove the installed data.
+        if (-not (Test-Path -LiteralPath (Join-Path $staleSnapshot 'cells.sqlite'))) { throw 'Reinstall of a build without offline data removed the installed offline data.' }
+        $checks.Add('Reinstall without bundled data keeps installed offline data and operator files')
+    }
 } finally {
     $env:VEILBREAKER_DATA_DIR = $priorDataDir
     $uninstaller = Join-Path $installRoot 'unins000.exe'
