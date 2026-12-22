@@ -111,7 +111,9 @@ def parse_netsh_bssids(text):
 
 
 def netsh_failure_note(text):
-    lowered = (text or '').lower()
+    # Network names are free text: leave SSID/BSSID lines out of the check.
+    lowered = '\n'.join(line for line in (text or '').lower().splitlines()
+                         if not re.match(r'\s*b?ssid\b', line))
     if 'location' in lowered and 'permission' in lowered:
         return ('Windows needs location permission for Wi-Fi scan results (Settings › Privacy & security › Location). '
                 'Nearby networks remain unknown.')

@@ -101,9 +101,10 @@ class SpectrumView(QWidget):
             if self.cursor is None:
                 return
             mhz = self.cursor[0]
-        if len(self.markers) >= MAX_MARKERS:
+        bin_mhz = self._median_at(mhz)[0]
+        if len(self.markers) >= MAX_MARKERS or bin_mhz in self.markers:
             return
-        self.markers.append(self._median_at(mhz)[0])
+        self.markers.append(bin_mhz)
         self.inspected.emit(self.marker_readout())
         self.update()
 

@@ -146,7 +146,7 @@ From the survey map: **Cell references / assess path…**
 | TB-2 | Give each calculator from TB-1 an invalid input (negative distance, zero frequency) | A clear message; no crash or misleading result |
 | TB-3 | Search the field library for a troubleshooting topic relevant to the site | Relevant articles are found and their sources and review dates are shown |
 
-## 11. Field capabilities
+## 10. Field capabilities
 
 These steps cover the spectrum traces, Nearby Wi-Fi, path trace and map export added on 2026-12-22. They are fixture-tested; these steps are their first check against real hardware and real networks.
 
@@ -161,7 +161,7 @@ These steps cover the spectrum traces, Nearby Wi-Fi, path trace and map export a
 | FC-7 | On the survey map, choose a metric and **Export map data…** as KML; open the file in Google Earth | Placemarks sit at the surveyed positions with the same colours as the map. Operator placements say "Operator placement — not a GPS fix". Descriptions list each measurement with its source |
 | FC-8 | Export the same points as CSV and load it in QGIS as delimited text (X longitude, Y latitude, EPSG:4326) | Points line up with the GeoJSON export of the same view. Empty metric cells stay empty (not zero), and negative values such as RSRP stay numeric |
 
-## 10. Sign-off
+## 11. Sign-off
 
 The sheet ends with:
 - counts of Pass, Fail, Blocked, Not run and N/A;
