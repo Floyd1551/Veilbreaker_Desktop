@@ -4,6 +4,14 @@ from .gui import label, button, table, fill
 from .widgets import FlowLayout
 from .survey_flow import next_point_context
 
+INPUT_NAMES = {'active': 'Ping / DNS', 'guided': 'Guided checks', 'cellular': 'Serial modem', 'starlink': 'Starlink',
+               'sdr': 'HackRF receive', 'throughput': 'Throughput', 'wifi_scan': 'Nearby Wi-Fi', 'path_trace': 'Path trace'}
+
+
+def point_inputs(options):
+    """Readable list of a point's selected collectors; unknown keys are shown as-is."""
+    return ', '.join(INPUT_NAMES.get(key, key) for key, value in options.items() if value) or 'Passive host observations'
+
 
 class SurveyFlowPanel(QWidget):
     def __init__(self, page):
@@ -49,8 +57,7 @@ class SurveyFlowPanel(QWidget):
             else:
                 try:
                     context = next_point_context(self.page.window.config, self.page.session_path)
-                    names = {'active': 'Ping / DNS', 'guided': 'Guided checks', 'cellular': 'Serial modem', 'starlink': 'Starlink', 'sdr': 'HackRF receive', 'throughput': 'Throughput'}
-                    inputs = ', '.join(names[k] for k,v in context['options'].items() if v) or 'Passive host observations'
+                    inputs = point_inputs(context['options'])
                     mode = 'Manual: capture one point, then pause.' if context['manual'] else f"Batch: capture all {context['remaining']} remaining points."
                     message = prefix + f"Next: {context['label']} · {inputs}. {mode} Uses saved point settings."
                 except (OSError, ValueError, KeyError) as exc:

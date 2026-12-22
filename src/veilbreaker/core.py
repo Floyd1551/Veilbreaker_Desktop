@@ -4830,7 +4830,7 @@ class VeilbreakerApplication:
             channel = channel if isinstance(channel, int) and not isinstance(channel, bool) else None
             band = infer_band(channel, metrics.get("wifi_radio_type"))[0]
             connected = (band, channel) if band and channel is not None else None
-            part, n = self.acquisition.collect("wifi_scan", WiFiScanCollector(connected).collect,
+            part, n = self.acquisition.collect("wifi_scan", WiFiScanCollector(connected, metrics.get("wifi_bssid")).collect,
                                                expected=(("wifi_scan_ap_count",),))[:2]
             metrics.update(part)
             notes.extend(f"wifi_scan: {x}" for x in n)

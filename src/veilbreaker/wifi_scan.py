@@ -228,14 +228,23 @@ class WiFiScanCollector:
     """Read the OS Wi-Fi scan list. Sends nothing; never joins a network."""
     name = 'wifi_scan'
 
-    def __init__(self, connected=None):
+    def __init__(self, connected=None, connected_bssid=None):
         self.connected = connected
+        self.connected_bssid = (connected_bssid or '').strip().lower() or None
+
+    def _connected_from_scan(self, aps):
+        """The connected AP as the scan itself reports it: nmcli's in-use row, or the BSSID Windows connects to."""
+        for ap in aps:
+            own = ap.get('in_use') or (self.connected_bssid and (ap.get('bssid') or '').lower() == self.connected_bssid)
+            if own and ap.get('band') in BANDS and isinstance(ap.get('channel'), int):
+                return (ap['band'], ap['channel'])
+        return self.connected
 
     def _command(self, system):
         if system == 'Windows':
             return ['netsh', 'wlan', 'show', 'networks', 'mode=bssid'], 10, 'windows_netsh_bssid'
         return (['nmcli', '-t', '-f', 'SSID,BSSID,CHAN,FREQ,SIGNAL,SECURITY,IN-USE', 'device', 'wifi', 'list',
-                 '--rescan', 'auto'], 20, 'linux_nmcli')
+                 '--rescan', 'no'], 20, 'linux_nmcli')
 
     def collect(self):
         import platform
@@ -267,18 +276,22 @@ class WiFiScanCollector:
         from .core import utcnow_iso
         aps = sorted(aps, key=lambda a: -(a['signal_pct'] if a.get('signal_pct') is not None else -1))
         congestion = channel_congestion(aps)
-        summary = scan_summary(aps, congestion, self.connected)
+        connected = self._connected_from_scan(aps)
+        summary = scan_summary(aps, congestion, connected)
         metrics = {
             'wifi_scan': {'source': source, 'scanned_utc': utcnow_iso(), 'aps': aps[:MAX_STORED_APS],
                           'stored_aps': min(len(aps), MAX_STORED_APS), 'congestion': congestion,
-                          'summary': summary, 'connected': list(self.connected) if self.connected else None,
+                          'summary': summary, 'connected': list(connected) if connected else None,
                           'signal_units': SIGNAL_LABEL},
             'wifi_scan_ap_count': len(aps),
-            'wifi_scan_busiest_channel_aps': summary['busiest']['aps'] if summary['busiest'] else 0,
         }
+        if summary['busiest']:
+            metrics['wifi_scan_busiest_channel_aps'] = summary['busiest']['aps']
+        elif not aps:
+            metrics['wifi_scan_busiest_channel_aps'] = 0
         if summary['connected_channel_aps'] is not None:
             metrics['wifi_scan_connected_channel_aps'] = summary['connected_channel_aps']
         notes = []
-        if system == 'Windows':
-            notes.append('Windows reports its most recent scan; it may not be from this moment.')
+        notes.append(('Windows' if system == 'Windows' else 'NetworkManager')
+                     + ' reports its most recent scan; it may not be from this moment.')
         return metrics, notes
