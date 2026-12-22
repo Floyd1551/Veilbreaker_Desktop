@@ -14,7 +14,7 @@ Scope: what the frozen Windows and Linux builds bundle, what notices ship with t
 
 Both installers copy the whole application folder, so the notices are installed too.
 
-The package list is now the installed dependency closure of `veilbreaker-desktop[desktop,terrain]`, not a hand-kept list. This adds `colorama` on Windows, which `click` needs there and which the old list missed. Every native library in the wheels' `*.libs` folders must map to a named component, or the build stops. `tests/test_third_party_notices.py` checks this on both CI platforms.
+The package list is now the installed dependency closure of `veilbreaker-desktop[desktop,terrain]`, not a hand-kept list. It matches the old list today, but a dependency added later is picked up automatically. Every native library in the wheels' `*.libs` folders must map to a named component, or the build stops. `tests/test_third_party_notices.py` checks this on both CI platforms.
 
 ## Bundled native libraries (pinned wheels: rasterio 1.4.4, pyproj 3.7.2, numpy 2.5.5)
 
