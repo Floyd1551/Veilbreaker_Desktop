@@ -156,3 +156,13 @@ Evidence files are in the owner's history folder `%USERPROFILE%\Veilbreaker-hist
 
 1. With only Path trace selected, the report still says "Host/link inventory alone does not establish service health. Collect reachability, loss/latency…" and raises "Limited diagnostic coverage", although the trace measured loss and delay to the target. Whether path-trace results count as reachability evidence is a shared decision (evidence semantics) and is left to the owner.
 2. The CI bundle's `THIRD-PARTY-NOTICES.txt` lists all 44 native libraries in `_internal/*.libs`, and `third-party-licenses/` holds the Qt LGPL/GPL, Python and pyserial texts.
+3. **CI builds are not complete releases.** At the owner's request the CI `Setup-x64.exe` for `884e041` (SHA-256 `d4a5db008aec738f1452d686d642bf36f827c8f3edaf6a2ea0186eb0f53708af`, matching its `.sha256` file) was installed silently over the owner's 0.77.0rc1 install, without a backup. The installer exited 0 with no restart. Afterwards:
+   - The installed `veilbreaker.exe` and `build-manifest.json` are byte-identical to the CI bundle.
+   - `selftest` passes and `history` lists the existing runs.
+   - The owner's eight own files in the program folder were kept.
+   - The installer's clean-up removed all 425 files of `offline-data`. CI builds carry no offline data (`build_release.py` adds it only when the local map and dataset inputs exist), so the install now lacks:
+     - the included CONUS basemap, which the survey map loads from the program folder;
+     - the included cell reference and the included structures.
+
+   The 12-20 local build's `offline-data` (107 files, 488 MB, one snapshot) is still in the owner's `dist` folder; copying it back awaits the owner's approval. A release candidate must be built where the offline inputs exist, or the installer must not clear offline data the build does not replace.
+
