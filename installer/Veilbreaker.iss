@@ -24,6 +24,12 @@ CloseApplications=yes
 RestartApplications=no
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
+[InstallDelete]
+; Bundled data is replaced whole. Copying over an older install would otherwise
+; keep its data snapshots beside the new ones. Files the operator saved
+; elsewhere in the program folder are not touched.
+Type: filesandordirs; Name: "{app}\offline-data"
+
 [Files]
 Source: "..\dist\Veilbreaker\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
