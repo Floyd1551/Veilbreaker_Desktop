@@ -131,6 +131,43 @@ class BundledCellInstallTests(unittest.TestCase):
         self.assertEqual(result, {'status': 'existing', 'dataset_id': prior['dataset_id']})
         self.assertEqual(len([p for p in self.user.iterdir() if p.is_dir()]), 1)
 
+    def add_upgrade_leftover(self, name_in_index=True):
+        # Upgrading over an older install leaves its bundled snapshot folder
+        # behind; the installer replaces files but never removes old ones.
+        stale = import_reference(self.bundle / 'cell-reference', self.source, dict(META, date='older build'),
+                                 lambda: False, lambda _: None)
+        index = {'cell_database_sha256': self.manifest['database_sha256']}
+        if name_in_index:
+            index['cell_dataset_id'] = self.manifest['dataset_id']
+        (self.bundle / 'manifest.json').write_text(json.dumps(index), encoding='utf-8')
+        return stale
+
+    def test_index_selects_current_snapshot_beside_upgrade_leftovers(self):
+        stale = self.add_upgrade_leftover()
+        result = deployment_data.install_bundled_reference(self.user, self.bundle)
+        self.assertEqual(result, {'status': 'installed', 'dataset_id': self.manifest['dataset_id']})
+        self.assertFalse((self.user / stale['dataset_id']).exists())
+
+    def test_seed_uses_indexed_snapshot_beside_upgrade_leftovers(self):
+        self.add_upgrade_leftover()
+        seeded = deployment_data.seed_reference(self.user, self.bundle)
+        self.assertEqual(seeded['dataset_id'], self.manifest['dataset_id'])
+
+    def test_several_snapshots_without_an_indexed_id_stay_ambiguous(self):
+        self.add_upgrade_leftover(name_in_index=False)
+        with self.assertRaisesRegex(ValueError, 'exactly one'):
+            deployment_data.install_bundled_reference(self.user, self.bundle)
+        self.assertFalse(self.user.exists())
+
+    def test_indexed_snapshot_must_exist(self):
+        (self.bundle / 'manifest.json').write_text(json.dumps({
+            'cell_database_sha256': self.manifest['database_sha256'], 'cell_dataset_id': 'a' * 32}), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'snapshot'):
+            deployment_data.install_bundled_reference(self.user, self.bundle)
+        with self.assertRaisesRegex(ValueError, 'snapshot'):
+            deployment_data.seed_reference(self.user, self.bundle)
+        self.assertFalse(any(self.user.iterdir()) if self.user.exists() else False)
+
     def test_cancellation_after_copy_verification_does_not_publish(self):
         stop = threading.Event()
         original = deployment_data._verify_copied_database
