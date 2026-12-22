@@ -161,6 +161,19 @@ class RFToolsUITests(unittest.TestCase):
             self.assertEqual(reopened.preset_selector.count(), 0)
             reopened.close()
 
+    def test_empty_preset_status_takes_no_space(self):
+        # An empty status line still costs a row of height; on Windows fonts it
+        # pushed the Tools page past a laptop screen after a calculation.
+        with tempfile.TemporaryDirectory() as folder:
+            dialog = RFToolsDialog(preset_path=Path(folder) / 'tool-presets.json')
+            self.assertEqual(dialog.preset_status.text(), '')
+            self.assertTrue(dialog.preset_status.isHidden())
+            dialog.selector.setCurrentIndex(dialog.selector.findData('fspl'))
+            self.assertTrue(dialog.save_current_preset('Bench'))
+            self.assertFalse(dialog.preset_status.isHidden())
+            self.assertIn('Saved operator input preset', dialog.preset_status.text())
+            dialog.close()
+
     def test_bad_preset_store_is_reported_without_overwrite(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'tool-presets.json'
