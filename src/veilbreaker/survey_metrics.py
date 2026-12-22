@@ -19,6 +19,7 @@ METRICS = {
     'packet_loss_pct': ('Packet loss', '%'),
     'wifi_scan_ap_count': ('Nearby access points', 'APs'),
     'wifi_scan_connected_channel_aps': ('APs sharing connected channel', 'APs'),
+    'path_trace_destination_loss_pct': ('Loss at last hop', '%'),
     'phone_lte_rsrp': ('Phone LTE RSRP', 'dBm'),
     'phone_lte_rsrq': ('Phone LTE RSRQ', 'dB'),
     'phone_lte_rssi': ('Phone LTE RSSI', 'dBm'),

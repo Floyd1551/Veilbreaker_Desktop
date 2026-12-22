@@ -154,3 +154,62 @@ def trace_summary(rows, onset, target, destination_reached):
     if not destination_reached:
         headline += f' The trace did not reach {target}; the last hops may filter probes.'
     return {'headline': headline, 'next_step': next_step}
+
+
+PING_COUNT = 10
+PING_TIMEOUT_S = 15
+TRACE_TIMEOUT_S = 90
+
+
+class PathTraceCollector:
+    """Trace the route to the configured target, then ping each responding hop."""
+    name = 'path_trace'
+
+    def __init__(self, target):
+        self.target = target
+
+    def collect(self):
+        import platform
+        from concurrent.futures import ThreadPoolExecutor
+        from . import core
+        system = platform.system()
+        if system not in ('Windows', 'Linux'):
+            return {}, [f'Path trace is not implemented for {system}.']
+        if not (self.target or '').strip():
+            return {}, ['Set a public ping target in Configuration › Network to trace a path.']
+        try:
+            argv = trace_argv(self.target, system)
+        except ValueError as exc:
+            return {}, [str(exc)]
+        if not core.command_exists(argv[0]):
+            return {}, ['tracert/traceroute not installed; path trace not run.']
+        started = core.utcnow_iso()
+        res = core.run_command(argv, TRACE_TIMEOUT_S)
+        destination, hops = (parse_tracert if system == 'Windows' else parse_traceroute)(res.stdout or '')
+        notes = []
+        if res.timed_out:
+            notes.append(f'{argv[0]} stopped after {TRACE_TIMEOUT_S} s; hops after the last line are unknown.')
+        if not hops:
+            first = next((line.strip() for line in ((res.stdout or '') + '\n' + (res.stderr or '')).splitlines()
+                          if line.strip()), 'no output')
+            return {}, notes + [f'{argv[0]} returned no hops ({first}); the path remains unknown.']
+        addresses = sorted({h['address'] for h in hops if h['address']})
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results = dict(zip(addresses, pool.map(
+                lambda address: core.ping_host(address, count=PING_COUNT, timeout_s=PING_TIMEOUT_S), addresses)))
+        reached = destination is not None and destination in addresses
+        rows = aggregate(hops, results)
+        onset = loss_onset(rows, reached)
+        summary = trace_summary(rows, onset, self.target.strip(), reached)
+        metrics = {
+            'path_trace': {'target': self.target.strip(), 'destination': destination, 'destination_reached': reached,
+                           'tool': argv[0], 'started_utc': started, 'rows': rows, 'onset': onset,
+                           'summary': summary, 'pings_per_hop': PING_COUNT},
+            'path_trace_hops': len(rows),
+        }
+        if onset['kind'] == 'path':
+            metrics['path_trace_loss_onset_hop'] = onset['onset_hop']
+        responding = [r for r in rows if r['address'] and r['loss_pct'] is not None]
+        if responding:
+            metrics['path_trace_destination_loss_pct'] = float(responding[-1]['loss_pct'])
+        return metrics, notes

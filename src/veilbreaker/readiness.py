@@ -27,6 +27,14 @@ def check_selected(config, options):
         executable('iperf3')
         add('Throughput server', 'Configured' if config.iperf3_server else 'Missing',
             f'{config.iperf3_server or "Set server in Configuration"}:{config.iperf3_port}. Server reachability and permission untested.')
+    if options.get('path_trace'):
+        if platform.system() == 'Windows':
+            executable('tracert')
+        elif platform.system() == 'Linux':
+            executable('traceroute')
+        executable('ping')
+        add('Trace target', 'Configured' if config.public_ping_target else 'Missing',
+            config.public_ping_target or 'Set a public ping target in Configuration › Network.')
     if options.get('wifi_scan'):
         if platform.system() == 'Windows':
             executable('netsh')
