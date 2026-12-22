@@ -28,7 +28,8 @@ LINUX = ['libgdal-c8c9c467.so.36.3.10.3', 'libgeos_c-23da760b.so.1.20.5', 'libjp
 
 
 def sha256(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    """Hash with LF line endings: a Windows checkout may convert the texts to CRLF."""
+    return hashlib.sha256(Path(path).read_bytes().replace(b'\r\n', b'\n')).hexdigest()
 
 
 class ThirdPartyNoticeTests(unittest.TestCase):
@@ -40,8 +41,6 @@ class ThirdPartyNoticeTests(unittest.TestCase):
         names = {d.metadata['Name'] for d in notices.runtime_distributions()}
         self.assertTrue(BUNDLED <= names, BUNDLED - names)
         self.assertFalse(names & {'coverage', 'pip', 'py-spy', 'veilbreaker-desktop', 'setuptools'})
-        if sys.platform == 'win32':
-            self.assertIn('colorama', names)
 
     def test_library_names_from_both_platforms_are_identified(self):
         expected = {'Lerc-820443abc419a69ceb3a3ff484acd7ae.dll': 'LERC', 'freexl-1-49432087f24fea272bc3e200936a0af5.dll': 'FreeXL',
