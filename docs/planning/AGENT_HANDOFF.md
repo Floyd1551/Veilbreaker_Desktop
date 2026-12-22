@@ -2,6 +2,16 @@
 
 Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest entries at the top. Record what was verified, not just what was changed. The project owner has final authority over scope, architecture and releases.
 
+## 2026-12-22 — Claude: 1.0 field acceptance worksheet (handoff task E)
+
+**Active work declared:** base `91da779`. New files only: `docs/qualification/field-acceptance-protocol-1.0.md`, `field-acceptance-results-template.md`, `README.md` and `tests/test_qualification_docs.py`. The historical progress checklist is untouched.
+
+The protocol has 56 steps in ten sections: installation lifecycle, display, area preparation, offline work, survey with real equipment, towers and LOS, reports and portability, failure and recovery, toolbox, sign-off. It follows the 1.0 checklist in `V1_FIELD_PLATFORM.md`. Every button and section name was checked against the source at this revision. The results sheet records observations only and is generated from the protocol's step IDs; a test fails if they drift apart (checked by removing a row).
+
+No step was executed. Hardware execution is a separate qualification task.
+
+The owner said on 2026-12-22 that the installed program may be replaced, and that the program's history is to be kept in case authorship is contested: old builds, manifests and records stay.
+
 ## 2026-12-22 — Claude: source, artifact and version audit (handoff task F, first pass)
 
 **Active work declared:** base `9495c4e`. Owned file: new `docs/qualification/source-artifact-version-audit-2026-12-22.md`. Read-only otherwise: no version, installer, packaging-script or installed-program change; existing manifests and `dist` artifacts untouched.
