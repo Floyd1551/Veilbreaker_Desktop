@@ -93,7 +93,8 @@ def parse_traceroute(text):
     return _parse(text)
 
 
-def aggregate(hops, pings):
+def aggregate(hops, pings, basis=None):
+    basis = basis or {}
     rows = []
     for hop in hops:
         address = hop.get('address')
@@ -108,6 +109,7 @@ def aggregate(hops, pings):
             'avg_ms': ping.avg_ms if sent else None,
             'worst_ms': ping.max_ms if sent else None,
             'jitter_ms': ping.jitter_ms if sent else None,
+            'loss_basis': basis.get(address) if sent and ping.loss_pct is not None else None,
         })
     return rows
 
@@ -122,8 +124,25 @@ def loss_onset(rows, destination_reached, threshold_pct=20.0):
     deprioritised = [r['hop'] for r in responding
                      if r['loss_pct'] >= threshold_pct and (onset is None or r['hop'] < onset['hop'])]
     kind = 'path' if onset else ('deprioritised' if deprioritised else 'none')
-    return {'kind': kind, 'onset_hop': onset['hop'] if onset else None,
+    reason = None
+    addressed = [r for r in rows if r.get('address')]
+    if not responding:
+        kind, reason = 'unknown', 'no_loss_data'
+    elif kind != 'path' and addressed[-1].get('loss_pct') is None:
+        # The hops nearest the destination were not measured: clean or lossy is unknown.
+        kind, reason = 'unknown', 'last_hop_unknown'
+    elif kind == 'path' and not destination_reached and onset is responding[-1]:
+        # Only the last router that answered is lossy and the trace stopped there: it may simply filter probes.
+        kind, reason = 'unknown', 'only_last_hop_unreached'
+        deprioritised = [h for h in deprioritised if h != onset['hop']]
+    if kind != 'path':
+        last_lossy = onset if reason == 'only_last_hop_unreached' else None
+        onset = None
+    else:
+        last_lossy = None
+    return {'kind': kind, 'reason': reason, 'onset_hop': onset['hop'] if onset else None,
             'onset_address': onset['address'] if onset else None, 'deprioritised_hops': deprioritised,
+            'last_lossy_hop': last_lossy['hop'] if last_lossy else None,
             'destination_reached': bool(destination_reached), 'threshold_pct': threshold_pct}
 
 
@@ -148,6 +167,16 @@ def trace_summary(rows, onset, target, destination_reached):
         headline = (f"Some routers along the path ({_hop_list(onset['deprioritised_hops'])}) drop probe replies, "
                     'but later hops are clean, so traffic is passing normally.')
         next_step = 'No action needed for these hops; loss that does not continue to later hops is not reaching your traffic.'
+    elif kind == 'unknown':
+        if onset.get('reason') == 'only_last_hop_unreached':
+            headline = (f"Only the last router that answered (hop {onset['last_lossy_hop']}) shows loss, and the trace "
+                        'stopped there. It may filter probes, so where loss begins is unknown.')
+            next_step = 'Test the application or the destination directly before blaming that router.'
+        else:
+            unmeasured = sum(1 for r in rows if r.get('address') and r.get('loss_pct') is None)
+            headline = (f'Per-hop loss could not be measured for {unmeasured} responding hop'
+                        f"{'' if unmeasured == 1 else 's'}, so where loss begins is unknown.")
+            next_step = 'Check that ping is available and that the routers answer echo requests, then run the trace again.'
     else:
         headline = f'No sustained loss on {len(rows)} hops to {target}.'
         next_step = 'If the application still feels slow, compare with a throughput test or a trace at a busier time.'
@@ -157,8 +186,42 @@ def trace_summary(rows, onset, target, destination_reached):
 
 
 PING_COUNT = 10
-PING_TIMEOUT_S = 15
+PING_WAIT_S = 1
+PING_TIMEOUT_S = PING_COUNT * PING_WAIT_S + 15
 TRACE_TIMEOUT_S = 90
+
+
+def ping_hop(address):
+    """Ping one router ten times. Returns (PingResult, loss_basis).
+
+    The timeout outlasts a hop that drops every echo. When ping.exe prints its
+    summary in another language, the run finished normally and every echo request
+    was sent, so loss is calculated from the echo replies and labelled as such.
+    A timed-out run leaves loss unknown.
+    """
+    import platform
+    from . import core
+    address = str(ipaddress.ip_address(address))
+    if not core.command_exists('ping'):
+        return core.PingResult(False, raw='ping command not installed'), None
+    system = platform.system().lower()
+    if system == 'windows':
+        argv = ['ping', '-n', str(PING_COUNT), '-w', str(PING_WAIT_S * 1000), address]
+    else:
+        argv = ['ping', '-n', '-c', str(PING_COUNT), '-W', str(PING_WAIT_S), address]
+    res = core.run_command(argv, PING_TIMEOUT_S, env={'LC_ALL': 'C'} if system == 'linux' else None)
+    result = core._parse_ping_output((res.stdout or '') + '\n' + (res.stderr or ''), system=system,
+                                     returncode=res.returncode)
+    if res.timed_out:
+        return core.PingResult(result.reachable, 0, result.received, None, result.min_ms, result.avg_ms,
+                               result.max_ms, result.jitter_ms, result.raw), None
+    if result.loss_pct is not None:
+        return result, 'reported'
+    if system == 'windows' and res.returncode in (0, 1) and (res.stdout or '').strip():
+        loss = round((PING_COUNT - result.received) / PING_COUNT * 100, 1)
+        return core.PingResult(result.reachable, PING_COUNT, result.received, loss, result.min_ms, result.avg_ms,
+                               result.max_ms, result.jitter_ms, result.raw), 'calculated from echo replies'
+    return result, None
 
 
 class PathTraceCollector:
@@ -195,10 +258,11 @@ class PathTraceCollector:
             return {}, notes + [f'{argv[0]} returned no hops ({first}); the path remains unknown.']
         addresses = sorted({h['address'] for h in hops if h['address']})
         with ThreadPoolExecutor(max_workers=8) as pool:
-            results = dict(zip(addresses, pool.map(
-                lambda address: core.ping_host(address, count=PING_COUNT, timeout_s=PING_TIMEOUT_S), addresses)))
+            measured = dict(zip(addresses, pool.map(ping_hop, addresses)))
+        results = {address: value[0] for address, value in measured.items()}
+        basis = {address: value[1] for address, value in measured.items()}
         reached = destination is not None and destination in addresses
-        rows = aggregate(hops, results)
+        rows = aggregate(hops, results, basis)
         onset = loss_onset(rows, reached)
         summary = trace_summary(rows, onset, self.target.strip(), reached)
         metrics = {
@@ -209,7 +273,7 @@ class PathTraceCollector:
         }
         if onset['kind'] == 'path':
             metrics['path_trace_loss_onset_hop'] = onset['onset_hop']
-        responding = [r for r in rows if r['address'] and r['loss_pct'] is not None]
-        if responding:
-            metrics['path_trace_destination_loss_pct'] = float(responding[-1]['loss_pct'])
+        last = next((r for r in reversed(rows) if r['address'] == destination), None) if reached else None
+        if last is not None and last['loss_pct'] is not None:
+            metrics['path_trace_destination_loss_pct'] = float(last['loss_pct'])
         return metrics, notes

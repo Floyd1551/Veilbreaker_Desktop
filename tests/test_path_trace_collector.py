@@ -21,14 +21,14 @@ class PathTraceCollectorTests(unittest.TestCase):
         text = (FIXTURES / fixture).read_text(encoding='utf-8')
         calls = []
 
-        def fake_ping(address, count=5, timeout_s=8.0, **_kw):
-            calls.append((address, count, timeout_s))
-            return pings.get(address, PingResult(False, 10, 0, 100.0))
+        def fake_ping(address):
+            calls.append(address)
+            return pings.get(address, PingResult(False, 10, 0, 100.0)), 'reported'
 
         with patch('platform.system', return_value=system), \
              patch.object(core, 'command_exists', return_value=True), \
              patch.object(core, 'run_command', return_value=result(text)) as run, \
-             patch.object(core, 'ping_host', side_effect=fake_ping):
+             patch.object(path_trace, 'ping_hop', side_effect=fake_ping):
             metrics, notes = path_trace.PathTraceCollector(target).collect()
         return metrics, notes, run, calls
 
@@ -36,8 +36,7 @@ class PathTraceCollectorTests(unittest.TestCase):
         metrics, _notes, run, calls = self.collect()
         self.assertEqual(run.call_args[0][0], ['tracert', '-d', '-h', '20', '-w', '1000', '8.8.8.8'])
         self.assertEqual(run.call_args[0][1], 90)
-        self.assertEqual(sorted(c[0] for c in calls), ['10.20.0.1', '192.168.1.1', '8.8.8.8'])
-        self.assertTrue(all(c[1:] == (10, 15) for c in calls))
+        self.assertEqual(sorted(calls), ['10.20.0.1', '192.168.1.1', '8.8.8.8'])
         trace = metrics['path_trace']
         self.assertEqual((trace['target'], trace['destination'], trace['tool']), ('8.8.8.8', '8.8.8.8', 'tracert'))
         self.assertTrue(trace['destination_reached'])
@@ -123,7 +122,7 @@ class PathTraceCollectorTests(unittest.TestCase):
     def test_survey_flag_and_metric(self):
         steps = survey.validate_steps([{'label': 'A', 'options': {'active': True}}])
         self.assertFalse(steps[0]['options']['path_trace'])
-        self.assertEqual(survey_metrics.METRICS['path_trace_destination_loss_pct'], ('Loss at last hop', '%'))
+        self.assertEqual(survey_metrics.METRICS['path_trace_destination_loss_pct'], ('Loss at destination', '%'))
 
     def test_readiness_lists_trace_tool(self):
         with tempfile.TemporaryDirectory() as folder, patch('platform.system', return_value='Linux'):

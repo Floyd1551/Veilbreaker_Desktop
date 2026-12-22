@@ -69,6 +69,8 @@ class PathTracePanel(QWidget):
                 item = QTableWidgetItem(text)
                 if onset_hop is not None and row['hop'] >= onset_hop:
                     item.setBackground(QBrush(ONSET_TINT))
+                if column == 2 and row.get('loss_basis') == 'calculated from echo replies':
+                    item.setToolTip('Calculated from the echo replies counted; ping did not report a summary it could read.')
                 if column == 2 and row['hop'] in limited:
                     item.setToolTip('probe replies limited: this router drops some replies to probes, '
                                     'but later hops are clean, so traffic is passing.')

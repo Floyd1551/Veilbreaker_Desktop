@@ -138,7 +138,7 @@ ARTICLES = (
 <h3>In one line</h3>
 <p>The scan lists every access point your adapter heard and counts how many share or overlap each channel. Fewer neighbours on your channel usually means more airtime for you.</p>
 <h3>Where the data comes from</h3>
-<p>Access points announce themselves in beacons several times a second. The operating system keeps a list of what the adapter heard: <code>netsh wlan show networks mode=bssid</code> on Windows and <code>nmcli device wifi list</code> on Linux. Veilbreaker reads that list. It sends nothing and does not join any network. Windows returns its most recent scan, which may be a little old; NetworkManager is asked to rescan when its list is stale.</p>
+<p>Access points announce themselves in beacons several times a second. The operating system keeps a list of what the adapter heard: <code>netsh wlan show networks mode=bssid</code> on Windows and <code>nmcli device wifi list</code> on Linux. Veilbreaker reads that list. It sends nothing and does not join any network. Both systems return their most recent scan, which may be a few seconds or minutes old; Veilbreaker does not ask the adapter to scan.</p>
 <h3>Reading the results</h3>
 <ul><li><b>Network</b> is the SSID; a hidden network is shown as "(hidden network)" and counted once per BSSID.</li>
 <li><b>BSSID</b> identifies one radio on one access point. One access point usually has a BSSID per band and per network name.</li>

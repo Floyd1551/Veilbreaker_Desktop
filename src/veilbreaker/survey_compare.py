@@ -2,7 +2,13 @@
 import json
 import math
 from pathlib import Path
-from .survey import read_session
+from .survey import FLAGS, read_session
+
+
+def _options(step):
+    """Selections with flags added after a visit was saved read as not selected."""
+    options = (step or {}).get("options") or {}
+    return {flag: bool(options.get(flag, False)) for flag in FLAGS} | {k: v for k, v in options.items() if k not in FLAGS}
 
 
 def compare_visits(before, after, settings_match=False):
@@ -28,7 +34,7 @@ def compare_visits(before, after, settings_match=False):
         else:
             if a["status"] != "complete" or b["status"] != "complete":
                 reasons.append("Incomplete collection")
-            if a.get("options") != b.get("options"):
+            if _options(a) != _options(b):
                 reasons.append("Test selections differ")
         if before.get("scenario") != after.get("scenario"):
             reasons.append("Scenarios differ")

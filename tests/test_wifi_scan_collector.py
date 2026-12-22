@@ -84,7 +84,7 @@ class WiFiScanCollectorTests(unittest.TestCase):
             app = core.VeilbreakerApplication(core.AppConfig(data_dir=folder))
             seen = {}
 
-            def fake_init(collector, connected=None):
+            def fake_init(collector, connected=None, connected_bssid=None):
                 seen['connected'] = connected
 
             try:

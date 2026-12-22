@@ -6,7 +6,9 @@ measured stays absent (an empty CSV cell), never zero.
 """
 import copy
 import csv
+import html
 import io
+import re
 import json
 import xml.etree.ElementTree as ET
 
@@ -17,6 +19,22 @@ KML_NS = 'http://www.opengis.net/kml/2.2'
 BASE_COLUMNS = ('run_id', 'label', 'observation_id', 'latitude', 'longitude', 'position_source', 'position_kind',
                 'location_quality', 'horizontal_accuracy_m', 'time_utc')
 PLACEMENT_NOTE = 'Operator placement — not a GPS fix'
+MOCK_NOTE = 'Mock location — not a measurement'
+XML_INVALID = re.compile('[^\x09\x0a\x0d\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]')
+
+
+def _position(props):
+    """(source, kind) for a feature: never 'measured' for a mock or questionable fix."""
+    if props.get('manual'):
+        return 'Operator placement', 'operator-confirmed'
+    reporter = props.get('provider') or props.get('source')
+    source = 'GPS fix' if not reporter or 'gps' in str(reporter).lower() else f'Location fix ({reporter})'
+    quality = props.get('quality') or {}
+    if props.get('mock'):
+        return source, 'mock — not a measurement'
+    if not quality.get('qualified', True):
+        return source, f"measured (questionable: {quality.get('label') or 'unqualified'})"
+    return source, 'measured'
 
 
 def _measurements(model, run_id):
@@ -42,11 +60,12 @@ def export_rows(model, feature_ids):
         lon, lat = feature['geometry']['coordinates'][:2]
         manual = bool(props.get('manual'))
         quality = props.get('quality') or {}
+        position_source, position_kind = _position(props)
         rows.append({
             'run_id': props.get('run_id'), 'label': props.get('label'), 'observation_id': props.get('observation_id'),
             'latitude': lat, 'longitude': lon,
-            'position_source': 'Operator placement' if manual else 'GPS fix',
-            'position_kind': 'operator-confirmed' if manual else 'measured',
+            'position_source': position_source,
+            'position_kind': position_kind,
             'location_quality': quality.get('label'),
             'horizontal_accuracy_m': props.get('horizontal_accuracy_m'),
             'time_utc': props.get('placed_utc') if manual else props.get('fix_utc'),
@@ -89,7 +108,8 @@ def kml_color(hex_rgb):
 
 
 def _text(value):
-    return '' if value is None else (format(value, 'g') if isinstance(value, float) else str(value))
+    text = '' if value is None else (format(value, 'g') if isinstance(value, float) else str(value))
+    return XML_INVALID.sub('', text)
 
 
 def to_kml(rows, metric_key, model):
@@ -105,7 +125,8 @@ def to_kml(rows, metric_key, model):
     for row in rows:
         placemark = ET.SubElement(document, q('Placemark'))
         ET.SubElement(placemark, q('name')).text = _text(row['label'])
-        lines = [PLACEMENT_NOTE] if row['position_kind'] == 'operator-confirmed' else []
+        lines = [PLACEMENT_NOTE] if row['position_kind'] == 'operator-confirmed' else (
+            [MOCK_NOTE] if row['position_kind'].startswith('mock') else [])
         lines.append(f"Position: {row['position_source']} ({row['position_kind']})")
         if row.get('location_quality'):
             lines.append(f"Location quality: {row['location_quality']}")
@@ -113,7 +134,8 @@ def to_kml(rows, metric_key, model):
             lines.append(f"{measured['label']}: {_text(measured['value'])} {measured['unit']} — {measured['provenance']}")
         if not row['measurements']:
             lines.append('No run measurements recorded.')
-        ET.SubElement(placemark, q('description')).text = '\n'.join(lines)
+        # Google Earth renders descriptions as HTML: escape every line, join with <br>.
+        ET.SubElement(placemark, q('description')).text = '<br>'.join(html.escape(_text(line)) for line in lines)
         if scale is not None:
             point = point_metric(model, row['run_id'], metric_key, scale)
             if point:

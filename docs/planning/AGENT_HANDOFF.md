@@ -15,7 +15,19 @@ What was added (all optional, offline, no transmission beyond the existing ping-
 
 Contracts: no change to capture/storage contracts, evidence semantics or `android-companion/`. Additive only: metric keys `wifi_scan`, `wifi_scan_ap_count`, `wifi_scan_busiest_channel_aps`, `wifi_scan_connected_channel_aps`, `path_trace`, `path_trace_hops`, `path_trace_loss_onset_hop`, `path_trace_destination_loss_pct`; survey step flags `wifi_scan` and `path_trace` (older sessions default them to false and still run); the GeoJSON export gains a `measurements` property. Two new result sections ("Nearby Wi-Fi", "Path trace") under Measurements; the pinned section count in `test_gui_finish` moved 11 → 13.
 
-Verified here: full isolated gate, 157 modules / 1,131 tests, exit 0, one Windows-only skip. 1280×720 screenshots of the Spectrum, Nearby Wi-Fi and Path trace sections were reviewed. **Not hardware-validated:** netsh, nmcli, tracert and traceroute outputs are fixtures; no real Wi-Fi adapter, network path, Google Earth or QGIS has been used. The FC steps are how to check that.
+Verified here: full isolated gate, 157 modules / 1,131 tests, exit 0, one Windows-only skip, at `7418362`; CI run 50974775523 passed on windows-latest and ubuntu-24.04.
+
+**Final review** (one independent reviewer over the whole branch) found two critical and eight important defects. All were fixed with tests that failed first (`tests/test_field_capabilities_review.py`):
+- Path trace could say "No sustained loss" when per-hop loss was unknown. It now reports that loss could not be measured, and treats loss only at the last router of an unreached trace as inconclusive.
+- On Windows, a hop dropping every echo could time out before ping finished. Hop pings now wait 1 s per reply with a 25 s limit. For non-English ping output from a finished run, loss is calculated from the echo replies and labelled "calculated".
+- Destination loss is only recorded when the destination answered. The label is now "Loss at destination".
+- Nearby Wi-Fi takes the connected channel from the scan itself (nmcli in-use row, or the connected BSSID on Windows). An unknown busiest-channel count is omitted instead of written as 0. Linux reads NetworkManager's cached list (`--rescan no`), so Veilbreaker never asks the adapter to scan.
+- The survey next-point banner names the new collectors.
+- Comparing a visit saved before these flags existed no longer marks every point "Test selections differ".
+- The map export no longer labels mock or questionable fixes as measured. KML descriptions are HTML-escaped and characters that are invalid in XML are removed.
+- The documentation claims about probes, rescans and locale handling were corrected.
+
+After the fixes: 158 modules / 1,150 tests, exit 0, one Windows-only skip. 1280×720 screenshots of the Spectrum, Nearby Wi-Fi and Path trace sections were reviewed. **Not hardware-validated:** netsh, nmcli, tracert and traceroute outputs are fixtures; no real Wi-Fi adapter, network path, Google Earth or QGIS has been used. The FC steps are how to check that.
 
 ## 2026-12-22 — Claude: owner's install upgraded to 0.77.0rc1; upgrade defect fixed
 
