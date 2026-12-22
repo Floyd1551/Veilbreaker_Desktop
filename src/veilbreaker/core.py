@@ -228,7 +228,7 @@ def _i(v: Any) -> Optional[int]:
 
 
 class MetricNormalizer:
-    FLOATS = {
+    FLOATS = {"path_trace_destination_loss_pct",
         "rsrp", "rsrq", "sinr", "latency_ms", "gateway_latency_ms",
         "jitter_ms", "packet_loss_pct", "download_mbps", "upload_mbps",
         "dns_latency_ms", "cpu_pct", "memory_pct", "temperature_c",
@@ -241,7 +241,8 @@ class MetricNormalizer:
     INTS = {"mtu", "pci", "earfcn", "nrarfcn", "bandwidth_mhz", "carrier_aggregation_count",
             "lte_pci", "nr_pci", "lte_earfcn", "nr_nrarfcn", "lte_bandwidth_mhz",
             "nr_bandwidth_mhz", "neighbor_cell_count", "wifi_scan_ap_count",
-            "wifi_scan_busiest_channel_aps", "wifi_scan_connected_channel_aps"}
+            "wifi_scan_busiest_channel_aps", "wifi_scan_connected_channel_aps", "path_trace_hops",
+            "path_trace_loss_onset_hop"}
     BOOLS = {
         "dns_success", "gateway_reachable", "internet_reachable",
         "ipv4_present", "ipv6_present", "gps_fix", "modem_registered",
@@ -3907,6 +3908,7 @@ class ProfessionalVeilbreakerEngine(VeilbreakerLogicEngine):
         self._starlink_reasoning(m, findings, evidence, context.get("baseline") or {})
         self._sdr_reasoning(m, findings, evidence, context.get("baseline") or {})
         self._staged_path_reasoning(m, findings, evidence)
+        self._path_trace_reasoning(m, findings, evidence)
         self._baseline_reasoning(m, findings, evidence, context.get("baseline") or {})
         self._case_reasoning(m, findings, evidence, context.get("case_matches") or [])
 
@@ -4295,6 +4297,18 @@ class ProfessionalVeilbreakerEngine(VeilbreakerLogicEngine):
                     self._evidence(evidence, "sdr_interference", Direction.SUPPORT, 3.0,
                                    f"{label} spectral occupancy is {delta_occ:.1f} percentage points above baseline.",
                                    [occ_key, f"baseline_{occ_key}"])
+
+    def _path_trace_reasoning(self, m, findings, evidence) -> None:
+        hop = m.get("path_trace_loss_onset_hop")
+        if hop is None:
+            return
+        self._finding(findings, "PATH-TRACE-001", Severity.WARNING, Domain.WAN,
+            "Packet loss begins along the path",
+            f"Loss of at least 20% starts at hop {hop} and continues to the last responding hop.",
+            "Persistent loss from one hop onward points at that hop or the link into it. Routers often "
+            "deprioritise replies to these probes, so confirm with an application-level test.",
+            f"If hop 1, check the local link or Wi-Fi; otherwise share the trace with the owner of hop {hop}.",
+            0.7, ["path_trace_loss_onset_hop", "path_trace_destination_loss_pct"])
 
     def _staged_path_reasoning(self, m, findings, evidence) -> None:
         stages = []
@@ -4782,7 +4796,7 @@ class VeilbreakerApplication:
 
     def run(self, *, active: bool = False, sdr: bool = False, throughput: bool = False,
             guided: bool = False, starlink: bool = False, cellular: bool = False,
-            wifi_scan: bool = False,
+            wifi_scan: bool = False, path_trace: bool = False,
             metrics_file: Optional[str] = None, note: Optional[str] = None, run_id: Optional[str] = None,
             android_input: Optional[Dict[str, Any]] = None, android_live: Optional[Dict[str, Any]] = None,
             cancelled=None) -> RunResult:
@@ -4820,6 +4834,13 @@ class VeilbreakerApplication:
                                                expected=(("wifi_scan_ap_count",),))[:2]
             metrics.update(part)
             notes.extend(f"wifi_scan: {x}" for x in n)
+
+        if path_trace:
+            from .path_trace import PathTraceCollector
+            part, n = self.acquisition.collect("path_trace", PathTraceCollector(self.config.public_ping_target).collect,
+                                               expected=(("path_trace_hops",),))[:2]
+            metrics.update(part)
+            notes.extend(f"path_trace: {x}" for x in n)
 
         if active:
             expected = []
@@ -5253,6 +5274,7 @@ def build_parser() -> argparse.ArgumentParser:
     runp.add_argument("--guided", action="store_true", help="Execute one bounded next-best-test cycle and re-analyze")
     runp.add_argument("--sdr", action="store_true", help="Run configured receive-only HackRF sweeps")
     runp.add_argument("--throughput", action="store_true", help="Run configured iperf3 test")
+    runp.add_argument("--path-trace", action="store_true", help="Trace the route to the public ping target and ping each hop")
     runp.add_argument("--wifi-scan", action="store_true", help="Read the operating system's list of nearby Wi-Fi networks (receive-only)")
     runp.add_argument("--starlink", action="store_true", help="Collect read-only Starlink terminal telemetry for this run")
     runp.add_argument("--cellular", action="store_true", help="Collect native/read-only cellular modem telemetry for this run")
@@ -5503,7 +5525,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if args.command == "run":
             result = app.run(active=args.active or args.guided, sdr=args.sdr, throughput=args.throughput,
                              guided=args.guided, starlink=args.starlink, cellular=args.cellular,
-                             wifi_scan=args.wifi_scan, metrics_file=args.metrics, note=args.note)
+                             wifi_scan=args.wifi_scan, path_trace=args.path_trace, metrics_file=args.metrics, note=args.note)
             if args.json:
                 print(result.report.to_json())
             else:
