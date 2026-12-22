@@ -1110,6 +1110,13 @@ class CommandResult:
     timed_out: bool = False
 
 
+def _partial_text(value) -> str:
+    """Output captured before a timeout: str on Windows, bytes on POSIX."""
+    if isinstance(value, bytes):
+        return value.decode(errors="replace")
+    return value or ""
+
+
 def run_command(argv: Sequence[str], timeout_s: float = 15.0, env: Optional[Mapping[str, str]] = None) -> CommandResult:
     """Run a command without shell expansion.  This is intentionally boring and safe."""
     started = time.monotonic()
@@ -1132,8 +1139,8 @@ def run_command(argv: Sequence[str], timeout_s: float = 15.0, env: Optional[Mapp
     except subprocess.TimeoutExpired as exc:
         return CommandResult(
             list(argv), 124,
-            (exc.stdout or "") if isinstance(exc.stdout, str) else "",
-            (exc.stderr or "") if isinstance(exc.stderr, str) else "",
+            _partial_text(exc.stdout),
+            _partial_text(exc.stderr),
             time.monotonic() - started,
             timed_out=True,
         )
@@ -4837,7 +4844,7 @@ class VeilbreakerApplication:
 
         if path_trace:
             from .path_trace import PathTraceCollector
-            part, n = self.acquisition.collect("path_trace", PathTraceCollector(self.config.public_ping_target).collect,
+            part, n = self.acquisition.collect("path_trace", PathTraceCollector(self.config.public_ping_target, cancelled).collect,
                                                expected=(("path_trace_hops",),))[:2]
             metrics.update(part)
             notes.extend(f"path_trace: {x}" for x in n)

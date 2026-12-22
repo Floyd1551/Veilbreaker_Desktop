@@ -1409,7 +1409,9 @@ class MainWindow(QMainWindow):
         fill(self.collection_table, [[source_label(r["source"]), "Required" if r["required"] else "Optional", status_label(r["status"]),
                                      r["duration_s"], "\n".join(r.get("missing_measurements", [])) or "None recorded", "\n".join(readable_text(note) for note in r["notes"])]
                                     for r in collection.get("collectors", [])])
-        fill(self.metrics, [[k, json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else v,
+        shown_in = {'wifi_scan': 'Nearby Wi-Fi', 'path_trace': 'Path trace'}
+        fill(self.metrics, [[k, f'Shown in the {shown_in[k]} section' if k in shown_in and isinstance(v, dict)
+                             else json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else v,
                              " → ".join(source_label(source) for source in sources.get(k, [])) or "Not recorded"] for k, v in sorted(payload["metrics"].items())])
         for index, record in enumerate(collection.get('collectors', [])):
             self.collection_table.item(index, 0).setToolTip('Technical source: ' + record['source'])

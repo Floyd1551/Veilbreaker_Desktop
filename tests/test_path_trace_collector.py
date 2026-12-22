@@ -105,7 +105,7 @@ class PathTraceCollectorTests(unittest.TestCase):
             app = core.VeilbreakerApplication(core.AppConfig(data_dir=folder, public_ping_target='9.9.9.9'))
             seen = {}
 
-            def fake_init(collector, target):
+            def fake_init(collector, target, cancelled=None):
                 seen['target'] = target
 
             try:

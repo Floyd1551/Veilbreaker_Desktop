@@ -62,8 +62,8 @@ class SpectrumTraceViewTests(unittest.TestCase):
 
     def test_marker_limit_is_four(self):
         view = self.loaded_view()
-        for _ in range(6):
-            view.add_marker(100.5)
+        for mhz in (100.5, 101.5, 102.5, 103.5, 104.5, 100.5):
+            view.add_marker(mhz)
         self.assertEqual(len(view.markers), 4)
         view.clear_markers()
         self.assertEqual(view.markers, [])

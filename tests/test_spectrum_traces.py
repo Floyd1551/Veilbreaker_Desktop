@@ -49,7 +49,7 @@ class SpectrumTraceTests(unittest.TestCase):
                                            count=5, min_separation_mhz=1)
         self.assertEqual(peaks, [(2, -40), (5, -50)])
 
-    def test_default_threshold_matches_collector_rule(self):
+    def test_default_threshold_is_median_of_bin_medians_plus_6(self):
         samples = {1.0: [-80, -80], 2.0: [-70, -70], 3.0: [-60, -60]}
         self.assertEqual(spectrum_traces.default_threshold(samples), -64.0)
 

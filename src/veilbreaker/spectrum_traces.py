@@ -51,7 +51,7 @@ def traces(samples):
 
 
 def default_threshold(samples):
-    """Median of the per-bin medians plus 6 dB, as HackRFCollector.summarize uses."""
+    """Median of the per-bin medians plus 6 dB: a starting point the operator can adjust."""
     if not samples:
         raise ValueError('No readable samples in the saved frequency range.')
     middle = statistics.median(statistics.median(values) for values in samples.values())

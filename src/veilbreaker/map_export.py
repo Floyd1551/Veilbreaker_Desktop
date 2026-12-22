@@ -17,7 +17,8 @@ from .survey_observation_export import _safe
 
 KML_NS = 'http://www.opengis.net/kml/2.2'
 BASE_COLUMNS = ('run_id', 'label', 'observation_id', 'latitude', 'longitude', 'position_source', 'position_kind',
-                'location_quality', 'horizontal_accuracy_m', 'time_utc')
+                'location_quality', 'horizontal_accuracy_m', 'time_utc', 'measurement_scope')
+RUN_SCOPE = 'per run, not per point'
 PLACEMENT_NOTE = 'Operator placement — not a GPS fix'
 MOCK_NOTE = 'Mock location — not a measurement'
 XML_INVALID = re.compile('[^\x09\x0a\x0d\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]')
@@ -71,6 +72,7 @@ def export_rows(model, feature_ids):
             'time_utc': props.get('placed_utc') if manual else props.get('fix_utc'),
             'measurements': _measurements(model, props.get('run_id')),
         })
+        rows[-1]['measurement_scope'] = RUN_SCOPE if rows[-1]['measurements'] else None
     return rows
 
 

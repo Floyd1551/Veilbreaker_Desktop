@@ -11,6 +11,8 @@ TARGET_PATTERN = re.compile(r'[A-Za-z0-9](?:[A-Za-z0-9.-]{0,252})')
 TARGET_ERROR = 'Path trace target must be a host name or IP address.'
 MS_UNITS = {'ms', 'мс'}
 NUMBER = re.compile(r'<?\d+(?:[.,]\d+)?')
+NUMBER_WITH_UNIT = re.compile(r'(<?\d+(?:[.,]\d+)?)(\D+)')
+ZONE_ID = re.compile(r'[A-Za-z0-9_.-]+')
 
 
 def valid_target(target):
@@ -24,6 +26,8 @@ def valid_target(target):
         ipaddress.ip_address(value)
     except ValueError:
         raise ValueError(TARGET_ERROR) from None
+    if '%' in value and not ZONE_ID.fullmatch(value.split('%', 1)[1]):
+        raise ValueError(TARGET_ERROR)
     return value
 
 
@@ -52,13 +56,17 @@ def _hop_line(line):
     while index < len(rest):
         token = rest[index]
         following = rest[index + 1] if index + 1 < len(rest) else ''
+        attached = NUMBER_WITH_UNIT.fullmatch(token)
         if token == '*':
             rtts.append(None)
-        elif NUMBER.fullmatch(token) and following.lower() in MS_UNITS:
+        elif NUMBER.fullmatch(token) and following and following != '*' and not NUMBER.fullmatch(following) \
+                and _ip(following) is None:
+            # A number followed by its unit, whatever the language or code page ("ms", "мс", "毫秒").
             rtts.append(0.5 if token.startswith('<') else float(token.replace(',', '.')))
             index += 1
-        elif token[-2:].lower() in MS_UNITS and NUMBER.fullmatch(token[:-2]):
-            rtts.append(0.5 if token.startswith('<') else float(token[:-2].replace(',', '.')))
+        elif attached and _ip(token) is None:
+            value = attached.group(1)
+            rtts.append(0.5 if value.startswith('<') else float(value.replace(',', '.')))
         else:
             ip = _ip(token)
             if ip and address is None:
@@ -228,8 +236,9 @@ class PathTraceCollector:
     """Trace the route to the configured target, then ping each responding hop."""
     name = 'path_trace'
 
-    def __init__(self, target):
+    def __init__(self, target, cancelled=None):
         self.target = target
+        self.cancelled = cancelled or (lambda: False)
 
     def collect(self):
         import platform
@@ -257,8 +266,14 @@ class PathTraceCollector:
                           if line.strip()), 'no output')
             return {}, notes + [f'{argv[0]} returned no hops ({first}); the path remains unknown.']
         addresses = sorted({h['address'] for h in hops if h['address']})
+
+        def measure(address):
+            return (core.PingResult(False), None) if self.cancelled() else ping_hop(address)
+
+        if self.cancelled():
+            notes.append('Cancelled after the trace; routers were not pinged, so per-hop loss is unknown.')
         with ThreadPoolExecutor(max_workers=8) as pool:
-            measured = dict(zip(addresses, pool.map(ping_hop, addresses)))
+            measured = dict(zip(addresses, pool.map(measure, addresses)))
         results = {address: value[0] for address, value in measured.items()}
         basis = {address: value[1] for address, value in measured.items()}
         reached = destination is not None and destination in addresses

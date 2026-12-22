@@ -126,7 +126,7 @@ Copy this file for each run and name the copy after the sheet ID (for example `F
 | TB-2 | | | | |
 | TB-3 | | | | |
 
-### 11. Field capabilities
+### 10. Field capabilities
 
 | ID | Result | Observed (what happened, with values and their labels) | Evidence file(s) | Issue |
 |---|---|---|---|---|

@@ -11,7 +11,7 @@ What was added (all optional, offline, no transmission beyond the existing ping-
 - **Nearby Wi-Fi** (`wifi_scan.py`, `wifi_scan_ui.py`, `run --wifi-scan`): reads `netsh wlan show networks mode=bssid` or `nmcli`. Channel chart, AP table, finding WIFI-SCAN-001. Localized netsh and Windows 24H2 location refusals leave the scan unknown with a note.
 - **Path trace** (`path_trace.py`, `path_trace_ui.py`, `run --path-trace`): `tracert -d` / `traceroute -n` to the public ping target, ten pings per hop, loss-onset classification, finding PATH-TRACE-001. The target is validated before any command runs.
 - **Map export** (`map_export.py`, `map_ui.py`): **Export map data…** writes GeoJSON, KML or CSV with per-run measurements and provenance.
-- Four Field library articles; acceptance steps FC-1 to FC-8 (protocol §11 and the results sheet).
+- Four Field library articles; acceptance steps FC-1 to FC-8 (protocol §10 and the results sheet; Sign-off is now §11).
 
 Contracts: no change to capture/storage contracts, evidence semantics or `android-companion/`. Additive only: metric keys `wifi_scan`, `wifi_scan_ap_count`, `wifi_scan_busiest_channel_aps`, `wifi_scan_connected_channel_aps`, `path_trace`, `path_trace_hops`, `path_trace_loss_onset_hop`, `path_trace_destination_loss_pct`; survey step flags `wifi_scan` and `path_trace` (older sessions default them to false and still run); the GeoJSON export gains a `measurements` property. Two new result sections ("Nearby Wi-Fi", "Path trace") under Measurements; the pinned section count in `test_gui_finish` moved 11 → 13.
 
@@ -27,7 +27,21 @@ Verified here: full isolated gate, 157 modules / 1,131 tests, exit 0, one Window
 - The map export no longer labels mock or questionable fixes as measured. KML descriptions are HTML-escaped and characters that are invalid in XML are removed.
 - The documentation claims about probes, rescans and locale handling were corrected.
 
-After the fixes: 158 modules / 1,150 tests, exit 0, one Windows-only skip, at `6b7a989`; CI run 50981305477 passed on windows-latest and ubuntu-24.04. 1280×720 screenshots of the Spectrum, Nearby Wi-Fi and Path trace sections were reviewed. **Not hardware-validated:** netsh, nmcli, tracert and traceroute outputs are fixtures; no real Wi-Fi adapter, network path, Google Earth or QGIS has been used. The FC steps are how to check that.
+After the fixes: 158 modules / 1,150 tests, exit 0, one Windows-only skip, at `6b7a989`; CI run 50981305477 passed on windows-latest and ubuntu-24.04.
+
+**Review minors, fixed after the owner approved the rulings** (`tests/test_field_capabilities_followups.py`, each failing first):
+- A timed-out command on Linux keeps its partial output (`core.run_command` decodes the bytes).
+- Trace RTTs are read with any unit after the number, so Chinese and code-page-mangled tracert output still gives times.
+- IPv6 zone IDs are limited to letters, digits, `_`, `.` and `-`.
+- Corrected the spectrum threshold docstring.
+- One marker per frequency bin.
+- CSV has a `measurement_scope` column ("per run, not per point").
+- The protocol's field capabilities are now §10, with Sign-off last as §11.
+- An SSID containing "location" no longer triggers the permission note.
+- The Metrics table points to the Nearby Wi-Fi and Path trace sections instead of a JSON cell.
+- Cancelling after the trace skips the hop pings and says so.
+
+Suite: 159 modules / 1,160 tests, exit 0, one Windows-only skip. 1280×720 screenshots of the Spectrum, Nearby Wi-Fi and Path trace sections were reviewed. **Not hardware-validated:** netsh, nmcli, tracert and traceroute outputs are fixtures; no real Wi-Fi adapter, network path, Google Earth or QGIS has been used. The FC steps are how to check that.
 
 ## 2026-12-22 — Claude: owner's install upgraded to 0.77.0rc1; upgrade defect fixed
 
