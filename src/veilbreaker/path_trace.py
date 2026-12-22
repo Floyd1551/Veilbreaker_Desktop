@@ -186,7 +186,13 @@ def trace_summary(rows, onset, target, destination_reached):
                         f"{'' if unmeasured == 1 else 's'}, so where loss begins is unknown.")
             next_step = 'Check that ping is available and that the routers answer echo requests, then run the trace again.'
     else:
-        headline = f'No sustained loss on {len(rows)} hops to {target}.'
+        silent = sum(1 for r in rows if not r.get('address'))
+        if silent:
+            answered = len(rows) - silent
+            headline = (f"No sustained loss on the {answered} hop{'' if answered == 1 else 's'} that answered, "
+                        f"to {target}. {silent} hop{' did' if silent == 1 else 's did'} not answer the trace.")
+        else:
+            headline = f'No sustained loss on {len(rows)} hops to {target}.'
         next_step = 'If the application still feels slow, compare with a throughput test or a trace at a busier time.'
     if not destination_reached:
         headline += f' The trace did not reach {target}; the last hops may filter probes.'

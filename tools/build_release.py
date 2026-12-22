@@ -128,17 +128,12 @@ def main():
         map_report = json.loads((ROOT / "test-artifacts/packaged-map/map-smoke.json").read_text(encoding="utf-8"))
         if not map_report.get("passed"):
             raise RuntimeError("Packaged map rendering/selection/offline checks failed")
-    licenses = bundle / "third-party-licenses"
-    licenses.mkdir(exist_ok=True)
-    for package in ("PySide6", "PySide6_Essentials", "PySide6_Addons", "shiboken6", "pyserial", "PyInstaller", "rasterio", "pyproj", "numpy", "affine", "attrs", "click", "cligj", "click-plugins", "pyparsing", "certifi"):
-        distribution = importlib.metadata.distribution(package)
-        for item in distribution.files or []:
-            if any(term in str(item).lower() for term in ("license", "copying", "notice")):
-                source = Path(distribution.locate_file(item))
-                if source.is_file():
-                    destination = licenses / package / str(item).replace("/", "_").replace("\\", "_")
-                    destination.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(source, destination)
+    # Notices for every bundled package, the Python runtime, Qt and the wheels' native libraries.
+    # Stops the build if a vendored library is not identified.
+    from third_party_notices import write_notices
+    notice = write_notices(bundle)
+    if "PySide6 " not in notice.read_text(encoding="utf-8"):
+        raise RuntimeError("Third-party notices are incomplete")
     shutil.copy2(ROOT / "README.md", bundle / "README.md")
     shutil.copytree(ROOT / "docs", bundle / "docs", dirs_exist_ok=True)
     offline_manifest = None

@@ -179,6 +179,10 @@ def channel_congestion(aps):
     return [rows[key] for key in sorted(rows, key=lambda k: (BANDS.index(k[0]), k[1]))]
 
 
+def _count(n, noun):
+    return f"{n} {noun}{'' if n == 1 else 's'}"
+
+
 def scan_summary(aps, congestion, connected=None):
     unplaced = sum(1 for a in aps if a.get('band') not in BANDS or not isinstance(a.get('channel'), int))
     named = {a['ssid'] for a in aps if a.get('ssid')}
@@ -203,11 +207,12 @@ def scan_summary(aps, congestion, connected=None):
         headline = 'No access points were reported by this scan.'
         next_step = 'Check that the Wi-Fi adapter is on and in range of the expected network, then scan again.'
     else:
-        headline = f"{len(aps)} access points on {network_count} networks are in range."
+        headline = (f"{_count(len(aps), 'access point')} on {_count(network_count, 'network')} "
+                    f"{'is' if len(aps) == 1 else 'are'} in range.")
         if busiest:
             headline += f" Channel {busiest['channel']} ({busiest['band']}) is the busiest, with {busiest['aps']}."
         if connected_aps is not None:
-            headline += f" Your connection's channel {connected[1]} is shared with or overlapped by {connected_aps} others."
+            headline += f" Your connection's channel {connected[1]} is shared with or overlapped by {_count(connected_aps, 'other')}."
         if unplaced:
             headline += f" {unplaced} could not be placed on a band."
         units = ' Signal values are driver-reported quality %, not dBm.'
