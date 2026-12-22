@@ -2,6 +2,20 @@
 
 Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest entries at the top. Record what was verified, not just what was changed. The project owner has final authority over scope, architecture and releases.
 
+## 2026-12-22 — Claude: regional pack corruption and recovery (handoff task D)
+
+**Active work declared:** branch `claude/sleepy-maxwell-cb546k`, base `dfda25a`. Files: `src/veilbreaker/regional_packs.py`, `regional_pack_download.py`, a two-line progress label in `regional_packs_ui.py`, their three test modules, `docs/regional-data-packs.md` and the matrix row. No schema, manifest, provider or navigation change.
+
+Found and fixed with synthetic fixtures (each test failed first):
+
+- A GeoTIFF truncated after its header was installed as an available, checksummed pack, and LOS later failed with a raw `RasterioIOError`. Terrain installs now read every raster block once; truncated or unreadable data is refused and existing packs are kept (`test_truncated_terrain_is_rejected_and_existing_pack_kept`, cancellable: `test_terrain_read_check_can_be_cancelled`).
+- An early-closed HTTPS transfer looked complete, because `http.client` returns no more data rather than raising. It was caught only by the GeoJSON parser, with a misleading message. Downloads now compare received bytes with `Content-Length` (`test_early_close_is_reported_without_a_checksum`).
+- Crash leftovers (`.staging-*`, `.download-*`) were never removed. Installs now reclaim those untouched for 24 hours (`test_install_reclaims_day_old_leftovers_only`).
+
+Pinned existing behaviour: dropped connection and plain-HTTP or credentialed redirects leave packs unchanged; a corrupt manifest is isolated; same-size damage passes the size-only list status but fails `verify` and structure queries. The area coverage preview reads terrain without a hash check; it is a labelled preview.
+
+Not covered: a real interrupted network, real USGS tiles, datum transformation (datum and units remain operator declarations checked for consistency, not transformed). Tests: isolated runner 146 modules, 1028 tests passed, 1 skipped (Windows-only), at `71965b9`.
+
 ## 2026-12-21 America/Chicago — Codex: owner-requested documentation commit
 
 Owner requested committing the prepared shared handoff. Base `f4f1c68`; owned scope is the root handoff/instruction files, `docs/handoff/*`, the preserved Mobile directive, and README/agent-log indexes. Product source, datasets, binaries and Claude's unmerged candidate are excluded. The pre-existing `PROGRESS_CHECKLIST.md` suffix edit remains separate and unstaged. Verification for this delivery checks UTF-8, local document links, credentials, staged whitespace and exact documentation-only scope; the prior software test results remain tied to their recorded revisions.
@@ -47,7 +61,15 @@ Content accuracy rules used, which later edits should keep:
 
 Tests: `tests/test_calculator_charts.py`, `tests/test_field_library.py`, `tests/test_field_library_content.py`, plus updates to `test_tool_registry`, `test_visual_toolbox`, `test_gui_finish` and `test_readiness`. The registry and toolbox tests now derive the reference count from `ARTICLES` instead of pinning 40 records. Full-suite and CI results are recorded at the end of this entry. Passing tests are not hardware validation.
 
-Open items: the minus sign in chart value labels is inconsistent (`−` in steps, `-` in totals). The styled header still does not elide. Overview has a duplicate Spectrum inspector. `gui.py` imports the private `evidence_ui._disclosure`.
+Results:
+
+- **Final review:** a fresh reviewer read `a303f13..4a99b7a`. No critical findings, one important: after Calculate the result text sat below the chart and was scrolled out of view (0 px visible at 1440×900). Fixed in `1990d1e` with `test_calculated_result_is_in_view_after_calculate`.
+- **Windows scaling check** (owner's Windows 11 machine, separate worktree, real `windows` platform with the display's device pixel ratio set to 1.0 and 1.25; 1280×720, 1366×768 and 1920×1080; demo loaded; 38 views each): no clipped labels or buttons in any of 228 views. Two Tools defects, fixed in `60190c1`. In short windows the Tools page itself scrolls, so the result was still out of view; Calculate now scrolls every enclosing area to the result (`test_calculated_result_is_in_view_in_short_windows`). At 1024×576 logical an open calculator tab cut every tab label short; labels now stay whole and the bar scrolls, with themed arrows (`test_tab_labels_stay_whole_in_narrow_windows`, `test_style_themes_tab_scroll_buttons`). A re-run at `60190c1` showed the result 148–192 px in view and the chart fully in view after scrolling, in all six configurations.
+- **Windows CI fonts:** Qt's offscreen platform finds no fonts on Windows unless `QT_QPA_FONTDIR` is set, and measured labels about twice their width; `test_pinned_tabs_fit_at_1280` had passed there only because labels were elided. `tools/build_release.run_source_tests` now sets the Windows Fonts folder when unset (`71f9bbc`; measured 766 px offscreen against 762 px on the `windows` platform). With real fonts, three laptop-height checks then failed at 906 px against 900 (all 146 modules run on the Windows machine, only those three failed). An empty preset status line took a row; it is now hidden while empty (`dfda25a`, `test_empty_preset_status_takes_no_space`).
+- **Tests:** isolated runner at `dfda25a`: 146 modules, 1017 tests passed, 1 skipped (Windows-only). CI: `70483a0` and `1990d1e` passed on Windows and Ubuntu; `60190c1` and `71f9bbc` failed on Windows as described above; `dfda25a` passed on Windows and Ubuntu (run 50936999657), the first Windows run whose layout tests measure with real fonts.
+- **Source links:** 9 of 84 article URLs were reachable and loaded (5 developer.android.com, 4 GitHub); the other 75, on 30 hosts, are blocked from this environment and remain unchecked. A read-only checker was given to the owner.
+
+Open items: the minus sign in chart value labels is inconsistent (`−` in steps, `-` in totals). The styled header still does not elide. Overview has a duplicate Spectrum inspector. `gui.py` imports the private `evidence_ui._disclosure`. Selecting another search result does not scroll to the match. Two expanded original articles lack the "Reviewed 2026-12-21" stamp. Article keywords are not searched by Tools search or Ctrl+K. The `tcp_window_rate` curve can draw above its ceiling line. `open_link` returns True for unknown sections. The Keysight note numbers 5952-8255 and 5952-3706 should be rechecked.
 
 ## 2026-12-21 (GUI) — Claude: GUI navigation and finish overhaul
 
