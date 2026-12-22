@@ -20,6 +20,8 @@ for name in veilbreaker veilbreaker-desktop; do
     fi
 done
 mkdir -p "$prefix" "$bindir" "$desktopdir"
+# Bundled data is replaced whole; copying over an older install would keep its snapshots.
+rm -rf "$prefix/offline-data"
 cp -R "$bundle/." "$prefix/"
 ln -sfn "$prefix/veilbreaker" "$bindir/veilbreaker"
 ln -sfn "$prefix/VeilbreakerDesktop" "$bindir/veilbreaker-desktop"

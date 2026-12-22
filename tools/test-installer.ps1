@@ -67,10 +67,21 @@ try {
     if ($process.ExitCode -ne 0 -or -not (Get-Content -LiteralPath (Join-Path $testRoot 'installed-gui/gui-smoke.json') -Raw | ConvertFrom-Json).passed) { throw 'Installed GUI smoke failed.' }
     $checks.Add('Installed CLI and seven GUI pages')
     $configHash = (Get-FileHash -LiteralPath (Join-Path $dataRoot 'config.json')).Hash
+    # Stand in for an older build's bundled snapshot and a file the operator saved in the program folder.
+    $staleSnapshot = Join-Path $installRoot ('offline-data\cell-reference\' + ('a' * 32))
+    New-Item -ItemType Directory -Path $staleSnapshot -Force | Out-Null
+    'old build' | Set-Content -LiteralPath (Join-Path $staleSnapshot 'cells.sqlite')
+    $operatorFile = Join-Path $installRoot 'operator-export.zip'
+    'operator file' | Set-Content -LiteralPath $operatorFile
     $process = Start-Process -FilePath $Installer -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=`"$installRoot`"", '/TASKS=desktopicon') -WindowStyle Hidden -PassThru -Wait
     if ($process.ExitCode -ne 0) { throw 'Reinstall failed.' }
     if ((Get-FileHash -LiteralPath (Join-Path $dataRoot 'config.json')).Hash -ne $configHash) { throw 'Reinstall modified user config.' }
     $checks.Add('Reinstall preserves user configuration')
+    if (Test-Path -LiteralPath $staleSnapshot) { throw 'Reinstall kept bundled data from an earlier build.' }
+    if (-not (Test-Path -LiteralPath $operatorFile)) { throw 'Reinstall removed a file the operator saved in the program folder.' }
+    $bundledIndex = Join-Path $projectRoot 'dist/Veilbreaker/offline-data/manifest.json'
+    if ((Test-Path -LiteralPath $bundledIndex) -and -not (Test-Path -LiteralPath (Join-Path $installRoot 'offline-data/manifest.json'))) { throw 'Reinstall lost the current bundled data.' }
+    $checks.Add('Reinstall replaces bundled data and keeps operator files')
 } finally {
     $env:VEILBREAKER_DATA_DIR = $priorDataDir
     $uninstaller = Join-Path $installRoot 'unins000.exe'

@@ -15,7 +15,11 @@ Results, recorded as a partial acceptance sheet ([FA-2026-12-22-win11-upgrade](.
 
 Fixed in source (`deployment_data._bundled_snapshot`, four tests RED→GREEN, suite 147 modules / 1035 tests). The fix reaches the install only with a new build.
 
-Proposed to the owner rather than done, because it is an installer change: delete `{app}\offline-data` before installing (`[InstallDelete]`), so old bundled data doesn't accumulate. The owner's files in the program folder root would be untouched.
+**Installer change, approved by the owner on 2026-12-22.**
+- `installer/Veilbreaker.iss` deletes `{app}\offline-data` before copying (`[InstallDelete]`); `install-linux.sh` does the same for its recognised install folder. Other files in the program folder are untouched, and the `.deb` is unaffected.
+- `tests/test_installer_bundled_data.py`: the Windows directive is checked here. The Linux script runs against a mock release (RED→GREEN), and a folder the script doesn't recognise is still refused.
+- `tools/test-installer.ps1` (Windows CI) plants a stale snapshot and an operator file before its reinstall, then checks the snapshot is gone and the file kept.
+- Suite: 148 modules, 1,038 tests.
 
 ## 2026-12-22 — Claude: 1.0 field acceptance worksheet (handoff task E)
 
