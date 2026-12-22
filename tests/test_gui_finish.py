@@ -112,7 +112,7 @@ class InvestigateSectionTests(GuiFinishBase):
 
     def test_result_sections_follow_groups(self):
         expected = [name for _group, names in RESULT_GROUPS for name in names]
-        self.assertEqual(len(expected), 11)
+        self.assertEqual(len(expected), 12)
         self.assertEqual(self.names(), expected)
         investigate = self.window.pages.widget(1)
         self.assertFalse([t for t in investigate.findChildren(QTabWidget)])

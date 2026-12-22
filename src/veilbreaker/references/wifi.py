@@ -133,4 +133,22 @@ ARTICLES = (
 <p><b>Sources:</b> <a href="https://developer.android.com/develop/connectivity/wifi/wifi-scan">Android Wi-Fi scanning and throttling</a>; <a href="https://developer.android.com/reference/android/net/wifi/WifiInfo">Android WifiInfo (BSSID)</a>; <a href="https://www.ecfr.gov/current/title-47/chapter-I/subchapter-A/part-15/subpart-E/section-15.407">47 CFR 15.407 (DFS)</a>.</p>''',
             related_tools=('wifi_channels',),
             keywords=('Wi-Fi', 'drops', 'disconnect', 'roaming', 'BSSID', 'sticky client', 'DFS', 'handoff', 'access point', 'walk', 'survey')),
+    Article('nearby-wi-fi-scan-reading-channel-congestion', 'Nearby Wi-Fi scan: reading channel congestion', GROUP, '2026-12-22', '''<h2>Nearby Wi-Fi scan: reading channel congestion</h2>
+<p><b>Reviewed 2026-12-22.</b> How to read Investigate › Nearby Wi-Fi after a run with the Nearby Wi-Fi collector selected.</p>
+<h3>In one line</h3>
+<p>The scan lists every access point your adapter heard and counts how many share or overlap each channel. Fewer neighbours on your channel usually means more airtime for you.</p>
+<h3>Where the data comes from</h3>
+<p>Access points announce themselves in beacons several times a second. The operating system keeps a list of what the adapter heard: <code>netsh wlan show networks mode=bssid</code> on Windows and <code>nmcli device wifi list</code> on Linux. Veilbreaker reads that list. It sends nothing and does not join any network. Windows returns its most recent scan, which may be a little old; NetworkManager is asked to rescan when its list is stale.</p>
+<h3>Reading the results</h3>
+<ul><li><b>Network</b> is the SSID; a hidden network is shown as "(hidden network)" and counted once per BSSID.</li>
+<li><b>BSSID</b> identifies one radio on one access point. One access point usually has a BSSID per band and per network name.</li>
+<li><b>Signal quality %</b> is the driver's own quality figure. It is not dBm, and different adapters map it differently, so compare values from the same adapter only.</li>
+<li><b>Band source</b> says whether the band was reported or inferred. Channel numbers 1, 5, 9, 13 and 149–177 exist in more than one band, so without a reported band they are placed only when the radio type rules out 6 GHz; otherwise the band is "Not reported" and the access point is left off the chart.</li></ul>
+<h3>Same channel versus overlapping channel</h3>
+<p>Access points on the <b>same</b> channel hear each other and take turns, so they share airtime. In 2.4 GHz, channels are 5 MHz apart, so channels less than five numbers apart <b>overlap</b> and interfere without coordinating. The chart shows both: solid bars for access points on the channel and a lighter stack for overlapping neighbours. Plan 2.4 GHz on 1, 6 and 11.</p>
+<h3>What to try next</h3>
+<p>If your channel is shared by many others, try the quietest of 1, 6 and 11, or move the connection to 5 GHz or 6 GHz. Re-scan from where people actually work; congestion changes from room to room.</p>
+<p><b>Limitations:</b> A beacon count is not a measurement of airtime or utilisation: one busy neighbour can matter more than ten idle ones. Channel width is not reported by the scan, so footprints are nominal 20 MHz. Windows 11 24H2 and later need location permission for scan results; without it the list stays empty and Veilbreaker reports that the networks are unknown. Localized netsh output is not parsed.</p>
+<p><b>Sources:</b> <a href="https://learn.microsoft.com/en-us/windows/win32/nativewifi/wi-fi-access-location-changes">Microsoft, Changes to API behavior for Wi-Fi access and location</a>; <a href="https://networkmanager.dev/docs/api/latest/nmcli.html">NetworkManager, nmcli reference</a>; <a href="https://www.ieee802.org/11/">IEEE 802.11 Working Group</a>.</p>''',
+            related_tools=('wifi_channels',), keywords=('scan', 'BSSID', 'congestion', 'site survey', 'neighbor', 'channel overlap', 'SSID')),
 )
