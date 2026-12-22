@@ -64,12 +64,15 @@ def download_and_install(store, kind, url, metadata, cancelled, progress=lambda 
                     progress({'bytes': size, 'phase': 'download'})
         if not size:
             raise ValueError('Pack download is empty.')
+        # http.client stops quietly when a server closes early, so compare counts.
+        if length is not None and size != int(length):
+            raise ValueError(f'Pack download ended early ({size:,} of {int(length):,} bytes). Retry the download.')
         if expected_sha256 and digest.hexdigest().lower() != expected_sha256.lower():
             raise ValueError('Pack download checksum does not match the expected SHA-256.')
         details = dict(metadata, download_origin=origin, download_requested_origin=requested_origin,
                        download_integrity='expected SHA-256 matched' if expected_sha256 else 'computed SHA-256 only')
         return store.install_local(kind, temporary, details, cancelled,
-                                   lambda value: progress(dict(value, phase='install')))
+                                   lambda value: progress(dict(value, phase='check' if value.get('phase') == 'check' else 'install')))
     finally:
         temporary.unlink(missing_ok=True)
 

@@ -4,6 +4,7 @@ import json
 import math
 import re
 import shutil
+import time
 import uuid
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from .terrain_raster import inspect_dem
 MAX_STRUCTURES_BYTES = 64 * 1024 * 1024
 MAX_TERRAIN_BYTES = 8 * 1024 * 1024 * 1024
 DATA_FILES = {'terrain': 'terrain.tif', 'structures': 'structures.geojson'}
+LEFTOVER_AGE_S = 24 * 3600  # crash leftovers older than this are reclaimed
 
 
 def _bounds(value):
@@ -76,6 +78,22 @@ def _structures(path, declared):
     return len(features)
 
 
+def _terrain_readable(path, size, cancelled, progress):
+    """Read every raster block once: an interrupted copy can keep a valid header."""
+    import rasterio
+    with rasterio.Env(GDAL_PAM_ENABLED='NO', GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR', PROJ_NETWORK='OFF'):
+        try:
+            with rasterio.open(path, driver='GTiff') as ds:
+                for count, (_index, window) in enumerate(ds.block_windows(1)):
+                    if count % 64 == 0:
+                        progress({'bytes': size, 'phase': 'check'})
+                        if cancelled():
+                            raise ValueError('Pack installation cancelled.')
+                    ds.read(1, window=window)
+        except rasterio.errors.RasterioError as exc:
+            raise ValueError('Terrain pack data is truncated or unreadable; download or export it again.') from exc
+
+
 class RegionalPackStore:
     def __init__(self, root):
         self.root = Path(root).resolve()
@@ -135,9 +153,30 @@ class RegionalPackStore:
                 digest.update(chunk)
         return digest.hexdigest() == row['sha256']
 
+    def _discard_leftovers(self, older_than_s=LEFTOVER_AGE_S):
+        """Remove staging folders and partial downloads left by a crash, once a day old."""
+        if not self.root.is_dir():
+            return
+        cutoff = time.time() - older_than_s
+        for path in self.root.iterdir():
+            if not path.name.startswith(('.staging-', '.download-')) or path.is_symlink():
+                continue
+            try:
+                if path.parent.resolve() != self.root or path.stat().st_mtime > cutoff:
+                    continue
+                if path.is_dir():
+                    if any(item.stat().st_mtime > cutoff for item in path.rglob('*')):
+                        continue
+                    shutil.rmtree(path)
+                else:
+                    path.unlink()
+            except OSError:
+                continue  # in use or already gone; try again next install
+
     def install_local(self, kind, source, metadata, cancelled, progress=lambda _: None):
         if kind not in DATA_FILES:
             raise ValueError('Choose terrain or physical structures.')
+        self._discard_leftovers()
         source = Path(source)
         if not source.is_file() or source.is_symlink():
             raise ValueError('Choose a local pack file.')
@@ -195,6 +234,7 @@ class RegionalPackStore:
                 row['download_requested_origin'] = requested
             if kind == 'terrain':
                 details = inspect_dem(target, declared)
+                _terrain_readable(target, size, cancelled, progress)
                 from rasterio.warp import transform_bounds
                 bounds = transform_bounds(details['crs'], 'EPSG:4326', *details['bounds'], densify_pts=21)
                 row.update(bounds_wgs84=_bounds(bounds), vertical_datum=declared['vertical_datum'],
