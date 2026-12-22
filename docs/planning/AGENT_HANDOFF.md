@@ -17,6 +17,7 @@ Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest
   - The evidence ZIP verified, and a one-byte change was detected.
   - A missing trace target is reported, not fatal.
   - Open owner decision: whether path-trace results count as reachability evidence. Today a path-trace-only run still says "Collect reachability, loss/latency".
+- Installed the CI build of `884e041` over the owner's install at the owner's request. Self-test passes and history is intact. The installer cleared `offline-data`, and CI builds carry none, so the included basemap, cell reference and structures are missing until the 12-20 local build's `offline-data` is copied back. See note 3 of the results sheet. Release builds need the offline inputs, or the installer's clean-up needs a guard.
 
 ## 2026-12-22 — Claude: field capabilities (spectrum traces, Nearby Wi-Fi, path trace, map export)
 
