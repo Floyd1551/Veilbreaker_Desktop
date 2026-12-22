@@ -14,6 +14,8 @@ Found and fixed with synthetic fixtures (each test failed first):
 
 Pinned existing behaviour: dropped connection and plain-HTTP or credentialed redirects leave packs unchanged; a corrupt manifest is isolated; same-size damage passes the size-only list status but fails `verify` and structure queries. The area coverage preview reads terrain without a hash check; it is a labelled preview.
 
+Also fixed the handoff's release-debt item "setup omits the terrain extra": `setup.ps1` and the README Linux steps now install `.[desktop,build,terrain]`, as CI does; `test_documented_setup_installs_the_extras_ci_builds_with` compares them with the workflow. `docs/handoff/VALIDATION_AND_BUILD.md` notes the change; the HANDOFF snapshot is left as written.
+
 Not covered: a real interrupted network, real USGS tiles, datum transformation (datum and units remain operator declarations checked for consistency, not transformed). Tests: isolated runner 146 modules, 1028 tests passed, 1 skipped (Windows-only), at `71965b9`.
 
 ## 2026-12-21 America/Chicago — Codex: owner-requested documentation commit

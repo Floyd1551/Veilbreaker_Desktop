@@ -99,7 +99,7 @@ python -m venv .venv
 .\run.ps1
 ```
 
-`setup.ps1` currently installs `.[desktop,build]` only. A full frozen build uses `Veilbreaker.spec`, which unconditionally collects rasterio, so explicitly install the terrain extra before reproducing a release. `requirements-build-windows.txt` pins the recorded Qt/PyInstaller-related environment but does not contain the complete terrain/transitive dependency set. The artifact manifest records the actual installed package versions.
+`setup.ps1` installed `.[desktop,build]` only until 2026-12-22; it and the README now install `.[desktop,build,terrain]`, matching CI (`test_documented_setup_installs_the_extras_ci_builds_with`). A full frozen build uses `Veilbreaker.spec`, which unconditionally collects rasterio, so an older setup needs the terrain extra installed before reproducing a release. `requirements-build-windows.txt` pins the recorded Qt/PyInstaller-related environment but does not contain the complete terrain/transitive dependency set. The artifact manifest records the actual installed package versions.
 
 For CLI-only work, `pip install -e .` is sufficient. Normal source entry points are `veilbreaker` → `veilbreaker.cli:main` and `veilbreaker-desktop` → `veilbreaker.gui:main`. `run.ps1` launches the editable Desktop executable. The source CLI supports `--version`, `--help`, `init`, `run`, `analyze`, `history`, `compare`, `verify`, `recover`, modem/Starlink/SDR commands, surveys and other documented engineering operations. Put global `--config PATH` before the subcommand.
 

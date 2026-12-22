@@ -54,6 +54,21 @@ class BuildEnvironmentTests(unittest.TestCase):
                 module.run_source_tests(folder)
             self.assertEqual([call.kwargs['env'] for call in runner.call_args_list], [marker, marker])
 
+    def test_documented_setup_installs_the_extras_ci_builds_with(self):
+        # Veilbreaker.spec collects rasterio unconditionally and the release
+        # build runs a terrain smoke test, so setup must install the terrain extra.
+        import re
+        root = Path(__file__).parents[1]
+        workflow = (root / '.github/workflows/build.yml').read_text(encoding='utf-8')
+        ci = set(re.search(r'pip install -e "\.\[([a-z,]+)\]"', workflow).group(1).split(','))
+        self.assertIn('terrain', ci)
+        for name, pattern in (('setup.ps1', r"pip install -e '\.\[([a-z,]+)\]'"),
+                              ('README.md', r"pip install -e '\.\[([a-z,]+)\]'")):
+            with self.subTest(file=name):
+                text = (root / name).read_text(encoding='utf-8')
+                for match in re.finditer(pattern, text):
+                    self.assertEqual(set(match.group(1).split(',')), ci)
+
     def test_source_discovery_rejects_duplicate_names_and_empty_suite(self):
         module = self.load_builder()
         with tempfile.TemporaryDirectory() as temp:
