@@ -3,6 +3,9 @@ from pathlib import Path
 import sys
 from PyInstaller.utils.hooks import collect_all
 terrain_datas, terrain_binaries, terrain_imports = collect_all("rasterio")
+# bleak picks its backend at run time; collect them all (passive scanning only is used).
+from PyInstaller.utils.hooks import collect_submodules
+bluetooth_imports = collect_submodules("bleak")
 
 root = Path(SPECPATH)
 a = Analysis(
@@ -10,7 +13,7 @@ a = Analysis(
     pathex=[str(root / 'src')],
     datas=[(str(root / 'src/veilbreaker/assets'), 'veilbreaker/assets')] + terrain_datas,
     binaries=terrain_binaries,
-    hiddenimports=['serial.tools.list_ports', 'veilbreaker.map_web', 'PySide6.QtWebChannel', 'PySide6.QtWebEngineCore', 'PySide6.QtWebEngineWidgets'] + terrain_imports,
+    hiddenimports=['serial.tools.list_ports', 'veilbreaker.map_web', 'PySide6.QtWebChannel', 'PySide6.QtWebEngineCore', 'PySide6.QtWebEngineWidgets'] + terrain_imports + bluetooth_imports,
     excludes=['tkinter'],
 )
 pyz = PYZ(a.pure)

@@ -16,7 +16,7 @@ from pathlib import Path
 TEXTS = Path(__file__).parent / 'third_party'
 NATIVE = TEXTS / 'native'  # refreshed by fetch_native_licenses.py; never downloaded at build time
 ROOT_DISTRIBUTION = 'veilbreaker-desktop'
-EXTRAS = ('desktop', 'terrain')
+EXTRAS = ('desktop', 'terrain', 'bluetooth')
 FREEZER = 'PyInstaller'  # its bootloader is part of every executable
 
 QT_SOURCES = ('https://download.qt.io/official_releases/QtForPython/',
