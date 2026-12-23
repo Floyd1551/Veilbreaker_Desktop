@@ -61,24 +61,36 @@ class DeviceCard(QFrame):
         if device.model == 'json_lines':
             self.view = None
             headers = ['Field', 'Value']
+            tips = headers
         else:
             self.view = RadarView(device.mounting)
             layout.addWidget(self.view, 3)
-            headers = ['Target', 'x (m)', 'y (m)'] + (['z (m)'] if device.model == 'hlk_ld6004' else [])
-            headers += ['Distance (m)', 'Horizontal (m)' if device.mounting == 'ceiling' else 'Angle (°)', 'Speed']
+            ceiling = device.mounting == 'ceiling'
+            z = device.model == 'hlk_ld6004'
+            headers = ['x', 'y'] + (['z'] if z else []) + ['Dist.', 'Horiz.' if ceiling else 'Angle', 'Speed']
+            tips = (['x (m), sensor-reported', 'y (m), sensor-reported'] + (['z (m), sensor-reported'] if z else [])
+                    + ['Distance (m), calculated', 'Horizontal distance (m), calculated' if ceiling else 'Angle (°), calculated',
+                       'Speed, sensor-reported'])
         self.table = QTableWidget(0, len(headers))
         self.table.setHorizontalHeaderLabels(headers)
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        self.table.verticalHeader().setVisible(False)
+        for column, tip in enumerate(tips):
+            self.table.horizontalHeaderItem(column).setToolTip(tip)
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.table.setStyleSheet('QHeaderView::section { padding: 8px 4px; }')
+        header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        header.setTextElideMode(Qt.TextElideMode.ElideRight)
+        # Radar rows are labelled with the target slot in the row header; JSON fields need none.
+        self.table.verticalHeader().setVisible(device.model != 'json_lines')
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.table.setMinimumHeight(110)
+        self.table.setMinimumHeight(156)  # styled header (~46 px) plus three 30 px rows: an LD2450 reports up to three targets
         self.table.setAccessibleName(f'{name} values')
         layout.addWidget(self.table, 1)
         self.zones_label = _label('')
         self.zones_label.setVisible(device.model == 'hlk_ld6004')
         layout.addWidget(self.zones_label)
         unit = {'hlk_ld2450': LD2450_SPEED_UNIT, 'hlk_ld6004': LD6004_SPEED_UNIT}.get(device.model)
-        self.units_label = _label(f'Speed: {unit}. {DERIVED}' if unit else 'Latest sensor-reported object, field by field.')
+        self.units_label = _label(f'Positions and distances in metres, angle in degrees. Speed: {unit}. {DERIVED}' if unit else 'Latest sensor-reported object, field by field.')
         layout.addWidget(self.units_label)
         self.set_state('disconnected')
 
@@ -97,8 +109,8 @@ class DeviceCard(QFrame):
 
     def set_health(self, fps, frames, rejected, discarded, since_last_s):
         parts = [f'{fps:.1f} frames/s', f'{frames:,} frames', f'{rejected:,} rejected', f'{discarded:,} bytes discarded']
-        if since_last_s is not None:
-            parts.append(f'last frame {since_last_s:.1f} s ago')
+        if since_last_s is not None and since_last_s >= 1.0:
+            parts.append(f'no valid frame for {since_last_s:.1f} s')
         text = ' · '.join(parts)
         if self.state == 'connected' and since_last_s is not None and since_last_s > 3.0:
             text = NO_FRAMES + '. ' + text
@@ -120,7 +132,8 @@ class DeviceCard(QFrame):
         self.table.setRowCount(len(targets))
         for row, target in enumerate(targets):
             extra = derived(target, self.device.mounting)
-            values = [str(target['slot']), f"{target['x_m']:.2f}", f"{target['y_m']:.2f}"]
+            self.table.setVerticalHeaderItem(row, QTableWidgetItem(str(target['slot'])))
+            values = [f"{target['x_m']:.2f}", f"{target['y_m']:.2f}"]
             if self.device.model == 'hlk_ld6004':
                 values.append('' if target.get('z_m') is None else f"{target['z_m']:.2f}")
             values.append(f"{extra['distance_m']:.2f}")

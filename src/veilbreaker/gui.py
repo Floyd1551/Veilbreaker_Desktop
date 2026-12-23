@@ -134,6 +134,7 @@ RESULT_GROUPS = (
     ("Assessment", ("Summary", "Hypotheses", "Findings", "Next tests")),
     ("Measurements", ("Metrics", "Collection", "Collection notes", "Nearby Wi-Fi", "Path trace")),
     ("Radio and location", ("Spectrum", "SDR report", "Cellular", "Location")),
+    ("Instruments", ("Radar and instruments",)),
 )
 
 
@@ -753,7 +754,10 @@ class MainWindow(QMainWindow):
         self.wifi_scan_panel = WiFiScanPanel()
         from .path_trace_ui import PathTracePanel
         self.path_trace_panel = PathTracePanel()
-        panels = {"Nearby Wi-Fi": self.wifi_scan_panel, "Path trace": self.path_trace_panel, "Summary": self.summary, "Hypotheses": self.hypotheses, "Findings": self.findings,
+        from .instruments_ui import InstrumentsPanel
+        self.instruments_panel = InstrumentsPanel(self.config)
+        self.instruments_panel.configure_requested.connect(lambda: self.show_configuration("Instruments"))
+        panels = {"Radar and instruments": self.instruments_panel, "Nearby Wi-Fi": self.wifi_scan_panel, "Path trace": self.path_trace_panel, "Summary": self.summary, "Hypotheses": self.hypotheses, "Findings": self.findings,
                   "Next tests": followup_panel, "Metrics": metrics_panel, "Collection": self.collection_table,
                   "Collection notes": self.notes, "Spectrum": spectrum_panel, "SDR report": sdr_panel,
                   "Cellular": self.cellular_report_view, "Location": self.location_report_view}
@@ -1999,6 +2003,7 @@ class MainWindow(QMainWindow):
         self.update_run_plan()
         self.refresh_history()
         self.survey_page.refresh()
+        self.instruments_panel.reload(cfg)
         self.statusBar().showMessage(f"Settings saved: {destination}")
 
     def save_settings(self):
@@ -2023,6 +2028,7 @@ class MainWindow(QMainWindow):
             self.update_run_plan()
             self.refresh_history()
             self.survey_page.refresh()
+            self.instruments_panel.reload(self.config)
         except Exception as exc:
             self.error(str(exc))
 
@@ -2046,6 +2052,7 @@ class MainWindow(QMainWindow):
             self.cancel_task()
             self.process.waitForFinished(5000)
         for window in list(getattr(self, 'map_windows', [])): window.close()
+        self.instruments_panel.shutdown()
         event.accept()
 
 

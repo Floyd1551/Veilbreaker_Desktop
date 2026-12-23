@@ -72,14 +72,17 @@ class DeviceCardTests(unittest.TestCase):
         self.assertIn('1.71', cells)
         self.assertIn('cm/s (sign: direction not defined by manual)', card.units_label.text())
         self.assertIn('calculated from sensor-reported', card.units_label.text())
+        self.assertIn('metres', card.units_label.text())
         self.assertIn('never sends anything', card.notice.text())
         self.assertNotIn('community-documented', card.notice.text())
-        self.assertIn('Angle', [card.table.horizontalHeaderItem(c).text() for c in range(card.table.columnCount())][4])
+        self.assertEqual([card.table.horizontalHeaderItem(c).text() for c in range(card.table.columnCount())],
+                         ['x', 'y', 'Dist.', 'Angle', 'Speed'])
+        self.assertEqual(card.table.verticalHeaderItem(0).text(), '1')
 
         ld6004 = DeviceCard(1, InstrumentConfig(model='hlk_ld6004', port='COM8', mounting='ceiling'))
         headers = [ld6004.table.horizontalHeaderItem(c).text() for c in range(ld6004.table.columnCount())]
-        self.assertIn('z (m)', headers)
-        self.assertIn('Horizontal (m)', headers)
+        self.assertIn('z', headers)
+        self.assertIn('Horiz.', headers)
         self.assertIn('Data format is community-documented, not published by Hi-Link.', ld6004.notice.text())
         ld6004.apply(1.0, make_decoder('hlk_ld6004').feed(tf(0x0A0A, struct.pack('<4I', 0, 1, 0, 0))))
         self.assertEqual(ld6004.zones_label.text(),

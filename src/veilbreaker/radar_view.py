@@ -29,7 +29,7 @@ class RadarView(QWidget):
         self.fov_deg = fov_deg
         self.targets = []
         self.trails = {}
-        self.setMinimumSize(260, 200)
+        self.setMinimumSize(260, 280)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setAccessibleName(f'Radar view, {self.mounting} mounting: no targets')
 
@@ -70,6 +70,8 @@ class RadarView(QWidget):
         painter.setClipRect(QRectF(0, 0, self.width(), self.height()))
         ring_pen = QPen(QColor('#243945'), 1)
         label_pen = QColor('#a9bdc8')
+        # Label every ring only when rings are far enough apart for the text; otherwise every other one.
+        label_step = 1 if scale >= 24 else 2 if scale >= 12 else 3
         for metres in range(1, int(self.max_range_m) + 1):
             radius = metres * scale
             painter.setPen(ring_pen)
@@ -77,8 +79,13 @@ class RadarView(QWidget):
                 painter.drawEllipse(origin, radius, radius)
             else:
                 painter.drawArc(QRectF(origin.x() - radius, origin.y() - radius, 2 * radius, 2 * radius), 0, 180 * 16)
+            if metres % label_step and metres != int(self.max_range_m):
+                continue
             painter.setPen(label_pen)
-            painter.drawText(QPointF(origin.x() + 3, origin.y() - radius + 12), f'{metres} m')
+            if self.mounting == 'ceiling':
+                painter.drawText(QPointF(origin.x() + 3, origin.y() + radius - 3), f'{metres} m')
+            else:
+                painter.drawText(QPointF(origin.x() + 3, origin.y() - radius + 12), f'{metres} m')
         if self.mounting == 'wall' and self.fov_deg:
             painter.setPen(QPen(QColor('#38515d'), 1, Qt.PenStyle.DashLine))
             reach = self.max_range_m * scale
@@ -89,9 +96,9 @@ class RadarView(QWidget):
         painter.setBrush(QColor('#dce8ed'))
         painter.drawRect(QRectF(origin.x() - 6, origin.y() - 3, 12, 6))
         painter.setPen(label_pen)
-        axis = 'x right, y forward' if self.mounting == 'wall' else 'x, y around the sensor'
+        axis = 'x right, y forward' if self.mounting == 'wall' else 'top-down'
         painter.drawText(QRectF(6, 4, self.width() - 12, 18), Qt.AlignmentFlag.AlignLeft,
-                         f'Sensor-reported positions ({axis}; metres)')
+                         f'Sensor-reported positions, metres ({axis})')
         for slot, trail in self.trails.items():
             colour = QColor(TARGET_COLOURS[(slot - 1) % len(TARGET_COLOURS)])
             colour.setAlpha(110)
