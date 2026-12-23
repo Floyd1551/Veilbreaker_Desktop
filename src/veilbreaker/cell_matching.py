@@ -5,14 +5,7 @@ from .cell_reference import identity_key, active_reference, lookup_reference
 from .location_report import qualify_location
 from .android_capture import validate_capture, load_capture
 from .core import VeilbreakerStore
-
-
-def distance_bearing(lon1,lat1,lon2,lat2):
-    p1,p2=math.radians(lat1),math.radians(lat2); dl=math.radians(lon2-lon1)
-    h=math.sin((p2-p1)/2)**2+math.cos(p1)*math.cos(p2)*math.sin(dl/2)**2
-    distance=2*6371008.8*math.asin(math.sqrt(min(1,max(0,h))))
-    bearing=(math.degrees(math.atan2(math.sin(dl)*math.cos(p2),math.cos(p1)*math.sin(p2)-math.sin(p1)*math.cos(p2)*math.cos(dl)))+360)%360
-    return distance, bearing if distance>0.001 else None
+from .geodesy import distance_bearing  # noqa: F401  (shared; re-exported for existing callers)
 
 
 def match_capture(envelope,reference_root,cancelled=lambda:False):

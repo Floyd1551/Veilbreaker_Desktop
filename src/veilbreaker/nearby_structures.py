@@ -8,7 +8,7 @@ import heapq
 import json
 import math
 
-from .cell_matching import distance_bearing
+from .geodesy import distance_bearing
 from .regional_packs import MAX_STRUCTURES_BYTES, _bounds
 
 MAX_PACKS = 128

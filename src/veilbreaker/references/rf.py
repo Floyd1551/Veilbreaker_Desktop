@@ -111,7 +111,7 @@ ARTICLES = (
 <p><b>Try:</b> before blaming the path, rotate or re-aim the receive antenna in steps and record the reading at each position. Use the <a href="veilbreaker://tool/polarization">polarization</a> tool for ideal mismatch, the <a href="veilbreaker://tool/aperture">aperture</a> tool for effective area, and the <a href="veilbreaker://tool/eirp">EIRP</a> tool when a link owner supplies far-end figures.</p>
 <p><b>Limitations:</b> Datasheet gain and beamwidth are measured under ideal mounting and usually at specific frequencies (recheck before operational use). Installed performance differs with mounting, cable routing, nearby objects and frequency. Gain figures do not prove coverage. Effective aperture is not physical area.</p>
 <p><b>Sources:</b> <a href="https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nbsspecialpublication300v4.pdf">NIST SP 300-4, antenna measurement</a>; <a href="https://faculty.nps.edu/jenn/EC3630/Systems_and_Noise%28v1.5.4%29.pdf">Naval Postgraduate School, EC3630 systems and noise</a>; <a href="https://www.itu.int/pub/R-REG-RR">ITU Radio Regulations, Article 1 definitions</a>.</p>''',
-            related_tools=('polarization', 'aperture', 'eirp'),
+            related_tools=('polarization', 'aperture', 'eirp', 'downtilt'),
             keywords=('antenna', 'gain', 'dBi', 'dBd', 'dipole', 'beamwidth', 'half-power', 'polarization', 'cross-polarization', 'circular', 'omni', 'directional', 'effective aperture')),
     Article('coax-cables-and-connectors', 'Coax cables and connectors', GROUP, '2026-12-21', '''<h2>Coax cables and connectors</h2>
 <p><b>Reviewed 2026-12-21.</b> Choosing, checking and accounting for feedline and connectors on a receive path.</p>
