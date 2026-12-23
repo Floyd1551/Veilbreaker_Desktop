@@ -334,4 +334,80 @@ ARTICLES = (
 <p><b>Sources:</b> <a href="https://www.elemon.com.ar/images/productos/hojas-de-datos/radar-modulos/hlk-ld2450.pdf">Hi-Link HLK-LD2450 user manual (serial protocol, section 6)</a>; <a href="https://ae01.alicdn.com/kf/S87abd006fa134f908f1d4b5e43b8ab0fK.pdf">Hi-Link HLK-LD6004 user manual V1.0, 2025-09</a>; <a href="https://github.com/swherdman/HLK-LD6004">swherdman/HLK-LD6004, community protocol notes</a>.</p>''',
             related_tools=('radome', 'fmcw_range_resolution', 'wavelength'),
             keywords=('radar', 'mmWave', 'FMCW', 'presence', 'occupancy', 'LD2450', 'LD6004', 'Hi-Link', '24 GHz', '60 GHz', 'radome', 'range resolution', 'interference', 'target')),
+    Article('surveying-other-wireless-bands', 'Surveying other wireless bands', GROUP, '2026-12-23', '''<h2>Surveying other wireless bands</h2>
+<p><b>Reviewed 2026-12-23.</b> How Veilbreaker's band survey uses a HackRF to show how busy the common unlicensed, broadcast and aviation bands are at a point, what "busy" means, and why a quiet channel is not proof of absence.</p>
+<p>The band survey only listens. It sweeps each selected profile with <code>hackrf_sweep</code>, saves the sweep files as evidence and works out, channel by channel, how often energy stood clearly above the noise. It does not decode anything: it cannot tell a Zigbee frame from a microwave oven, or one LoRa network from another.</p>
+<h3>The profiles</h3>
+<table border="1" cellpadding="6"><tr><th>Profile</th><th>Swept</th><th>Channels shown</th></tr>
+<tr><td>NOAA Weather Radio</td><td>162–163 MHz, 5 kHz bins</td><td>WX1–WX7 (see the NOAA Weather Radio article)</td></tr>
+<tr><td>433 MHz devices</td><td>433–435 MHz, 10 kHz bins</td><td>The 433.05–434.79 MHz band (remote sensors, key fobs)</td></tr>
+<tr><td>902–928 MHz ISM</td><td>902–928 MHz, 25 kHz bins</td><td>LoRaWAN US915 grids (64 × 125 kHz uplink from 902.3 MHz, 8 × 500 kHz from 903.0 MHz, 8 downlink from 923.3 MHz) and Z-Wave 908.42 and 916 MHz</td></tr>
+<tr><td>2.4 GHz</td><td>2400–2484 MHz, 100 kHz bins</td><td>Zigbee/Thread 11–26 (2405 + 5(k − 11) MHz), the 40 Bluetooth LE channels, Wi-Fi 1–13</td></tr>
+<tr><td>5.8 GHz ISM</td><td>5725–5895 MHz, 250 kHz bins</td><td>Wi-Fi 149–177</td></tr>
+<tr><td>FM broadcast</td><td>88–108 MHz</td><td>88.1–107.9 MHz at 200 kHz</td></tr>
+<tr><td>Broadcast TV</td><td>54–88, 174–216 and 470–608 MHz</td><td>US channels 2–36</td></tr>
+<tr><td>ADS-B / UAT</td><td>1085–1095 and 975–981 MHz</td><td>1090 MHz and 978 MHz</td></tr>
+<tr><td>Land-mobile radio</td><td>150–174 and 450–470 MHz, 100 kHz bins</td><td>None: band-level numbers only</td></tr></table>
+<p>Land-mobile bands carry police, fire and other public-safety radio, so Veilbreaker shows only how much of each band was busy and the strongest level above the floor. No per-channel chart or frequency list is produced; the raw sweep file is still kept as evidence.</p>
+<h3>What busy means</h3>
+<p>For every sweep, the noise floor is the 20th percentile of that sweep's bins: low enough that a crowded band does not lift the floor onto the signals. A channel is busy in a sweep when its strongest bin is at least the threshold (10 dB by default) above that floor. Busy % is the share of sweeps in which it was busy. For land mobile, busy % is the share of the band's bins above the threshold, averaged over sweeps.</p>
+<h3>What you can observe</h3>
+<ul><li>A channel busy in most sweeps: something transmitting often or continuously (an FM or TV station, a Wi-Fi network carrying traffic, a busy Zigbee coordinator).</li>
+<li>A channel busy in a few sweeps: short bursts (a sensor reporting, a LoRa device, a key fob) or something at the edge of reception.</li>
+<li>Energy across several neighbouring channels: one wide signal (Wi-Fi is 20 MHz wide and covers four Zigbee channels) or broadband noise.</li></ul>
+<h3>What you can measure</h3>
+<p>Calculated busy % and the strongest level above the floor, in relative dB (uncalibrated). A HackRF has no calibrated power reference, so levels compare channels within one capture, not one site with another unless the receiver, antenna, gain and placement are identical. Sweep counts and the time each range actually took are recorded per range.</p>
+<h3>Assumptions to state</h3>
+<p>The antenna and its placement are what the operator records; Veilbreaker cannot see them. A sweep visits each frequency only briefly, so a device that transmits for a few milliseconds every minute can be missed entirely. "Quiet in this capture" is therefore not proof of absence. Channel grids are the published US plans; equipment set to a non-standard frequency is shown against the nearest grid, or not at all.</p>
+<h3>Practical next test</h3>
+<p>Survey the same point twice: once as found, once with a suspected device switched off. A channel that changes between the two is the one that device uses. For intermittent devices, choose Thorough (about 300 s with every profile) or tick fewer profiles so each gets more sweeps. Compare points only with the same receiver settings and antenna.</p>
+<h3>In Veilbreaker</h3>
+<p>Choose the profiles, survey length (Quick 30 s, Standard 120 s, Thorough 300 s) and busy threshold in <a href="veilbreaker://configuration/Wireless%20survey">Configuration › Wireless survey</a>, then select <b>Band survey</b> under Run diagnostic or in a survey step. Results open in <a href="veilbreaker://result/Band%20activity">Investigate › Band activity</a>. When both the SDR sweep and the band survey are selected, the SDR sweep runs first; band-survey sweeps never enter the SDR report or its baseline.</p>
+<p><b>Limitations:</b> Uncalibrated levels; no decoding or identification; short or rare transmissions can be missed; the HackRF's own spurs and strong nearby signals can show as activity; land-mobile bands are summarised only. A busy channel overlapping another network is an observation, not a cause.</p>
+<p><b>Sources:</b> <a href="https://www.ecfr.gov/current/title-47/chapter-I/subchapter-A/part-15">47 CFR Part 15 (unlicensed devices, including 15.247)</a>; <a href="https://www.ecfr.gov/current/title-47/chapter-I/subchapter-A/part-2/subpart-B/section-2.106">47 CFR 2.106, table of frequency allocations</a>; <a href="https://resources.lora-alliance.org/technical-specifications/rp002-1-0-4-regional-parameters">LoRa Alliance RP002 regional parameters (US915)</a>; <a href="https://standards.ieee.org/ieee/802.15.4/7029/">IEEE 802.15.4 (Zigbee/Thread channels)</a>; <a href="https://hackrf.readthedocs.io/en/latest/hackrf_sweep.html">HackRF hackrf_sweep documentation</a>.</p>''',
+            related_tools=('wavelength', 'fspl'),
+            keywords=('band survey', 'spectrum survey', 'busy', 'occupancy', 'ISM', '433 MHz', '915 MHz', 'LoRa', 'Z-Wave', 'Zigbee', 'Thread', '2.4 GHz', '5.8 GHz', 'FM', 'TV', 'ADS-B', 'UAT', 'land mobile', 'HackRF')),
+    Article('noaa-weather-radio', 'NOAA Weather Radio', GROUP, '2026-12-23', '''<h2>NOAA Weather Radio</h2>
+<p><b>Reviewed 2026-12-23.</b> What the band survey can tell you about NOAA Weather Radio (NWR) reception at a point, and what it cannot.</p>
+<p>NWR is the National Weather Service's network of VHF FM voice transmitters broadcasting forecasts and warnings continuously. It uses seven channels 25 kHz apart:</p>
+<table border="1" cellpadding="6"><tr><th>Channel</th><th>Frequency</th></tr>
+<tr><td>WX1</td><td>162.550 MHz</td></tr><tr><td>WX2</td><td>162.400 MHz</td></tr><tr><td>WX3</td><td>162.475 MHz</td></tr>
+<tr><td>WX4</td><td>162.425 MHz</td></tr><tr><td>WX5</td><td>162.450 MHz</td></tr><tr><td>WX6</td><td>162.500 MHz</td></tr>
+<tr><td>WX7</td><td>162.525 MHz</td></tr></table>
+<p>Neighbouring transmitters use different channels so their coverage can overlap. The NWS describes typical reliable reception as about 40 miles from a transmitter, less in hilly terrain or inside buildings.</p>
+<h3>What you can observe</h3>
+<p>Each channel is reported as <b>Heard</b> (busy in at least half the sweeps), <b>Weak or intermittent</b> (busy in some), <b>Not detected in this capture</b> or <b>Not covered</b> (no readable sweep). Because NWR broadcasts continuously, a nearby transmitter normally shows as Heard.</p>
+<h3>What you can measure</h3>
+<p>Busy % per channel and its strongest level above the floor, in relative dB (uncalibrated). Not the audio, not the station identification and not the Specific Area Message Encoding (SAME) codes: Veilbreaker does not decode any of them.</p>
+<h3>Assumptions to state</h3>
+<p>Candidate transmitters come from a list the operator imports and from the point's position (an operator placement, or the run's GPS). A match is a <b>candidate transmitter, not confirmed</b>: Veilbreaker does not decode the station identification, so the signal may come from another, more distant or unlisted transmitter on the same channel. Candidates are listed within 150 km, nearest first, up to three.</p>
+<h3>Practical next test</h3>
+<p>Tune a weather radio to the heard channel at the same point and listen for the station identification. Repeat the survey indoors and outdoors, or at a window, to see how much the building costs.</p>
+<h3>In Veilbreaker</h3>
+<p>Import a transmitter list as CSV (columns call_sign, frequency_mhz, site, latitude, longitude; optional power_w and source) from <a href="veilbreaker://configuration/Offline%20data">Configuration › Offline data › NOAA Weather Radio transmitters</a>. Veilbreaker validates it, stores its SHA-256 and labels it an operator-supplied reference; it bundles no list of its own. Run a band survey with the NOAA profile and open <a href="veilbreaker://result/Band%20activity">Investigate › Band activity</a>. Survey reports list the heard channels and candidates per point.</p>
+<p><b>Limitations:</b> Uncalibrated levels; a channel can be heard from more than one transmitter; transmitters are added, moved and retuned, so an imported list ages; a quiet channel in one capture does not show that no transmitter covers the point.</p>
+<p><b>Sources:</b> <a href="https://www.weather.gov/nwr/">National Weather Service, NOAA Weather Radio All Hazards</a>; <a href="https://www.weather.gov/nwr/sites">NWS NWR station listing</a>; <a href="https://www.weather.gov/nwr/sameinfo">NWS, SAME</a>.</p>''',
+            related_tools=('fspl', 'wavelength'),
+            keywords=('NOAA', 'NWR', 'weather radio', 'WX1', 'WX2', 'WX3', 'WX4', 'WX5', 'WX6', 'WX7', '162 MHz', 'VHF', 'National Weather Service', 'SAME', 'transmitter')),
+    Article('bluetooth-low-energy-advertising', 'Bluetooth Low Energy advertising', GROUP, '2026-12-23', '''<h2>Bluetooth Low Energy advertising</h2>
+<p><b>Reviewed 2026-12-23.</b> What a passive Bluetooth LE scan can show about a place, and how Veilbreaker keeps it a survey of the place rather than of the people in it.</p>
+<p>Bluetooth LE devices announce themselves with short advertising packets, usually on the three primary advertising channels 37, 38 and 39 (2402, 2426 and 2480 MHz). An advertisement can carry a name, a 16-bit company ID with manufacturer data, service IDs, an appearance value and a transmit power.</p>
+<h3>Passive and active scanning</h3>
+<p>In a <b>passive</b> scan the adapter only listens. In an active scan it sends a scan request to each device and receives a scan response. Veilbreaker uses passive scanning only. Where it is not available (macOS; Linux without BlueZ 5.56 or later with experimental features and kernel 5.10 or later) the scan reports why and does not fall back to active scanning.</p>
+<h3>What you can observe</h3>
+<ul><li>How many devices advertised during the scan, and how strongly the adapter heard them.</li>
+<li>Rough categories (phone or computer, wearable, audio, sensor, beacon, other, unknown), inferred from the appearance value, a few well-known service IDs or an iBeacon/Eddystone frame. The basis is shown for each device.</li>
+<li>Which devices use random addresses. Many phones change their address every few minutes for privacy, so one phone can appear as several devices.</li></ul>
+<h3>What you can measure</h3>
+<p>RSSI in dBm as reported by the adapter, uncalibrated: adapters differ by several dB, and bodies, walls and orientation change it more. The device count is a lower-bound estimate: devices that did not advertise during the scan are missed, and address changes can inflate it.</p>
+<h3>Assumptions to state</h3>
+<p>Categories are inferred, not confirmed. Company and service IDs are shown as numbers only (for example 0x004C). Nothing inside manufacturer data is read beyond its company ID; identifiers inside beacon frames are not stored.</p>
+<h3>Practical next test</h3>
+<p>Scan a quiet room, then the same room when it is in normal use, from the same spot and for the same time. The difference shows how much of the 2.4 GHz band's advertising traffic comes from what people carry.</p>
+<h3>In Veilbreaker</h3>
+<p>Select <b>Nearby Bluetooth</b> under Run diagnostic or in a survey step; set the listening time (10–60 s, default 20 s) in <a href="veilbreaker://configuration/Wireless%20survey">Configuration › Wireless survey</a>. Results open in <a href="veilbreaker://result/Nearby%20Bluetooth">Investigate › Nearby Bluetooth</a>. Saved evidence keeps addresses only shortened (AC:23:3F:xx:xx:xx) and keeps advertised names, so you can see them in the app; reports and exports leave names out unless you tick <b>Include device names</b> for that one export. There is no device history, no tracking between scans and no alerting on a particular device.</p>
+<p><b>Limitations:</b> Passive scans miss devices that are connected and not advertising; adapters and operating systems filter and merge advertisements differently; RSSI is not a distance; categories rely on what devices choose to advertise.</p>
+<p><b>Sources:</b> <a href="https://www.bluetooth.com/specifications/specs/core-specification-6-0/">Bluetooth Core Specification (Vol 6, Part B: Link Layer)</a>; <a href="https://www.bluetooth.com/specifications/assigned-numbers/">Bluetooth Assigned Numbers (appearance, company and service IDs)</a>; <a href="https://bleak.readthedocs.io/en/latest/api/scanner.html">bleak BleakScanner documentation (passive scanning)</a>; <a href="https://github.com/bluez/bluez/blob/master/doc/org.bluez.AdvertisementMonitor.rst">BlueZ AdvertisementMonitor</a>.</p>''',
+            related_tools=('wavelength', 'fspl'),
+            keywords=('Bluetooth', 'BLE', 'Bluetooth Low Energy', 'advertising', 'passive scan', 'beacon', 'iBeacon', 'Eddystone', 'RSSI', 'random address', 'appearance', '2.4 GHz')),
 )

@@ -241,7 +241,7 @@ class BandActivityPanel(QWidget):
             level = record.get('band_level') or {}
             busy, peak = level.get('busy_pct'), level.get('peak_excess_db')
             self.band_level_card.setText(
-                f"{LAND_MOBILE}\n\nBusy: {_fmt(busy)}% of sweeps (calculated)  •  Strongest: {_fmt(peak)} {AXIS} above the floor"
+                f"{LAND_MOBILE}\n\nBusy: {_fmt(busy)}% of the band (calculated: bins above the threshold, averaged over sweeps)  •  Strongest: {_fmt(peak)} {AXIS} above the floor"
                 f"  •  Sweeps analysed: {level.get('sweeps', 0)}" if busy is not None
                 else f'{LAND_MOBILE}\n\nNot covered: no readable sweep for these bands.')
             return

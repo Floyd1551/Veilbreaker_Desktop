@@ -65,6 +65,7 @@ class WirelessReportTests(unittest.TestCase):
         html = wireless_html(session([]), self.points(), REFERENCE)
         self.assertIn('Land mobile', html)
         self.assertIn('12.5%', html)
+        self.assertIn('12.5% of the band', html)
         mhz = set(re.findall(r'(\d+(?:\.\d+)?) MHz', html))
         self.assertTrue(mhz <= {'162.400', '162.425', '162.450', '162.475', '162.500', '162.525', '162.550',
                                 '150', '174', '450', '470'}, mhz)

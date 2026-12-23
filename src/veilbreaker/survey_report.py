@@ -239,7 +239,7 @@ def _land_mobile_cell(survey):
     busy = (record.get('band_level') or {}).get('busy_pct')
     if record.get('status') != 'complete' or busy is None:
         return 'Not covered'
-    return f'Land mobile (band level): busy {busy:g}% of sweeps'
+    return f'Land mobile (band level): {busy:g}% of the band busy (bins above the threshold, averaged over sweeps)'
 
 
 def _bluetooth_cell(metrics):

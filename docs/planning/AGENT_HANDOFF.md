@@ -2,7 +2,7 @@
 
 Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest entries at the top. Record what was verified, not just what was changed. The project owner has final authority over scope, architecture and releases.
 
-## 2026-12-23 — Claude: wireless survey (in progress; branch `claude/sleepy-maxwell-cb546k`)
+## 2026-12-23 — Claude: wireless survey (branch `claude/sleepy-maxwell-cb546k`)
 
 Owner request: survey the other wireless technologies at a site (band activity, NOAA Weather Radio, passive Bluetooth LE). Receive-only; not a tool for following people. Design: `docs/superpowers/specs/2026-12-23-wireless-survey-design.md` (approved). Plan: `docs/superpowers/plans/2026-12-23-wireless-survey.md`.
 
@@ -13,6 +13,18 @@ Files declared for this work (additive edits only to shared files):
 - Packaging: optional `bluetooth` extra (`bleak==3.1.0`, MIT) and its Windows dependencies.
 
 `android-companion/` and shared contracts are untouched.
+
+**Done.** Commits `3ce8ff6`..HEAD (10 tasks). What it adds:
+- **Band survey** (`--band-survey`): receive-only `hackrf_sweep` over nine profiles (NOAA Weather Radio, 433 MHz, 902–928 MHz, 2.4 GHz, 5.8 GHz, FM, TV, ADS-B/UAT, land mobile); calculated busy % per channel against a per-sweep 20th-percentile floor; Quick/Standard/Thorough budgets (30/120/300 s) with a measured sweep-rate store (`wireless-sweep-rates.json`), 120 s per call. Land mobile is band-level only in the GUI, reports and exports; the raw CSV stays in the evidence.
+- **NOAA reference**: operator-imported CSV in Configuration › Offline data, validated, hash-recorded, labelled operator-supplied; candidates (≤3, ≤150 km) are "candidate transmitter, not confirmed". No list is bundled.
+- **Nearby Bluetooth** (`--ble-scan`): passive-only BLE scan through the optional `bluetooth` extra (`bleak==3.1.0`); refuses rather than falling back to active scanning; addresses shortened; names kept in run evidence, left out of reports and exports unless chosen for one CSV export; IDs as numbers only.
+- GUI: Investigate › Wireless survey (Band activity, Nearby Bluetooth), run cards, Configuration › Wireless survey, readiness rows, six survey-map metrics, a survey-report section.
+- Found and fixed on the way: survey steps carry the whole run metrics, so the survey report's point table, the export's `comparison.csv` and visit comparisons would have shown Bluetooth names and addresses; they now say "Shown in the Wireless survey section" for those keys.
+- Library: three articles (56 in all; 91 discovery records). Guide `docs/wireless-survey.md`; protocol §13 WS-1…WS-10 (Sign-off is now §14; 86 steps); hardware-support rows.
+
+Verification: source gate 1,398 tests OK, 1 Windows-only skip (Linux container, 2026-12-23). Layout screenshots at 1280×720, 1366×768 and 1920×1080, 100% and 125%: no clipping. **Not qualified with real hardware** (no HackRF band survey or Bluetooth adapter run yet).
+
+For Codex: `survey_report.report_value(key, value)` is the redaction point for any new metric whose value is a dict; use it in any new export of step metrics.
 
 ## 2026-12-23 — Claude: radar sensors and serial instruments (branch `claude/sleepy-maxwell-cb546k`)
 

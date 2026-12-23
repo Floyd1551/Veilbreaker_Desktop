@@ -6,7 +6,9 @@ from veilbreaker.references import ARTICLES, by_slug
 ENVIRONMENT_ARTICLES = ('propagation-absorption-reflection-diffraction-and-scattering', 'multipath-and-fading',
                         'body-foliage-and-moisture-losses')
 # Reviewed 2026-12-23 outside the environmental-effect set; tested in test_radar_tools.
-DECEMBER_23_ARTICLES = ('mmwave-presence-radar',)
+DECEMBER_23_ARTICLES = ('mmwave-presence-radar', 'surveying-other-wireless-bands', 'noaa-weather-radio', 'bluetooth-low-energy-advertising')
+WIRELESS_ARTICLES = {'surveying-other-wireless-bands': 'not proof of absence', 'noaa-weather-radio': '162.400',
+                     'bluetooth-low-energy-advertising': 'passive'}
 GUIDE_HEADINGS = ('Symptom', 'Checks', 'What it means', 'In Veilbreaker', 'Escalate')
 
 
@@ -49,6 +51,27 @@ class RFContentTests(ContentCase):
                     'rf-power-and-decibels', 'propagation-fresnel-obstacles-and-materials',
                     'rf-thermal-noise-and-receiver-noise-figure', *ENVIRONMENT_ARTICLES, *DECEMBER_23_ARTICLES):
                 self.assertEqual(article.reviewed, '2026-12-21', article.slug)
+
+
+class WirelessSurveyArticleTests(ContentCase):
+    def test_structure_and_key_fragment(self):
+        for slug, fragment in WIRELESS_ARTICLES.items():
+            article = by_slug(slug)
+            with self.subTest(slug=slug):
+                self.assertEqual((article.group, article.reviewed), ('RF fundamentals', '2026-12-23'))
+                for heading in ('What you can observe', 'What you can measure', 'Assumptions to state', 'Practical next test',
+                                'In Veilbreaker', 'Limitations', 'Sources'):
+                    self.assertIn(heading, article.body)
+                self.assertIn(fragment, article.body)
+                self.assertNotIn('absent', article.body.casefold().replace('not proof of absence', ''))
+
+    def test_titles_and_links(self):
+        self.assertEqual(by_slug('surveying-other-wireless-bands').title, 'Surveying other wireless bands')
+        self.assertEqual(by_slug('noaa-weather-radio').title, 'NOAA Weather Radio')
+        self.assertEqual(by_slug('bluetooth-low-energy-advertising').title, 'Bluetooth Low Energy advertising')
+        self.assertIn('veilbreaker://result/Band%20activity', by_slug('surveying-other-wireless-bands').body)
+        self.assertIn('veilbreaker://result/Nearby%20Bluetooth', by_slug('bluetooth-low-energy-advertising').body)
+        self.assertIn('veilbreaker://configuration/Offline%20data', by_slug('noaa-weather-radio').body)
 
 
 class EnvironmentalEffectReferenceTests(ContentCase):

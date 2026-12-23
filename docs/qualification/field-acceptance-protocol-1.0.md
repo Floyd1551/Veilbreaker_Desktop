@@ -180,7 +180,24 @@ These steps cover the read-only radar support added on 2026-12-23. They are fixt
 | RAD-11 | Edit one number in a saved capture file with a text editor, then try to attach it | Refused: "failed integrity validation" |
 | RAD-12 | Face the two radars at each other about 2 m apart, record 2 minutes; then turn one away and record again | Compare coincident seconds between the two captures and record them. A difference is an observation, not proof of interference |
 
-## 13. Sign-off
+## 13. Wireless survey
+
+These steps cover the receive-only band survey and the passive Bluetooth scan added on 2026-12-23. They are fixture-tested; these steps are their first check against real hardware. Use the same HackRF, antenna and gain for steps you compare. Record the survey length and profiles for every run.
+
+| ID | Action | Expected |
+|---|---|---|
+| WS-1 | At a location with known NOAA Weather Radio coverage, run a Band survey with only the NOAA profile; tune a weather radio through WX1–WX7 at the same spot | The channel the radio receives clearly is Heard or Weak or intermittent; channels with no reception are Not detected in this capture. Record any disagreement |
+| WS-2 | Import a NOAA transmitter CSV in **Configuration › Offline data**, record its SHA-256, then repeat WS-1 with GPS or an operator placement | Up to three candidates per heard channel, nearest first, each labelled "candidate transmitter, not confirmed". A bad row is refused with its row number |
+| WS-3 | 2.4 GHz profile with a Zigbee or Thread device near the antenna: once powered, once off | The device's channel is busier when powered; a note names the overlapping Wi-Fi channels and says "Observation, not a cause" when busy ≥ 25% |
+| WS-4 | 902–928 MHz profile near a LoRa or Z-Wave device that reports regularly | Activity on the device's channel or grid; record how many sweeps were busy and the survey length |
+| WS-5 | Land-mobile profile anywhere | Band-level numbers only: busy % of the band and strongest level above the floor; no channel chart, table or frequency list in the section, the survey report or the exports. The raw sweep file is in the run evidence |
+| WS-6 | **Nearby Bluetooth** in a quiet room, then the same spot and time with people and devices present | Device count and categories rise in the busy room; addresses are shortened (`AC:23:3F:xx:xx:xx`); names appear in the app but not in the survey report or a CSV export unless **Include device names** is ticked |
+| WS-7 | On Linux, run Nearby Bluetooth with BlueZ experimental features off (or BlueZ older than 5.56) | "Passive Bluetooth scanning is not available on this system: …"; no active scan is started (check with `btmon` that no scan requests are sent) |
+| WS-8 | Run a Band survey with no HackRF connected | "Band survey not run: no HackRF detected …"; the rest of the run completes |
+| WS-9 | Run Nearby Bluetooth on a machine with Bluetooth off or no adapter | A not-available note with the reason; the rest of the run completes |
+| WS-10 | Run Quick, Standard and Thorough with every profile selected; note the wall-clock time of each, then run Standard again | Times near 30, 120 and 300 s plus start-up; the second Standard run asks for sweep counts from the measured rates (`wireless-sweep-rates.json`) and its time is closer to 120 s. No range exceeds 120 s |
+
+## 14. Sign-off
 
 The sheet ends with:
 - counts of Pass, Fail, Blocked, Not run and N/A;

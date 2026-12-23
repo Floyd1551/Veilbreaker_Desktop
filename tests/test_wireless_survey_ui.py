@@ -120,6 +120,8 @@ class BandActivityPanelTests(unittest.TestCase):
         self.assertIn('Band-level numbers only. Activity on individual channels in these bands is not shown: they carry '
                       'police, fire and other public-safety radio.', text)
         self.assertIn('12.5', text)
+        self.assertIn('12.5% of the band', text)
+        self.assertNotIn('12.5% of sweeps', text)
         self.assertIn('31.2', text)
         self.assertNotRegex(text, r'1[5-7]\d\.\d+ MHz|4[5-6]\d\.\d+ MHz')
 
