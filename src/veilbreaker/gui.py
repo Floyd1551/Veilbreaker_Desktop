@@ -856,6 +856,7 @@ class MainWindow(QMainWindow):
         offline_layout = QVBoxLayout(offline)
         offline_layout.addWidget(label("Prepare and manage regional terrain and structure packs for offline field work.", "muted"))
         offline_layout.addWidget(button("Regional terrain and structure packs…", self.open_regional_packs))
+        offline_layout.addWidget(button("NOAA Weather Radio transmitters…", self.open_noaa_reference))
         offline_layout.addStretch(1)
         self.configuration_tabs.addTab(offline, "Offline data")
         layout.addWidget(label("CHECK OUTPUT", "eyebrow"))
@@ -877,6 +878,11 @@ class MainWindow(QMainWindow):
     def open_rf_calculators(self):
         from .rf_tools_ui import RFToolsDialog
         dialog = RFToolsDialog(self)
+        dialog.exec()
+
+    def open_noaa_reference(self):
+        from .noaa_reference_ui import NOAAReferenceDialog
+        dialog = NOAAReferenceDialog(self.config.root, self)
         dialog.exec()
 
     def open_regional_packs(self):
