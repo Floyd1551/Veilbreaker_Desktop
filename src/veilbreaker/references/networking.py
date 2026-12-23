@@ -7,26 +7,75 @@ from .article import Article
 GROUP = 'Networking'
 
 ARTICLES = (
-    Article('ipv4-cidr-and-ipv6-address-charts', 'IPv4 CIDR and IPv6 address charts', GROUP, '2026-10-30', '''<h2>Address planning</h2>
-<table border="1" cellpadding="6"><tr><th>IPv4 prefix</th><th>Total addresses</th><th>Conventional host count</th></tr>
-<tr><td>/24</td><td>256</td><td>254</td></tr><tr><td>/25</td><td>128</td><td>126</td></tr><tr><td>/26</td><td>64</td><td>62</td></tr><tr><td>/27</td><td>32</td><td>30</td></tr><tr><td>/28</td><td>16</td><td>14</td></tr><tr><td>/29</td><td>8</td><td>6</td></tr><tr><td>/30</td><td>4</td><td>2</td></tr><tr><td>/31</td><td>2</td><td>2 on point-to-point links</td></tr><tr><td>/32</td><td>1</td><td>Single-address route</td></tr></table>
-<p>IPv6 addresses are 128 bits; a /64 contains 2^64 addresses. IPv6 has no broadcast address. An address count is not a claim that every address can be assigned under a particular deployment policy.</p>
+    Article('ipv4-cidr-and-ipv6-address-charts', 'IPv4 CIDR and IPv6 address charts', GROUP, '2026-12-23', '''<h2>Address planning</h2>
+<p><b>Reviewed 2026-12-23.</b> Reading prefixes, masks and special-purpose ranges, so the address on a field device tells you something before any test runs.</p>
+<table border="1" cellpadding="6"><tr><th>IPv4 prefix</th><th>Subnet mask</th><th>Total addresses</th><th>Conventional host count</th></tr>
+<tr><td>/24</td><td>255.255.255.0</td><td>256</td><td>254</td></tr><tr><td>/25</td><td>255.255.255.128</td><td>128</td><td>126</td></tr><tr><td>/26</td><td>255.255.255.192</td><td>64</td><td>62</td></tr><tr><td>/27</td><td>255.255.255.224</td><td>32</td><td>30</td></tr><tr><td>/28</td><td>255.255.255.240</td><td>16</td><td>14</td></tr><tr><td>/29</td><td>255.255.255.248</td><td>8</td><td>6</td></tr><tr><td>/30</td><td>255.255.255.252</td><td>4</td><td>2</td></tr><tr><td>/31</td><td>255.255.255.254</td><td>2</td><td>2 on point-to-point links</td></tr><tr><td>/32</td><td>255.255.255.255</td><td>1</td><td>Single-address route</td></tr></table>
+<p>The conventional host count leaves out the network and broadcast addresses. A /31 on a point-to-point link uses both of its addresses (RFC 3021). Each bit shorter doubles the block: /16 holds 65,536 addresses, /12 holds 1,048,576 and /10 holds 4,194,304.</p>
+<h3>Worked example</h3>
+<p>An interface reports 192.168.10.77/26. A /26 block is 64 addresses, so networks start at .0, .64, .128 and .192. Address .77 is in <b>192.168.10.64/26</b>: network .64, broadcast .127 (64 + 64 − 1), usable hosts .65–.126 (62 hosts). A gateway configured as 192.168.10.1 is outside this subnet, which explains "no route to gateway" on that device. Check with the <a href="veilbreaker://tool/subnet">subnet inspector</a>.</p>
+<h3>Special-purpose IPv4 ranges seen in the field</h3>
+<table border="1" cellpadding="6"><tr><th>Range</th><th>Purpose</th><th>What it tells you</th></tr>
+<tr><td>10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16</td><td>Private use (RFC 1918)</td><td>A local network. Traffic is translated (NAT) before it reaches the internet.</td></tr>
+<tr><td>100.64.0.0/10</td><td>Shared address space (RFC 6598)</td><td>Carrier-grade NAT, common on cellular and satellite service. Inbound connections usually cannot reach the device.</td></tr>
+<tr><td>169.254.0.0/16</td><td>Link-local (RFC 3927)</td><td>The device gave itself an address because no DHCP answer arrived. Check DHCP and the link before radio quality.</td></tr>
+<tr><td>127.0.0.0/8</td><td>Loopback</td><td>The device itself; never leaves the host.</td></tr>
+<tr><td>192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24</td><td>Documentation (RFC 5737)</td><td>Never a real host. Veilbreaker examples and anonymised test fixtures use these.</td></tr></table>
+<h3>IPv6</h3>
+<p>IPv6 addresses are 128 bits; a /64 contains 2^64 addresses and is the normal size for one subnet with automatic address configuration. IPv6 has no broadcast address.</p>
+<table border="1" cellpadding="6"><tr><th>Prefix</th><th>Purpose</th></tr>
+<tr><td>::1/128</td><td>Loopback</td></tr>
+<tr><td>fe80::/10</td><td>Link-local. Every IPv6 interface has one; using it needs the interface named, for example fe80::1%12.</td></tr>
+<tr><td>fc00::/7 (in practice fd00::/8)</td><td>Unique local addresses (RFC 4193), the IPv6 counterpart of private ranges</td></tr>
+<tr><td>2000::/3</td><td>Global unicast</td></tr>
+<tr><td>ff00::/8</td><td>Multicast</td></tr>
+<tr><td>64:ff9b::/96</td><td>NAT64 well-known prefix (RFC 6052): IPv4 destinations reached through a translator, common on IPv6-only cellular service</td></tr>
+<tr><td>2001:db8::/32</td><td>Documentation (RFC 3849)</td></tr></table>
 <p>The subnet inspector accepts an interface address and normalizes its network. It does not discover hosts, validate leases or prove reachability.</p>
-<p>References: <a href="https://www.rfc-editor.org/rfc/rfc4632">RFC 4632</a>, <a href="https://www.rfc-editor.org/rfc/rfc3021">RFC 3021</a>, <a href="https://www.rfc-editor.org/rfc/rfc4291">RFC 4291</a>.</p>''',
+<p><b>Limitations:</b> An address count is not a claim that every address can be assigned under a particular deployment policy. A private or carrier-grade NAT address shows how a device is addressed, not who operates the network, and some networks use ranges outside their registered purpose.</p>
+<p><b>Sources:</b> <a href="https://www.rfc-editor.org/rfc/rfc4632">RFC 4632</a>, <a href="https://www.rfc-editor.org/rfc/rfc3021">RFC 3021</a>, <a href="https://www.rfc-editor.org/rfc/rfc4291">RFC 4291</a>, <a href="https://www.rfc-editor.org/rfc/rfc1918">RFC 1918</a>, <a href="https://www.rfc-editor.org/rfc/rfc6598">RFC 6598</a>, <a href="https://www.rfc-editor.org/rfc/rfc3927">RFC 3927</a>, <a href="https://www.rfc-editor.org/rfc/rfc5737">RFC 5737</a>, <a href="https://www.rfc-editor.org/rfc/rfc4193">RFC 4193</a>, <a href="https://www.rfc-editor.org/rfc/rfc6052">RFC 6052</a>, <a href="https://www.rfc-editor.org/rfc/rfc3849">RFC 3849</a>; <a href="https://www.iana.org/assignments/iana-ipv4-special-registry/">IANA IPv4 special-purpose address registry</a>.</p>''',
             related_tools=('subnet',), keywords=('prefix', 'subnet mask', 'host count')),
-    Article('networking-dhcp-dns-mtu-and-test-sequence', 'Networking: DHCP, DNS, MTU and test sequence', GROUP, '2026-10-30', '''<h2>Separate radio quality from network service</h2>
+    Article('networking-dhcp-dns-mtu-and-test-sequence', 'Networking: DHCP, DNS, MTU and test sequence', GROUP, '2026-12-23', '''<h2>Separate radio quality from network service</h2>
+<p><b>Reviewed 2026-12-23.</b> Work up the stack in order: each stage depends on the one below it, and a fault low down shows up as every symptom above it.</p>
 <table border="1" cellpadding="6"><tr><th>Stage</th><th>Useful check</th></tr>
 <tr><td>Link</td><td>Association, interface state, radio quality and negotiation.</td></tr><tr><td>Addressing</td><td>Address, prefix, default route and lease; DHCP failure is not automatically an RF fault.</td></tr><tr><td>Local path</td><td>Gateway reachability and loss; a blocked ICMP response alone does not prove failure.</td></tr><tr><td>Names</td><td>DNS resolution compared with direct-IP access.</td></tr><tr><td>Application path</td><td>Relevant service, authentication, latency and throughput under representative load.</td></tr></table>
+<h3>Symptom to likely stage</h3>
+<table border="1" cellpadding="6"><tr><th>Symptom</th><th>Likely stage</th><th>Next check</th></tr>
+<tr><td>IPv4 address in 169.254.x.x</td><td>Addressing: no DHCP answer</td><td>Link and VLAN, DHCP server reachability, lease pool exhausted.</td></tr>
+<tr><td>Address present; gateway silent; other local hosts answer</td><td>Gateway or its ICMP policy</td><td>Try a TCP service on the gateway before calling it down.</td></tr>
+<tr><td>IP addresses work; names fail</td><td>Names</td><td>Configured DNS server, blocked port 53, captive portal.</td></tr>
+<tr><td>Small requests work; large pages, VPN or file transfers stall</td><td>Path MTU black hole</td><td>"Fragmentation needed" messages blocked on the path; test with don't-fragment pings below.</td></tr>
+<tr><td>Everything works, slowly, at busy times</td><td>Capacity or queueing</td><td>See <a href="veilbreaker://reference/latency-jitter-and-packet-loss">Latency, jitter and packet loss</a>.</td></tr></table>
+<h3>DHCP in four messages</h3>
+<p>Discover, Offer, Request, Acknowledge (often written DORA) over UDP ports 67 and 68. A client that receives an Offer but no Acknowledge points to a conflicting server or a relay problem rather than radio quality. A client normally starts renewing at half its lease time.</p>
+<h3>Manual checks you can run</h3>
+<table border="1" cellpadding="6"><tr><th>Check</th><th>Windows</th><th>Linux</th></tr>
+<tr><td>Address, gateway, DNS servers</td><td><code>ipconfig /all</code></td><td><code>ip addr</code>, <code>ip route</code></td></tr>
+<tr><td>Name resolution</td><td><code>nslookup example.com</code></td><td><code>resolvectl query example.com</code> or <code>dig example.com</code></td></tr>
+<tr><td>1500-byte path, IPv4</td><td><code>ping -f -l 1472 &lt;gateway&gt;</code></td><td><code>ping -M do -s 1472 &lt;gateway&gt;</code></td></tr></table>
+<p>1472 bytes of ICMP data plus the 8-byte ICMP header and 20-byte IPv4 header make 1500. If those pings fail while smaller ones pass, lower the size until replies return: the largest size that passes plus 28 is the path MTU for that destination. These are read-only checks you run yourself. In Veilbreaker, a <a href="veilbreaker://reference/path-trace-finding-where-loss-begins">path trace</a> shows where along the route loss begins, and the <a href="veilbreaker://tool/mtu_mss">MTU and MSS</a> tool converts between MTU and TCP payload.</p>
 <p>MTU limits an IP packet on a link. Path MTU is constrained along the route. TCP MSS describes TCP payload and depends on IP/TCP headers; encapsulation and options change the budget. Do not assume every path has a 1500-byte MTU or every packet has minimum headers.</p>
 <p>Record test target and direction: a nearby server and a remote internet server answer different questions.</p>
-<p>References: <a href="https://www.rfc-editor.org/rfc/rfc2131">DHCP</a>, <a href="https://www.rfc-editor.org/rfc/rfc1034">DNS</a>, <a href="https://www.rfc-editor.org/rfc/rfc1191">Path MTU discovery</a>.</p>''',
-            related_tools=('mtu_mss', 'subnet'), keywords=('gateway', 'path MTU', 'MSS')),
-    Article('ethernet-frame-mtu-and-wire-time', 'Ethernet frame, MTU and wire time', GROUP, '2026-10-30', '''<h2>Ethernet frame, MTU and wire time</h2>
+<p><b>Limitations:</b> Command names and options vary by operating system version. A failed ping does not prove a host is down when ICMP is filtered. These checks describe one moment from one device.</p>
+<p><b>Sources:</b> <a href="https://www.rfc-editor.org/rfc/rfc2131">DHCP (RFC 2131)</a>, <a href="https://www.rfc-editor.org/rfc/rfc1034">DNS (RFC 1034)</a>, <a href="https://www.rfc-editor.org/rfc/rfc1191">Path MTU discovery (RFC 1191)</a>, <a href="https://www.rfc-editor.org/rfc/rfc8201">IPv6 path MTU discovery (RFC 8201)</a>.</p>''',
+            related_tools=('mtu_mss', 'subnet', 'serialization_delay'), keywords=('gateway', 'path MTU', 'MSS')),
+    Article('ethernet-frame-mtu-and-wire-time', 'Ethernet frame, MTU and wire time', GROUP, '2026-12-23', '''<h2>Ethernet frame, MTU and wire time</h2>
+<p><b>Reviewed 2026-12-23.</b> Where the bytes go between an IP packet and the wire, and what that means for the best throughput a link can show.</p>
 <p>This example uses conventional untagged Ethernet II with a full 1500-byte IP packet. Each quantity describes a different boundary.</p>
 <table border="1" cellpadding="6"><tr><th>Quantity</th><th>Bytes</th><th>Includes</th></tr><tr><td>IP MTU</td><td>1500</td><td>IP header and payload</td></tr><tr><td>MAC frame</td><td>1518</td><td>14-byte Ethernet header, IP packet, 4-byte FCS</td></tr><tr><td>Wire occupancy</td><td>1538</td><td>MAC frame plus 8-byte preamble/SFD and 12-byte interframe gap</td></tr></table>
 <p>At 1 Gbit/s, this example occupies 12.304 microseconds of wire time: 1538 × 8 / 1,000,000,000 seconds. The interframe gap is idle time, not frame data. VLAN tags, padding, jumbo frames and other encapsulation alter sizes. Path MTU is not guaranteed to equal local MTU.</p>
-<p><b>Limitations:</b> Nominal rate and occupancy exclude propagation, switching, queueing, coding and packet loss. This example is not an application-throughput guarantee.</p>
-<p>Sources: <a href="https://www.rfc-editor.org/rfc/rfc894">RFC 894 (1984)</a>; <a href="https://www.rfc-editor.org/rfc/rfc6349">RFC 6349 (2011)</a>. Reference checked 2026-10-30.</p>''',
+<h3>Wire time at common rates</h3>
+<table border="1" cellpadding="6"><tr><th>Link rate</th><th>Wire time for 1538 bytes</th></tr>
+<tr><td>100 Mbit/s</td><td>123.04 µs</td></tr><tr><td>1 Gbit/s</td><td>12.304 µs</td></tr><tr><td>10 Gbit/s</td><td>1.2304 µs</td></tr></table>
+<p>Compute other sizes and rates with the <a href="veilbreaker://tool/serialization_delay">serialization delay</a> tool.</p>
+<h3>Best-case TCP goodput</h3>
+<p>With IPv4 and TCP headers of 20 bytes each and no options, a full frame carries 1460 bytes of application data per 1538 bytes on the wire: 1460 / 1538 = <b>94.93%</b>, or at most about 949 Mbit/s on a 1 Gbit/s link. With the common 12-byte TCP timestamp option the payload is 1448 bytes, 94.15%. A speed test near 940 Mbit/s on gigabit Ethernet is therefore at the line limit, not a fault. The <a href="veilbreaker://tool/mtu_mss">MTU and MSS</a> tool shows the payload for other headers.</p>
+<h3>Smallest frames</h3>
+<p>A minimum 64-byte frame plus preamble/SFD and interframe gap occupies 84 bytes, so a 1 Gbit/s link carries at most <b>1,488,095</b> minimum-size frames per second. Small-packet traffic such as voice is usually limited by how many packets per second equipment can forward, long before the bit rate.</p>
+<h3>VLAN tags and jumbo frames</h3>
+<p>An 802.1Q VLAN tag adds 4 bytes: a 1522-byte frame and 1542 bytes on the wire for the same 1500-byte packet. Jumbo frames (often a 9000-byte MTU) are not part of the IEEE 802.3 base standard. Every device on the path must agree on the size, or large packets are dropped while small ones pass: see <a href="veilbreaker://reference/networking-dhcp-dns-mtu-and-test-sequence">Networking: DHCP, DNS, MTU and test sequence</a>.</p>
+<p><b>Limitations:</b> Nominal rate and occupancy exclude propagation, switching, queueing, coding and packet loss. These examples are not an application-throughput guarantee.</p>
+<p><b>Sources:</b> <a href="https://www.rfc-editor.org/rfc/rfc894">RFC 894 (1984)</a>; <a href="https://www.rfc-editor.org/rfc/rfc6349">RFC 6349 (2011)</a>, reference checked 2026-10-30; <a href="https://www.rfc-editor.org/rfc/rfc7323">RFC 7323, TCP timestamps</a>.</p>''',
             related_tools=('serialization_delay', 'mtu_mss'), keywords=('interframe gap', 'preamble', 'frame size')),
     Article('tcp-throughput-window-bdp-and-loss', 'TCP throughput: window, BDP and loss', GROUP, '2026-12-21', '''<h2>TCP throughput: window, BDP and loss</h2>
 <p><b>Reviewed 2026-12-21.</b> Planning arithmetic for one TCP connection. Every figure here is a calculated ceiling, not measured throughput.</p>
