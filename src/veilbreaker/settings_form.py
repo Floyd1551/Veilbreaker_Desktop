@@ -1,7 +1,7 @@
 """Validation for everyday network target settings."""
 import ipaddress
 import re
-from .core import AppConfig
+from .core import AppConfig, INSTRUMENT_MODELS, InstrumentConfig
 
 
 def target(value, name, optional=False):
@@ -61,4 +61,34 @@ def apply_hardware_settings(raw, values):
         if any(ord(char) < 32 for char in value):
             raise ValueError(f"SDR {name} must not contain control characters")
         setattr(cfg.sdr, name, value or None)
+    return cfg
+
+
+def apply_instrument_settings(raw, rows):
+    """Merge the four Instruments rows; unused rows (model '') are dropped. JSON commands are kept by position."""
+    cfg = AppConfig.from_dict(raw)
+    existing = {index: item for index, item in enumerate(cfg.instruments)}
+    result = []
+    for index, row in enumerate(rows):
+        model = row.get("model") or ""
+        if not model:
+            continue
+        label = f"Device {index + 1}"
+        if model not in INSTRUMENT_MODELS:
+            raise ValueError(f"{label}: unknown instrument model")
+        name = (row.get("name") or "").strip() or label
+        port = (row.get("port") or "").strip()
+        if any(ord(char) < 32 for char in name + port):
+            raise ValueError(f"{label}: name and serial port must not contain control characters")
+        baudrate = row.get("baudrate", 0)
+        if type(baudrate) is not int or not 0 <= baudrate <= 4_000_000:
+            raise ValueError(f"{label}: baud rate must be 0 (model default) to 4,000,000")
+        mounting = row.get("mounting") if row.get("mounting") in ("wall", "ceiling") else "wall"
+        # Rows are shown in saved order, so a row keeps the command saved at its position.
+        command = existing[index].json_command if model == "json_lines" and index in existing else None
+        if not port and not command:
+            raise ValueError(f"{label}: choose a serial port" + (" or set instruments[n].json_command in Advanced JSON" if model == "json_lines" else ""))
+        result.append(InstrumentConfig(name=name, model=model, port=port, baudrate=baudrate, mounting=mounting,
+                                       json_command=command))
+    cfg.instruments = result
     return cfg

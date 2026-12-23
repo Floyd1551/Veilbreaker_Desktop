@@ -1235,6 +1235,48 @@ class SDRConfig:
     antenna_power: bool = False
 
 
+INSTRUMENT_MODELS = ("hlk_ld2450", "hlk_ld6004", "json_lines")
+MAX_INSTRUMENTS = 4
+
+
+@dataclass
+class InstrumentConfig:
+    """A read-only instrument connection (radar module or JSON-lines source).
+
+    Veilbreaker only listens. ``baudrate`` 0 means the model's default; ``mounting``
+    is the operator's statement of how the sensor is installed (wall or ceiling).
+    ``json_command`` (JSON lines only) replaces the serial port when set.
+    """
+    name: str = ""
+    model: str = "hlk_ld2450"
+    port: str = ""
+    baudrate: int = 0
+    mounting: str = "wall"
+    json_command: Optional[List[str]] = None
+
+    def effective_baud(self) -> int:
+        from .radar_protocols import default_baud
+        return self.baudrate or default_baud(self.model)
+
+
+def parse_instruments(raw: Any) -> List[InstrumentConfig]:
+    """Lenient parsing: unknown models are dropped, invalid mounting becomes wall, at most four entries."""
+    result: List[InstrumentConfig] = []
+    for item in raw if isinstance(raw, list) else []:
+        if not isinstance(item, Mapping) or item.get("model") not in INSTRUMENT_MODELS:
+            continue
+        baudrate = item.get("baudrate", 0)
+        command = item.get("json_command")
+        result.append(InstrumentConfig(
+            name=str(item.get("name") or ""), model=item["model"], port=str(item.get("port") or "").strip(),
+            baudrate=baudrate if type(baudrate) is int and 0 <= baudrate <= 4_000_000 else 0,
+            mounting=item.get("mounting") if item.get("mounting") in ("wall", "ceiling") else "wall",
+            json_command=[str(x) for x in command] if isinstance(command, list) and command else None))
+        if len(result) == MAX_INSTRUMENTS:
+            break
+    return result
+
+
 @dataclass
 class AppConfig:
     data_dir: str = field(default_factory=lambda: str(data_root()))
@@ -1249,6 +1291,7 @@ class AppConfig:
     satellite: AdapterConfig = field(default_factory=AdapterConfig)
     starlink: StarlinkConfig = field(default_factory=StarlinkConfig)
     sdr: SDRConfig = field(default_factory=SDRConfig)
+    instruments: List[InstrumentConfig] = field(default_factory=list)
     iperf3_server: Optional[str] = None
     iperf3_port: int = 5201
     report_format: str = "text"
@@ -1377,6 +1420,7 @@ class AppConfig:
             if ranges:
                 s.ranges = ranges
             c.sdr = s
+        c.instruments = parse_instruments(raw.get("instruments"))
         return c
 
     def to_dict(self) -> Dict[str, Any]:

@@ -125,7 +125,7 @@ def label(text, name=None):
 WORKSPACES = ("Overview", "Investigate", "Evidence", "Surveys", "Configuration", "Tools", "Settings")
 # Configuration sections, grouped. Navigate by name with MainWindow.show_configuration.
 CONFIGURATION_GROUPS = (
-    ("Connections", ("Network", "Cellular", "Starlink", "HackRF")),
+    ("Connections", ("Network", "Cellular", "Starlink", "HackRF", "Instruments")),
     ("Receiver", ("RF receiver",)),
     ("Field readiness", ("Readiness", "Offline data")),
 )
@@ -923,6 +923,8 @@ class MainWindow(QMainWindow):
         for field in self.hardware_settings.fields.values():
             signal = field.currentIndexChanged if isinstance(field, QComboBox) else field.valueChanged if isinstance(field, QSpinBox) else field.textChanged
             signal.connect(self.update_settings_feedback)
+        for signal in self.instrument_settings.signals():
+            signal.connect(self.update_settings_feedback)
         self.config_editor.textChanged.connect(self.update_settings_feedback)
         self.add_scroll_page(widget)
 
@@ -954,6 +956,8 @@ class MainWindow(QMainWindow):
         self.configuration_tabs.addTab(network, "Network")
         from .hardware_settings import HardwareSettings
         self.hardware_settings = HardwareSettings(self.configuration_tabs, self.config)
+        from .instrument_settings import InstrumentSettings
+        self.instrument_settings = InstrumentSettings(self.configuration_tabs, self.config)
 
     def effective_config(self):
         cfg = core.AppConfig.from_dict(self.config.to_dict())
@@ -1942,6 +1946,7 @@ class MainWindow(QMainWindow):
             field.setText(getattr(self.config, key) or "")
         self.throughput_port.setValue(self.config.iperf3_port)
         self.hardware_settings.sync(self.config)
+        self.instrument_settings.sync(self.config)
         self.config_editor.setPlainText(json.dumps(self.config.to_dict(), indent=2))
         self.connection_snapshot = self.connection_values()
         set_path(self.settings_location, core.default_config_path())
@@ -1950,7 +1955,8 @@ class MainWindow(QMainWindow):
 
     def connection_values(self):
         return {"network": {key: field.text() for key, field in self.network_fields.items()},
-                "port": self.throughput_port.value(), "hardware": self.hardware_settings.values()}
+                "port": self.throughput_port.value(), "hardware": self.hardware_settings.values(),
+                "instruments": self.instrument_settings.values()}
 
     def update_settings_feedback(self):
         if not hasattr(self, "connection_snapshot"):
@@ -1966,7 +1972,7 @@ class MainWindow(QMainWindow):
             self.settings_feedback.setText(self.settings_feedback.text() + " Advanced JSON has unsaved edits.")
 
     def save_network_settings(self):
-        from .settings_form import apply_network_settings, apply_hardware_settings
+        from .settings_form import apply_network_settings, apply_hardware_settings, apply_instrument_settings
         try:
             raw = json.loads(self.config_editor.toPlainText())
             if raw != self.config.to_dict():
@@ -1975,6 +1981,7 @@ class MainWindow(QMainWindow):
                                          self.network_fields["dns_test_host"].text(),
                                          self.network_fields["iperf3_server"].text(), self.throughput_port.value())
             cfg = apply_hardware_settings(cfg.to_dict(), self.hardware_settings.values())
+            cfg = apply_instrument_settings(cfg.to_dict(), self.instrument_settings.values())
             self.persist_settings(cfg, update_context=False)
         except (OSError, ValueError, TypeError) as exc:
             self.error(f"Settings were not saved: {exc}")
