@@ -1,0 +1,226 @@
+{
+  "c-blosc": {
+    "file": "c-blosc.txt",
+    "source": "https://raw.githubusercontent.com/Blosc/c-blosc/main/LICENSE.txt",
+    "extracted": "whole file",
+    "sha256": "22623131a9b9f6a86a4dc6b9bccbb1d2aeb390df86bca00fc727af24735c2fae",
+    "retrieved": "2026-12-23"
+  },
+  "curl": {
+    "file": "curl.txt",
+    "source": "https://raw.githubusercontent.com/curl/curl/master/COPYING",
+    "extracted": "whole file",
+    "sha256": "82f2f4427d6545ee5aaac4f0b80428da6cc8ba41c2cf5da3a03680ec327b9681",
+    "retrieved": "2026-12-23"
+  },
+  "Expat": {
+    "file": "Expat.txt",
+    "source": "https://raw.githubusercontent.com/libexpat/libexpat/master/expat/COPYING",
+    "extracted": "whole file",
+    "sha256": "31b15de82aa19a845156169a17a5488bf597e561b2c318d159ed583139b25e87",
+    "retrieved": "2026-12-23"
+  },
+  "FreeXL": {
+    "file": "FreeXL.txt",
+    "source": "https://www.gaia-gis.it/fossil/freexl/raw/COPYING?ci=trunk",
+    "extracted": "whole file",
+    "sha256": "122e48ceeb04ac94ee94acd4e6841059096e14d89f258243ff50165b41d5e369",
+    "retrieved": "2026-12-23"
+  },
+  "GEOS": {
+    "file": "GEOS.txt",
+    "source": "https://raw.githubusercontent.com/libgeos/geos/main/COPYING",
+    "extracted": "whole file",
+    "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551",
+    "retrieved": "2026-12-23"
+  },
+  "giflib": {
+    "file": "giflib.txt",
+    "source": "https://sourceforge.net/p/giflib/code/ci/master/tree/COPYING?format=raw",
+    "extracted": "whole file",
+    "sha256": "ed5d90cb4a041bddad679470a071302ab05ae5d0ec2cf8f9c97ad7b2708751e6",
+    "retrieved": "2026-12-23"
+  },
+  "HDF5": {
+    "file": "HDF5.txt",
+    "source": "https://raw.githubusercontent.com/HDFGroup/hdf5/develop/LICENSE",
+    "extracted": "whole file",
+    "sha256": "b384492d25c6e4a49f371b646d9a81bc0a4b97cf0c66c2f3ed1b35f78a148732",
+    "retrieved": "2026-12-23"
+  },
+  "IJG libjpeg": {
+    "file": "IJG-libjpeg.txt",
+    "source": "https://ijg.org/files/jpegsrc.v9f.tar.gz",
+    "extracted": "ijg_readme",
+    "sha256": "7c82a5a3b0540241fbad6624f78843ac8ba2d7e2e6bd1ff81b16c7bc0c28113a",
+    "retrieved": "2026-12-23"
+  },
+  "json-c": {
+    "file": "json-c.txt",
+    "source": "https://raw.githubusercontent.com/json-c/json-c/master/COPYING",
+    "extracted": "whole file",
+    "sha256": "74c1e6ca5eba76b54d0ad00d4815c8315c1b3bc45ff99de61d103dc92486284c",
+    "retrieved": "2026-12-23"
+  },
+  "LERC": {
+    "file": "LERC.txt",
+    "source": "https://raw.githubusercontent.com/Esri/lerc/master/LICENSE",
+    "extracted": "whole file",
+    "sha256": "77a8b761727c75e2167b15bfdf61b2c0bcf8792271228bebe80779106ad00671",
+    "retrieved": "2026-12-23"
+  },
+  "libaec": {
+    "file": "libaec.txt",
+    "source": "https://gitlab.dkrz.de/k202009/libaec/-/raw/main/LICENSE.txt",
+    "extracted": "whole file",
+    "sha256": "9fdabba96fbc46af0ca018f86329f1e06e873b25801732001128d5afca265e36",
+    "retrieved": "2026-12-23"
+  },
+  "libdeflate": {
+    "file": "libdeflate.txt",
+    "source": "https://raw.githubusercontent.com/ebiggers/libdeflate/master/COPYING",
+    "extracted": "whole file",
+    "sha256": "4ad69099cb4374836fd27583d9991e2838cd86b6e4666ab26b2d32582c91e73a",
+    "retrieved": "2026-12-23"
+  },
+  "libgeotiff": {
+    "file": "libgeotiff.txt",
+    "source": "https://raw.githubusercontent.com/OSGeo/libgeotiff/master/libgeotiff/LICENSE",
+    "extracted": "whole file",
+    "sha256": "a822a731a7ac4ba7d8f18fa0dc29db2e68a5dcfc315b46e4a4c8956720d55d93",
+    "retrieved": "2026-12-23"
+  },
+  "libiconv": {
+    "file": "libiconv.txt",
+    "source": "https://ftp.gnu.org/gnu/libiconv/libiconv-1.18.tar.gz",
+    "extracted": "iconv_copying_lib",
+    "sha256": "20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95",
+    "retrieved": "2026-12-23"
+  },
+  "libjpeg-turbo": {
+    "file": "libjpeg-turbo.txt",
+    "source": "https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/main/LICENSE.md",
+    "extracted": "whole file",
+    "sha256": "ba6bceebcba0fdd35488477c2cca8c4632ce82c74dbfbc87d886ce6fc4433579",
+    "retrieved": "2026-12-23"
+  },
+  "libpng": {
+    "file": "libpng.txt",
+    "source": "https://raw.githubusercontent.com/pnggroup/libpng/libpng16/LICENSE",
+    "extracted": "whole file",
+    "sha256": "bdb0a645ea18c60507d0368379b1ac5474b92255fcc2d115e07486a7672ba526",
+    "retrieved": "2026-12-23"
+  },
+  "libtiff": {
+    "file": "libtiff.txt",
+    "source": "https://gitlab.com/libtiff/libtiff/-/raw/master/LICENSE.md",
+    "extracted": "whole file",
+    "sha256": "0e27c2382d7b8147972bbb746e04059a1152c8d0fda9d03ef1399d1a433c4ade",
+    "retrieved": "2026-12-23"
+  },
+  "libwebp": {
+    "file": "libwebp.txt",
+    "source": "https://raw.githubusercontent.com/webmproject/libwebp/main/COPYING",
+    "extracted": "whole file",
+    "sha256": "5aec868f669e384a22372a4e8a1a6cd7d44c64cd451f960ca69cc170d1e13acf",
+    "retrieved": "2026-12-23"
+  },
+  "libxml2": {
+    "file": "libxml2.txt",
+    "source": "https://gitlab.gnome.org/GNOME/libxml2/-/raw/master/Copyright",
+    "extracted": "whole file",
+    "sha256": "5d4873884a890122a4b9b20ad56ac6f7da1d796a5bfcf04a427970ac96217626",
+    "retrieved": "2026-12-23"
+  },
+  "minizip": {
+    "file": "minizip.txt",
+    "source": "https://raw.githubusercontent.com/madler/zlib/develop/contrib/minizip/unzip.h",
+    "extracted": "leading_comment",
+    "sha256": "cb6fa7f3159ddc02de49d65a2e49d34eace6cd170dc18637e71580e3dc7e7ee7",
+    "retrieved": "2026-12-23"
+  },
+  "netCDF-C": {
+    "file": "netCDF-C.txt",
+    "source": "https://raw.githubusercontent.com/Unidata/netcdf-c/main/COPYRIGHT",
+    "extracted": "whole file",
+    "sha256": "d3b81bcbe2b4fd7057e7bc603f58dd0c855c5c9b5635966d2c22d9a13f384fb8",
+    "retrieved": "2026-12-23"
+  },
+  "nghttp2": {
+    "file": "nghttp2.txt",
+    "source": "https://raw.githubusercontent.com/nghttp2/nghttp2/master/COPYING",
+    "extracted": "whole file",
+    "sha256": "6b94f3abc1aabd0c72a7c7d92a77f79dda7c8a0cb3df839a97890b4116a2de2a",
+    "retrieved": "2026-12-23"
+  },
+  "OpenJPEG": {
+    "file": "OpenJPEG.txt",
+    "source": "https://raw.githubusercontent.com/uclouvain/openjpeg/master/LICENSE",
+    "extracted": "whole file",
+    "sha256": "a6af136f3e15038a666b61f376612a07d9a4e48cb7c01adbf3e33b3f14ab49b6",
+    "retrieved": "2026-12-23"
+  },
+  "OpenSSL": {
+    "file": "OpenSSL.txt",
+    "source": "https://raw.githubusercontent.com/openssl/openssl/master/LICENSE.txt",
+    "extracted": "whole file",
+    "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+    "retrieved": "2026-12-23"
+  },
+  "PCRE2": {
+    "file": "PCRE2.txt",
+    "source": "https://raw.githubusercontent.com/PCRE2Project/pcre2/master/LICENCE.md",
+    "extracted": "whole file",
+    "sha256": "197d8a73ffee0d6b09adba2f9c677b5f5aede24edf89258a68e48248d010d811",
+    "retrieved": "2026-12-23"
+  },
+  "PostgreSQL libpq": {
+    "file": "PostgreSQL-libpq.txt",
+    "source": "https://raw.githubusercontent.com/postgres/postgres/master/COPYRIGHT",
+    "extracted": "whole file",
+    "sha256": "3d6af92ff8a4c2cdf69afb1cf44edea727922f5cd0cf8b5f72b11cdecac8fdfd",
+    "retrieved": "2026-12-23"
+  },
+  "Qhull": {
+    "file": "Qhull.txt",
+    "source": "https://raw.githubusercontent.com/qhull/qhull/master/COPYING.txt",
+    "extracted": "whole file",
+    "sha256": "106d55c931fd6a84822e5345d900273d059f1c27310d02567ccb313c5d18c55d",
+    "retrieved": "2026-12-23"
+  },
+  "SpatiaLite": {
+    "file": "SpatiaLite.txt",
+    "source": "https://www.gaia-gis.it/fossil/libspatialite/raw/COPYING?ci=trunk",
+    "extracted": "whole file",
+    "sha256": "b81965482914858383484d7e63b5de1d0c4647fa7f527e78d4499e4a7b76aab5",
+    "retrieved": "2026-12-23"
+  },
+  "SQLite": {
+    "file": "SQLite.txt",
+    "source": "https://raw.githubusercontent.com/sqlite/sqlite/master/LICENSE.md",
+    "extracted": "whole file",
+    "sha256": "c9053892d578840a196d588ff68baa9bc0f5240eb215fb9cf91cd6b0b3209305",
+    "retrieved": "2026-12-23"
+  },
+  "XZ Utils (liblzma)": {
+    "file": "XZ-Utils-liblzma.txt",
+    "source": "https://raw.githubusercontent.com/tukaani-project/xz/master/COPYING",
+    "extracted": "whole file",
+    "sha256": "616a3ad264ce29b8f1cb97e53037b139d406899ca8d1f799651e17bfa09830b8",
+    "retrieved": "2026-12-23"
+  },
+  "zlib": {
+    "file": "zlib.txt",
+    "source": "https://raw.githubusercontent.com/madler/zlib/develop/LICENSE",
+    "extracted": "whole file",
+    "sha256": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2",
+    "retrieved": "2026-12-23"
+  },
+  "Zstandard": {
+    "file": "Zstandard.txt",
+    "source": "https://raw.githubusercontent.com/facebook/zstd/dev/LICENSE",
+    "extracted": "whole file",
+    "sha256": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8",
+    "retrieved": "2026-12-23"
+  }
+}
