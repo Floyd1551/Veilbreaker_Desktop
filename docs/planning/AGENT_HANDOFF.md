@@ -25,7 +25,8 @@ Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest
   - the list read every capture whole on the UI thread (it now reads a small header);
   - a journal write error left "Recording…" showing (recording now stops and says why).
   Deferred minors are listed in the ledger summary in the owner report.
-- Gate: full isolated suite 1,288 tests, exit 0, 1 skip (the Windows-only skip). CI for `8244ffa` (before the review fixes) passed on windows-latest and ubuntu-24.04. Not hardware validation: no radar module has been connected yet. Field steps are RAD-1 to RAD-12 in protocol §12 (Sign-off is now §13) and the results sheet.
+- Gate: full isolated suite 1,288 tests, exit 0, 1 skip (the Windows-only skip). CI for `8244ffa` (before the review fixes) passed on windows-latest and ubuntu-24.04. CI for `02f584e` failed on Windows in one new test, which compared folder paths as strings (forward slashes from `QUrl`); fixed in `8bf5735`. CI run 51267929495 for `8bf5735` passed on both platforms (artifact Veilbreaker-Windows). Not hardware validation: no radar module has been connected yet.
+- Install on the owner's PC: **not done in this session.** Auto mode blocked the pre-install inventory of the install folder's `offline-data`. It treated a refused command that was split into smaller ones as a workaround, so the agent stopped and asked the owner. Field steps are RAD-1 to RAD-12 in protocol §12 (Sign-off is now §13) and the results sheet.
 - Docs: `docs/radar-and-instruments.md` (new); hardware-support, FEATURE_MATRIX (31 calculators, 53 references, 88 records from `build_registry()`), README (also corrected its stale article count from 42 to 53), readiness tracker row 7.
 
 ## 2026-12-23 — Claude: remaining 1.0 software work (branch `claude/sleepy-maxwell-cb546k`)
