@@ -26,7 +26,13 @@ Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest
   - a journal write error left "Recording…" showing (recording now stops and says why).
   Deferred minors are listed in the ledger summary in the owner report.
 - Gate: full isolated suite 1,288 tests, exit 0, 1 skip (the Windows-only skip). CI for `8244ffa` (before the review fixes) passed on windows-latest and ubuntu-24.04. CI for `02f584e` failed on Windows in one new test, which compared folder paths as strings (forward slashes from `QUrl`); fixed in `8bf5735`. CI run 51267929495 for `8bf5735` passed on both platforms (artifact Veilbreaker-Windows). Not hardware validation: no radar module has been connected yet.
-- Install on the owner's PC: **not done in this session.** Auto mode blocked the pre-install inventory of the install folder's `offline-data`. It treated a refused command that was split into smaller ones as a workaround, so the agent stopped and asked the owner. Field steps are RAD-1 to RAD-12 in protocol §12 (Sign-off is now §13) and the results sheet.
+- Install on the owner's PC (owner approved after auto mode stopped the first attempt): the CI Windows build of `8bf5735` (run 51267929495) was installed silently over 0.77.0rc1.
+  - Installer: `Veilbreaker-0.77.0rc1-Setup-x64.exe`, SHA-256 `49b604b214e4e0402d1a596f795dc7865b16ff2f3f18714552f939d216ae4fec`, matching its `.sha256` file. Exit 0, no restart.
+  - Before installing, SHA-256 lists were taken of `offline-data` (107 files, 510,655,306 bytes) and of the owner's 8 evidence ZIPs and reports in the program folder, and `history` was saved. After installing, all 115 hashes match and `history` is identical.
+  - `selftest`: PASS. The manifest lists pyserial 3.5, and its Windows backend is in the executable's archive.
+  - The desktop app was started with `QT_QPA_PLATFORM=offscreen` and stayed up for 20 s with no output. Its main window builds the Radar and instruments panel. It was then force-stopped, and `history` was still identical.
+  - Not done: clicking through the section in the visible window, and Connect on a non-existent port in the installed build (that path is unit-tested). No serial adapter or radar module was checked. These are agent checks, not field acceptance.
+  - Records on the owner's PC: `%LOCALAPPDATA%\Temp\vb-preinstall-20261223\` and `%LOCALAPPDATA%\Temp\vb-install-8bf5735\`.
 - Docs: `docs/radar-and-instruments.md` (new); hardware-support, FEATURE_MATRIX (31 calculators, 53 references, 88 records from `build_registry()`), README (also corrected its stale article count from 42 to 53), readiness tracker row 7.
 
 ## 2026-12-23 — Claude: remaining 1.0 software work (branch `claude/sleepy-maxwell-cb546k`)
