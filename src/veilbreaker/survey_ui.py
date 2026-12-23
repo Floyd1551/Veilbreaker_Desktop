@@ -163,10 +163,11 @@ class SurveyPage(QWidget):
         self.add_existing_button = button('Add existing diagnostics', self.add_existing)
         self.add_mobile_button = button('Attach mobile survey…', self.add_mobile_survey)
         self.add_walk_button = button('Attach mobile walk…', self.add_mobile_walk)
+        self.add_capture_button = button('Attach instrument capture…', self.add_instrument_capture)
         self.restore_mobile_button = button('Recover mobile source…', self.restore_mobile_source)
         self.complete_button = button('Complete survey', self.toggle_complete)
         self.delete_survey_button = button('Delete survey', self.delete_session)
-        for control in (self.configure_button,self.add_tests_button,self.add_existing_button,self.add_mobile_button,self.add_walk_button,self.restore_mobile_button,self.complete_button,self.delete_survey_button): detail_actions.addWidget(control)
+        for control in (self.configure_button,self.add_tests_button,self.add_existing_button,self.add_mobile_button,self.add_walk_button,self.add_capture_button,self.restore_mobile_button,self.complete_button,self.delete_survey_button): detail_actions.addWidget(control)
         layout.addLayout(detail_actions)
         self.compare_visit_button = button("Compare this visit with a baseline…", self.compare_visit)
         self.compare_visit_button.setEnabled(False)
@@ -400,6 +401,23 @@ class SurveyPage(QWidget):
             self.status.setText('Walk evidence attached. The map shows recorded locations only; radio timing and positions remain unverified.')
         except (OSError, ValueError) as exc: self.window.error(str(exc))
 
+    def add_instrument_capture(self):
+        if not self.session or self.window.process is not None: return
+        from .instrument_capture import captures_folder
+        source, _ = QFileDialog.getOpenFileName(self, 'Attach instrument capture', str(captures_folder(self.window.config)),
+                                                'Instrument capture JSON (*.json)')
+        if not source: return
+        row = self.results.currentRow()
+        steps = self.session.get('steps', [])
+        run_id = steps[row]['run_id'] if 0 <= row < len(steps) else None
+        try:
+            from .survey_instrument_evidence import attach_capture
+            session = attach_capture(self.window.config, self.session_path, source, run_id=run_id)
+            self.show_session(session, self.session_path)
+            where = f'point {steps[row].get("label") or run_id}' if run_id else 'the whole survey'
+            self.status.setText(f'Instrument capture attached to {where}. Values are sensor-reported; summaries are calculated.')
+        except (OSError, ValueError) as exc: self.window.error(str(exc))
+
     def restore_mobile_source(self):
         if not self.session or self.window.process is not None: return
         source, _ = QFileDialog.getOpenFileName(self, 'Choose the original mobile survey JSON', '', 'Mobile survey JSON (*.json)')
@@ -582,6 +600,7 @@ class SurveyPage(QWidget):
         self.add_existing_button.setEnabled(not completed and len(session['steps'])<20)
         self.add_mobile_button.setEnabled(not completed and self.window.process is None)
         self.add_walk_button.setEnabled(not completed and self.window.process is None)
+        self.add_capture_button.setEnabled(not completed and self.window.process is None)
         self.restore_mobile_button.setEnabled(bool(session.get('mobile_sources')) and self.window.process is None)
         self.configure_button.setEnabled(not completed)
         self.attributes.setText('Lifecycle: '+('Completed' if completed else 'Open')+' | Scenario: '+session.get('scenario','Not recorded')+' | '+session.get('notes',''))
@@ -712,11 +731,13 @@ class SurveyPage(QWidget):
         from .survey_observation_photos import photo_context
         from .survey_mobile_evidence import read_attached_mobile_surveys
         from .survey_walk_evidence import read_attached_walks
+        from .survey_instrument_evidence import read_attached_captures
         try:
             session = read_session(self.window.config, self.session_path)
             read_attached_walks(self.window.config, self.session_path, session)
+            instruments = read_attached_captures(self.window.config, self.session_path, session)
             self.report_viewer = ReportViewer(self.window, self.session_path,
-                reports=[('survey_report.html', report_html(session, report_context(self.window.config,self.session_path), saved_context_html(self.window.config,self.session_path), photo_context(self.window.config,self.session_path,session), read_attached_mobile_surveys(self.window.config,self.session_path,session)).encode('utf-8'))])
+                reports=[('survey_report.html', report_html(session, report_context(self.window.config,self.session_path), saved_context_html(self.window.config,self.session_path), photo_context(self.window.config,self.session_path,session), read_attached_mobile_surveys(self.window.config,self.session_path,session), instruments).encode('utf-8'))])
             self.report_viewer.showMaximized()
         except (OSError, ValueError, KeyError) as exc:
             self.window.error(str(exc))
