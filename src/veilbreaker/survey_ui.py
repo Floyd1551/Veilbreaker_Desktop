@@ -732,12 +732,14 @@ class SurveyPage(QWidget):
         from .survey_mobile_evidence import read_attached_mobile_surveys
         from .survey_walk_evidence import read_attached_walks
         from .survey_instrument_evidence import read_attached_captures
+        from .survey_report import wireless_context
         try:
             session = read_session(self.window.config, self.session_path)
             read_attached_walks(self.window.config, self.session_path, session)
             instruments = read_attached_captures(self.window.config, self.session_path, session)
             self.report_viewer = ReportViewer(self.window, self.session_path,
-                reports=[('survey_report.html', report_html(session, report_context(self.window.config,self.session_path), saved_context_html(self.window.config,self.session_path), photo_context(self.window.config,self.session_path,session), read_attached_mobile_surveys(self.window.config,self.session_path,session), instruments).encode('utf-8'))])
+                reports=[('survey_report.html', report_html(session, report_context(self.window.config,self.session_path), saved_context_html(self.window.config,self.session_path), photo_context(self.window.config,self.session_path,session), read_attached_mobile_surveys(self.window.config,self.session_path,session), instruments,
+                                                                *wireless_context(self.window.config, self.session_path, session)).encode('utf-8'))])
             self.report_viewer.showMaximized()
         except (OSError, ValueError, KeyError) as exc:
             self.window.error(str(exc))

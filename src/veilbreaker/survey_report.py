@@ -172,7 +172,115 @@ def instrument_sources_html(session, captures=None):
     return ''.join(parts)
 
 
-def report_html(session, imagery=None, cell_context="", photos=None, mobiles=None, instruments=None):
+WIRELESS_KEYS = ('band_survey', 'ble_scan')
+WIRELESS_SHOWN = 'Shown in the Wireless survey section'
+CANDIDATE = 'candidate transmitter, not confirmed: Veilbreaker does not decode the station identification'
+
+
+def report_value(key, value):
+    """A point metric as reports and exports show it: wireless survey detail stays in its own section."""
+    return WIRELESS_SHOWN if key in WIRELESS_KEYS and isinstance(value, dict) else value
+
+
+def wireless_context(config, path, session):
+    """(points, reference) for the wireless section: placements from the survey's spatial sidecar."""
+    from .noaa_reference import load_reference
+    try:
+        from .survey_spatial import load_spatial
+        placements = load_spatial(config, path).get('placements', {})
+    except (OSError, ValueError, KeyError, TypeError):
+        placements = {}
+    points = [{'label': s.get('label'), 'placement': placements.get(s.get('run_id')), 'metrics': s.get('metrics') or {}}
+              for s in session.get('steps', [])]
+    return points, load_reference(config.root)
+
+
+def _noaa_cell(survey, placement, reference):
+    from .noaa_reference import candidates
+    record = next((p for p in survey.get('profiles') or [] if p.get('key') == 'noaa'), None)
+    if not record:
+        return 'Not surveyed'
+    if record.get('status') != 'complete':
+        return f"Not covered: {record.get('error') or 'profile did not complete'}"
+    lines = []
+    geographic = placement if isinstance(placement, dict) and placement.get('kind') == 'geographic' else None
+    for entry in record.get('noaa') or []:
+        if entry.get('state') not in ('Heard', 'Weak or intermittent'):
+            continue
+        lines.append(f"{entry['channel']} {entry['centre_mhz']:.3f} MHz: {entry['state']}")
+        found = (candidates(reference, entry['centre_mhz'], geographic['latitude'], geographic['longitude'])
+                 if geographic and reference else entry.get('candidates') or [])
+        for c in found:
+            lines.append(f"  {c['call_sign']} {c.get('site', '')}, {c['distance_km']:g} km ({CANDIDATE})")
+    return '\n'.join(lines) or 'None heard in this capture'
+
+
+def _busiest_cell(survey):
+    lines = []
+    for record in survey.get('profiles') or []:
+        if record.get('key') == 'noaa' or record.get('band_level_only'):
+            continue
+        if record.get('status') != 'complete':
+            lines.append(f"{record.get('title')}: not covered ({record.get('error') or 'did not complete'})")
+            continue
+        rows = [r for r in record.get('channels') or [] if r.get('busy_pct') is not None]
+        if rows:
+            top = max(rows, key=lambda r: r['busy_pct'])
+            lines.append(f"{record.get('title')}: {top['name']} busy {top['busy_pct']:g}% of sweeps")
+        else:
+            lines.append(f"{record.get('title')}: not covered")
+    return '\n'.join(lines) or 'Not surveyed'
+
+
+def _land_mobile_cell(survey):
+    record = next((p for p in survey.get('profiles') or [] if p.get('key') == 'land_mobile'), None)
+    if not record:
+        return 'Not surveyed'
+    busy = (record.get('band_level') or {}).get('busy_pct')
+    if record.get('status') != 'complete' or busy is None:
+        return 'Not covered'
+    return f'Land mobile (band level): busy {busy:g}% of sweeps'
+
+
+def _bluetooth_cell(metrics):
+    scan = metrics.get('ble_scan')
+    if not isinstance(scan, dict):
+        return 'Not available on this system' if metrics.get('ble_passive') is False else 'Not scanned'
+    counts = ', '.join(f'{k} {n}' for k, n in sorted((scan.get('category_counts') or {}).items(), key=lambda i: (-i[1], i[0])))
+    strongest = scan.get('strongest_rssi_dbm')
+    return (f"About {scan.get('device_count', 0)} devices in {scan.get('scan_seconds')} s" + (f'; {counts}' if counts else '')
+            + (f'; strongest {strongest} dBm (adapter-reported, uncalibrated)' if strongest is not None else ''))
+
+
+def wireless_html(session, wireless=None, reference=None):
+    """Per-point wireless survey summary. Never shows Bluetooth names or addresses."""
+    points = wireless if wireless is not None else [
+        {'label': s.get('label'), 'placement': None, 'metrics': s.get('metrics') or {}} for s in session.get('steps', [])]
+    rows = []
+    for point in points:
+        metrics = point.get('metrics') or {}
+        survey = metrics.get('band_survey') if isinstance(metrics.get('band_survey'), dict) else None
+        if survey is None and not isinstance(metrics.get('ble_scan'), dict) and 'ble_passive' not in metrics:
+            continue
+        rows.append([point.get('label') or 'Point',
+                     _noaa_cell(survey, point.get('placement'), reference) if survey else 'Not surveyed',
+                     _busiest_cell(survey) if survey else 'Not surveyed',
+                     _land_mobile_cell(survey) if survey else 'Not surveyed',
+                     _bluetooth_cell(metrics)])
+    if not rows:
+        return ''
+    return ''.join([
+        '<h2>Wireless survey</h2>',
+        '<p>Band activity is energy only: busy % is calculated as the share of sweeps more than the threshold above the noise '
+        'floor, from an uncalibrated HackRF (levels are relative dB (uncalibrated)). Nothing was decoded. Land-mobile bands are '
+        'shown as band-level numbers only. NOAA matches use the operator-imported transmitter list and the point\'s placement '
+        '(or the run\'s GPS position) and are candidates only. Bluetooth counts come from a passive scan: they are a lower-bound '
+        'estimate, categories are inferred, and no device names or addresses appear in this report.</p>',
+        table(['Point', 'NOAA channels heard', 'Busiest channel per profile', 'Land mobile', 'Bluetooth'], rows)])
+
+
+def report_html(session, imagery=None, cell_context="", photos=None, mobiles=None, instruments=None, wireless=None,
+                reference=None):
     steps = session.get('steps', [])
     states = Counter(s.get('status', 'unknown') for s in steps)
     parts = ['<!doctype html><html><head><meta charset="utf-8"><title>Site survey report</title>',
@@ -182,7 +290,7 @@ def report_html(session, imagery=None, cell_context="", photos=None, mobiles=Non
              '<h1>Site survey report</h1>', f'<h2>{text(session.get("name", "Survey"))}</h2>',
              table(['Site', 'Scenario', 'Created (UTC)', 'Survey ID', 'Session state'], [[session.get(k, 'Unknown') for k in ('site_id', 'scenario', 'created_utc', 'survey_id', 'status')]]),
              '<p>Operator lifecycle: ' + text(session.get('lifecycle', 'completed' if session.get('status')=='complete' else 'open')) + '. ' + text(session.get('notes','')) + '</p>',
-             imagery_html(imagery), cell_context, observations_html(session, photos), calculations_html(session), mobile_sources_html(session, mobiles), walk_sources_html(session), instrument_sources_html(session, instruments),
+             imagery_html(imagery), cell_context, observations_html(session, photos), calculations_html(session), mobile_sources_html(session, mobiles), walk_sources_html(session), instrument_sources_html(session, instruments), wireless_html(session, wireless, reference),
              '<h2>Collection overview</h2>',
              f'<p>{states.get("complete", 0)} / {len(steps)} tests complete. ' + text(', '.join(f'{n} {s}' for s, n in sorted(states.items()))) + '.</p>',
              '<p>Collection completion is separate from service health. Missing measurements remain unknown. '
@@ -215,7 +323,7 @@ def report_html(session, imagery=None, cell_context="", photos=None, mobiles=Non
                 parts.append(f'<p>{text(step[key])}</p>')
         if step.get('status') != 'complete':
             parts.append('<p>Incomplete test: available values below are retained but excluded from the numeric summary.</p>')
-        parts.append(table(['Metric', 'Observed value'], [[k, step.get('metrics', {}).get(k)] for k in keys]) if keys else '<p>No measurements available.</p>')
+        parts.append(table(['Metric', 'Observed value'], [[k, report_value(k, step.get('metrics', {}).get(k))] for k in keys]) if keys else '<p>No measurements available.</p>')
     parts.append('<p>Original run evidence remains separate. Viewing this report does not verify evidence integrity. '
                  'Use the survey evidence ZIP for original bundles and the integrity manifest.</p></body></html>')
     return '\n'.join(parts)

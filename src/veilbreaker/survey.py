@@ -378,6 +378,7 @@ def list_sessions(config):
 
 
 def export_session(config, path, destination=None):
+    from .survey_report import report_value, wireless_context
     session = read_session(config, path)
     target = Path(destination) if destination else config.reports_dir / f"{session['survey_id']}_survey.zip"
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -390,7 +391,7 @@ def export_session(config, path, destination=None):
         for step in session["steps"]:
             # JSON encoding keeps booleans/objects explicit and avoids interpreting metric strings as formulas.
             writer.writerow([json.dumps(step["label"], ensure_ascii=False), json.dumps(step.get("notes", ""), ensure_ascii=False), step["run_id"], step["status"],
-                             *[json.dumps(step["metrics"][k], ensure_ascii=False) if k in step["metrics"] else "" for k in keys]])
+                             *[json.dumps(report_value(k, step["metrics"][k]), ensure_ascii=False) if k in step["metrics"] else "" for k in keys]])
             evidence = Path(step["evidence_zip"]) if step.get("evidence_zip") else None
             if evidence and evidence.exists():
                 shutil.copyfile(evidence, folder / evidence.name)
@@ -434,7 +435,8 @@ def export_session(config, path, destination=None):
         instruments = read_attached_captures(config, path, session)
         for instrument in instruments:
             (folder / ('instrument-capture-' + instrument['sha256'] + '.json')).write_bytes(instrument['raw_bytes'])
-        (folder / "survey_report.html").write_text(report_html(session, imagery, cell_html, photos, mobiles, instruments), encoding="utf-8")
+        (folder / "survey_report.html").write_text(report_html(session, imagery, cell_html, photos, mobiles, instruments,
+                                                                     *wireless_context(config, path, session)), encoding="utf-8")
         if imagery and imagery.get('image'):
             for source, destination_name in (('source.image','survey-map-source.image'),
                                               ('overlay.png','survey-map.png'),
