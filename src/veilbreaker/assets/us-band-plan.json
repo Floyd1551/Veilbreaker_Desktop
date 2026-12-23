@@ -4,6 +4,17 @@
   "version": "2026-10-06; general carrier associations, not signal identification",
   "bands": [
     {
+      "min_mhz": 54.0,
+      "max_mhz": 88.0,
+      "kind": "band",
+      "label": "Broadcast TV VHF low (ch 2–6)",
+      "service": "US full-power and low-power TV channels 2–6 (6 MHz each; 72–76 MHz is not a TV channel). Wireless survey reference only.",
+      "source": "https://www.ecfr.gov/current/title-47/chapter-I/subchapter-C/part-73/subpart-E/section-73.603",
+      "carrier": "Not carrier-specific",
+      "direction": "Not a cellular duplex assignment",
+      "association_note": "Shared/service reference; no cellular carrier attribution."
+    },
+    {
       "min_mhz": 88.0,
       "max_mhz": 108.0,
       "kind": "band",
@@ -21,6 +32,17 @@
       "label": "VHF aeronautical band",
       "service": "Civil aviation voice/navigation services; voice is typically AM. Useful to avoid mistaking strong local aviation signals for other services.",
       "source": "https://www.ecfr.gov/current/title-47/chapter-I/subchapter-D/part-87",
+      "carrier": "Not carrier-specific",
+      "direction": "Not a cellular duplex assignment",
+      "association_note": "Shared/service reference; no cellular carrier attribution."
+    },
+    {
+      "min_mhz": 150.0,
+      "max_mhz": 174.0,
+      "kind": "band",
+      "label": "Land mobile VHF",
+      "service": "Private and public-safety land-mobile radio (Part 90). Veilbreaker shows band-level activity only for these bands.",
+      "source": "https://www.ecfr.gov/current/title-47/chapter-I/subchapter-D/part-90/subpart-B/section-90.20",
       "carrier": "Not carrier-specific",
       "direction": "Not a cellular duplex assignment",
       "association_note": "Shared/service reference; no cellular carrier attribution."
@@ -98,6 +120,50 @@
       "label": "NOAA Weather Radio WX1 (162.550 MHz)",
       "service": "NOAA Weather Radio narrowband FM channel. Receive-only reference / severe-weather monitoring.",
       "source": "https://www.weather.gov/nwr/station_listing",
+      "carrier": "Not carrier-specific",
+      "direction": "Not a cellular duplex assignment",
+      "association_note": "Shared/service reference; no cellular carrier attribution."
+    },
+    {
+      "min_mhz": 174.0,
+      "max_mhz": 216.0,
+      "kind": "band",
+      "label": "Broadcast TV VHF high (ch 7–13)",
+      "service": "US TV channels 7–13 (6 MHz each). Wireless survey reference only.",
+      "source": "https://www.ecfr.gov/current/title-47/chapter-I/subchapter-C/part-73/subpart-E/section-73.603",
+      "carrier": "Not carrier-specific",
+      "direction": "Not a cellular duplex assignment",
+      "association_note": "Shared/service reference; no cellular carrier attribution."
+    },
+    {
+      "min_mhz": 433.05,
+      "max_mhz": 434.79,
+      "kind": "band",
+      "label": "433 MHz ISM (Region 2 amateur / Part 15)",
+      "service": "Amateur 70 cm band segment also used by low-power Part 15 periodic transmitters (remote sensors, key fobs; 433.92 MHz common).",
+      "source": "https://www.ecfr.gov/current/title-47/chapter-I/subchapter-A/part-15/subpart-C/section-15.231",
+      "carrier": "Not carrier-specific",
+      "direction": "Not a cellular duplex assignment",
+      "association_note": "Shared/service reference; no cellular carrier attribution."
+    },
+    {
+      "min_mhz": 450.0,
+      "max_mhz": 470.0,
+      "kind": "band",
+      "label": "Land mobile UHF",
+      "service": "Private and public-safety land-mobile radio (Part 90). Veilbreaker shows band-level activity only for these bands.",
+      "source": "https://www.ecfr.gov/current/title-47/chapter-I/subchapter-D/part-90/subpart-B/section-90.20",
+      "carrier": "Not carrier-specific",
+      "direction": "Not a cellular duplex assignment",
+      "association_note": "Shared/service reference; no cellular carrier attribution."
+    },
+    {
+      "min_mhz": 470.0,
+      "max_mhz": 608.0,
+      "kind": "band",
+      "label": "Broadcast TV UHF (ch 14–36)",
+      "service": "US TV channels 14–36 after the 600 MHz repack (6 MHz each). Wireless survey reference only.",
+      "source": "https://www.ecfr.gov/current/title-47/chapter-I/subchapter-C/part-73/subpart-E/section-73.603",
       "carrier": "Not carrier-specific",
       "direction": "Not a cellular duplex assignment",
       "association_note": "Shared/service reference; no cellular carrier attribution."
@@ -290,6 +356,28 @@
       "association_note": "Shared/service reference; no cellular carrier attribution."
     },
     {
+      "min_mhz": 908.32,
+      "max_mhz": 908.52,
+      "kind": "band",
+      "label": "Z-Wave US 908.42 MHz",
+      "service": "Z-Wave (ITU-T G.9959) US channel used by home-automation devices; nominal 200 kHz span shown.",
+      "source": "https://www.itu.int/rec/T-REC-G.9959",
+      "carrier": "Not carrier-specific",
+      "direction": "Not a cellular duplex assignment",
+      "association_note": "Shared/service reference; no cellular carrier attribution."
+    },
+    {
+      "min_mhz": 915.9,
+      "max_mhz": 916.1,
+      "kind": "band",
+      "label": "Z-Wave US 916 MHz",
+      "service": "Z-Wave (ITU-T G.9959) US channel used by newer home-automation devices; nominal 200 kHz span shown.",
+      "source": "https://www.itu.int/rec/T-REC-G.9959",
+      "carrier": "Not carrier-specific",
+      "direction": "Not a cellular duplex assignment",
+      "association_note": "Shared/service reference; no cellular carrier attribution."
+    },
+    {
       "min_mhz": 923.3,
       "max_mhz": 927.5,
       "kind": "band",
@@ -298,6 +386,28 @@
       "source": "https://resources.lora-alliance.org/technical-specifications/rp002-1-0-5-lorawan-regional-parameters",
       "carrier": "Not carrier-specific",
       "direction": "Downlink (tower to device)",
+      "association_note": "Shared/service reference; no cellular carrier attribution."
+    },
+    {
+      "min_mhz": 977.0,
+      "max_mhz": 979.0,
+      "kind": "band",
+      "label": "UAT 978 MHz",
+      "service": "Universal Access Transceiver (ADS-B for general aviation below 18,000 ft in the US). Activity only; not decoded.",
+      "source": "https://www.ecfr.gov/current/title-14/chapter-I/subchapter-F/part-91/subpart-C/section-91.227",
+      "carrier": "Not carrier-specific",
+      "direction": "Not a cellular duplex assignment",
+      "association_note": "Shared/service reference; no cellular carrier attribution."
+    },
+    {
+      "min_mhz": 1089.0,
+      "max_mhz": 1091.0,
+      "kind": "band",
+      "label": "ADS-B 1090 MHz",
+      "service": "Mode S extended squitter (ADS-B Out) from aircraft. Activity only; not decoded.",
+      "source": "https://www.ecfr.gov/current/title-14/chapter-I/subchapter-F/part-91/subpart-C/section-91.227",
+      "carrier": "Not carrier-specific",
+      "direction": "Not a cellular duplex assignment",
       "association_note": "Shared/service reference; no cellular carrier attribution."
     },
     {
