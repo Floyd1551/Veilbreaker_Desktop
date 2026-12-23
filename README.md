@@ -34,7 +34,7 @@ Linux:
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install -e '.[desktop,build,terrain]'
+.venv/bin/python -m pip install -e '.[desktop,build,terrain,bluetooth]'
 .venv/bin/veilbreaker-desktop
 .venv/bin/veilbreaker selftest
 ```
