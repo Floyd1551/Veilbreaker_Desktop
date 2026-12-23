@@ -430,7 +430,11 @@ def export_session(config, path, destination=None):
         walks = read_attached_walks(config, path, session)
         for walk in walks:
             (folder / ('mobile-walk-' + walk['sha256'] + '.json')).write_bytes(walk['raw_bytes'])
-        (folder / "survey_report.html").write_text(report_html(session, imagery, cell_html, photos, mobiles), encoding="utf-8")
+        from .survey_instrument_evidence import read_attached_captures
+        instruments = read_attached_captures(config, path, session)
+        for instrument in instruments:
+            (folder / ('instrument-capture-' + instrument['sha256'] + '.json')).write_bytes(instrument['raw_bytes'])
+        (folder / "survey_report.html").write_text(report_html(session, imagery, cell_html, photos, mobiles, instruments), encoding="utf-8")
         if imagery and imagery.get('image'):
             for source, destination_name in (('source.image','survey-map-source.image'),
                                               ('overlay.png','survey-map.png'),

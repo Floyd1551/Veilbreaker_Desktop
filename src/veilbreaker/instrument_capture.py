@@ -209,10 +209,23 @@ def load_capture(path):
     path = Path(path)
     if path.stat().st_size > MAX_CAPTURE_BYTES:
         raise ValueError('Capture exceeds 32 MiB.')
+    capture = load_capture_bytes(path.read_bytes())
+    capture['path'] = str(path)
+    return capture
+
+
+def load_capture_bytes(raw):
+    """Validate one capture from its exact bytes (re-decoding every chunk). Returns the capture without 'path'."""
+    if len(raw) > MAX_CAPTURE_BYTES:
+        raise ValueError('Capture exceeds 32 MiB.')
     try:
-        capture = json.loads(path.read_text(encoding='utf-8'))
+        capture = json.loads(raw.decode('utf-8'))
     except (UnicodeDecodeError, ValueError):
+        if raw.lstrip().startswith(b'{"format":"' + CAPTURE_FORMAT.encode() + b'.partial"'):
+            raise ValueError('This is an interrupted recording journal. Finalize it in Investigate → Radar and instruments first.') from None
         raise ValueError('The capture is not valid JSON.') from None
+    if isinstance(capture, dict) and capture.get('format') == CAPTURE_FORMAT + '.partial':
+        raise ValueError('This is an interrupted recording journal. Finalize it in Investigate → Radar and instruments first.')
     if not isinstance(capture, dict) or capture.get('format') != CAPTURE_FORMAT:
         raise ValueError('This is not a Veilbreaker instrument capture.')
     if capture.get('version') != CAPTURE_VERSION:
@@ -239,7 +252,6 @@ def load_capture(path):
         raise ValueError(failure) from None
     if capture.get('status') not in ('complete', 'interrupted'):
         raise ValueError(failure)
-    capture['path'] = str(path)
     return capture
 
 

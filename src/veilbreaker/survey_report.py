@@ -131,7 +131,48 @@ def walk_sources_html(session):
                   [[s.get('session_id'), s.get('status'), s.get('sample_count'), s.get('attached_utc'), s.get('sha256')] for s in sources]))
 
 
-def report_html(session, imagery=None, cell_context="", photos=None, mobiles=None):
+def _value(number, unit=''):
+    return 'Not observed' if number is None else f'{number}{unit}'
+
+
+def instrument_sources_html(session, captures=None):
+    """Attached instrument captures. Summaries are shown when the validated captures are supplied."""
+    sources = session.get('instrument_sources', [])
+    if not sources:
+        return ''
+    parts = ['<h2>Attached instrument captures</h2>',
+             '<p>Original captures are preserved byte for byte and re-validated on every read. Positions, speeds and '
+             'zone states are sensor-reported; Veilbreaker only listened to the devices. Distances, angles, rates, '
+             'dropouts and coincidences below are calculated from sensor-reported values. Mounting is operator-stated.</p>',
+             table(['Capture ID', 'Models', 'Status', 'Frames', 'Survey point', 'Attached UTC', 'Original SHA-256'],
+                   [[s.get('capture_id'), ', '.join(s.get('models') or []), s.get('status'), s.get('frame_count'),
+                     s.get('run_id') or 'Whole survey', s.get('attached_utc'), s.get('sha256')] for s in sources])]
+    for entry in captures or []:
+        capture = entry['capture']
+        rows = []
+        for item in capture['devices']:
+            instrument, summary = item['instrument'], item['summary']
+            span = ('Not observed' if summary.get('angle_min_deg') is None
+                    else f"{summary['angle_min_deg']}° to {summary['angle_max_deg']}°")
+            rows.append([instrument['name'] or 'Unnamed', instrument['model_label'], instrument['mounting'] + ' (operator-stated)',
+                         summary['frames'], summary['frames_per_s'], summary['rejected'],
+                         f"{summary['dropouts']['count']} (longest {summary['dropouts']['longest_s']} s)",
+                         _value(summary.get('nearest_m'), ' m'), _value(summary.get('farthest_m'), ' m'),
+                         span if instrument['mounting'] == 'wall' else 'Not applicable (ceiling)'])
+        parts.append(f"<h3>Capture {text(capture['capture_id'])} ({text(capture['status'])}, {text(capture['duration_s'])} s)</h3>")
+        parts.append(table(['Device', 'Model', 'Mounting', 'Valid frames', 'Frames/s (calculated)', 'Rejected frames',
+                            'Dropouts > 0.5 s (calculated)', 'Nearest (calculated)', 'Farthest (calculated)',
+                            'Angle span (calculated)'], rows))
+        for note in capture.get('notes') or []:
+            parts.append(f'<p>{text(note)}</p>')
+        comparison = capture.get('comparison')
+        if comparison:
+            parts.append(f"<p>{text(comparison['note'])} Coincident seconds: {text(comparison['coincident_count'])}. " +
+                         text('; '.join(f'{pair}: {count}' for pair, count in comparison['pairs'].items())) + '.</p>')
+    return ''.join(parts)
+
+
+def report_html(session, imagery=None, cell_context="", photos=None, mobiles=None, instruments=None):
     steps = session.get('steps', [])
     states = Counter(s.get('status', 'unknown') for s in steps)
     parts = ['<!doctype html><html><head><meta charset="utf-8"><title>Site survey report</title>',
@@ -141,7 +182,7 @@ def report_html(session, imagery=None, cell_context="", photos=None, mobiles=Non
              '<h1>Site survey report</h1>', f'<h2>{text(session.get("name", "Survey"))}</h2>',
              table(['Site', 'Scenario', 'Created (UTC)', 'Survey ID', 'Session state'], [[session.get(k, 'Unknown') for k in ('site_id', 'scenario', 'created_utc', 'survey_id', 'status')]]),
              '<p>Operator lifecycle: ' + text(session.get('lifecycle', 'completed' if session.get('status')=='complete' else 'open')) + '. ' + text(session.get('notes','')) + '</p>',
-             imagery_html(imagery), cell_context, observations_html(session, photos), calculations_html(session), mobile_sources_html(session, mobiles), walk_sources_html(session),
+             imagery_html(imagery), cell_context, observations_html(session, photos), calculations_html(session), mobile_sources_html(session, mobiles), walk_sources_html(session), instrument_sources_html(session, instruments),
              '<h2>Collection overview</h2>',
              f'<p>{states.get("complete", 0)} / {len(steps)} tests complete. ' + text(', '.join(f'{n} {s}' for s, n in sorted(states.items()))) + '.</p>',
              '<p>Collection completion is separate from service health. Missing measurements remain unknown. '
