@@ -110,6 +110,29 @@ t.collect('slow-device',lambda: time.sleep(60))
             self.assertEqual(sweeps[0]["bins"], 4)
             self.assertEqual(json.loads((directory / "collection.json").read_text())["status"], "interrupted")
 
+    def test_band_survey_captures_are_not_recovered_as_sdr_sweeps(self):
+        with tempfile.TemporaryDirectory() as folder:
+            cfg = core.AppConfig(data_dir=folder)
+            directory = cfg.artifacts_dir / "partial-survey"
+            directory.mkdir(parents=True)
+            tracker = Acquisition(checkpoint=checkpoint_writer(directory / "recovery.json", cfg, "partial-survey"))
+            tracker.active = "band_survey"
+            tracker.persist()
+            (directory / "lm.csv").write_text("date,time,155000000,156000000,500000,4,-80,-30\n")
+            atomic_json(directory / "lm.capture.json",
+                        {"range": {"label": "survey_land_mobile_150_174", "min_mhz": 150, "max_mhz": 174}})
+            with patch("veilbreaker.recovery.process_alive", return_value=False):
+                result = recover_runs(cfg)
+            self.assertEqual(len(result["recovered"]), 1)
+            summaries = directory / "sdr_summaries.json"
+            self.assertEqual(json.loads(summaries.read_text()) if summaries.exists() else [], [])
+            notes = json.dumps(json.loads((directory / "collection.json").read_text()))
+            self.assertNotIn("155.75", notes)
+            for name in ("sdr_bands.csv", "sdr_report.json", "sdr_report.html"):
+                path = directory / name
+                if path.exists():
+                    self.assertNotIn("155.75", path.read_text(encoding="utf-8"), name)
+
     def test_retry_rediscovery_creates_new_run_preserving_failure(self):
         with tempfile.TemporaryDirectory() as folder:
             cfg = core.AppConfig(data_dir=folder)

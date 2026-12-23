@@ -182,6 +182,11 @@ def report_value(key, value):
     return WIRELESS_SHOWN if key in WIRELESS_KEYS and isinstance(value, dict) else value
 
 
+def redact_metrics(metrics):
+    """Run metrics as exports and comparisons carry them: device names and addresses stay in the run evidence."""
+    return {key: report_value(key, value) for key, value in (metrics or {}).items()}
+
+
 def wireless_context(config, path, session):
     """(points, reference) for the wireless section: placements from the survey's spatial sidecar."""
     from .noaa_reference import load_reference

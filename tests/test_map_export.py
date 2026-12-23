@@ -58,6 +58,19 @@ class MapExportTests(unittest.TestCase):
         self.assertIn('modem', rsrp['provenance'].lower())
         self.assertEqual((gps['latitude'], gps['longitude']), (32.7, -97.1))
 
+    def test_calculated_and_estimated_metrics_keep_their_kind(self):
+        model = model_fixture()
+        model['run_metrics'] = {'r1': {'rsrp': -95, 'band_survey_ism2400_busiest_pct': 40.0, 'ble_device_count': 7}}
+        rows = map_export.export_rows(model, ids(model))
+        measurements = by_run(rows, 'r1')['measurements']
+        self.assertEqual(measurements['rsrp']['kind'], 'measured')
+        self.assertEqual(measurements['band_survey_ism2400_busiest_pct']['kind'], 'calculated')
+        self.assertEqual(measurements['ble_device_count']['kind'], 'estimated (lower bound)')
+        header = next(csv.reader(io.StringIO(map_export.to_csv(rows))))
+        self.assertIn('band_survey_ism2400_busiest_pct (%, calculated)', header)
+        self.assertIn('rsrp (dBm)', header)
+        self.assertIn('2.4 GHz busiest channel: 40 % (calculated)', map_export.to_kml(rows, None, model))
+
     def test_rows_follow_feature_ids(self):
         first = ids(self.model)[:1]
         self.assertEqual([r['run_id'] for r in map_export.export_rows(self.model, first)], ['r1'])

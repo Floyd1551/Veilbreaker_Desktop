@@ -4,7 +4,9 @@ import math
 
 
 def compare_runs(before, after):
-    left, right = json.loads(before["metrics_json"]), json.loads(after["metrics_json"])
+    from .survey_report import redact_metrics
+    # Comparisons are by counts and categories, never by device identity.
+    left, right = redact_metrics(json.loads(before["metrics_json"])), redact_metrics(json.loads(after["metrics_json"]))
     if left.get('android_source') or right.get('android_source'):
         return (f"Before: {before['run_id']}\nAfter: {after['run_id']}\n"
                 'Numeric comparison withheld: Android receiver/settings compatibility is not established. Review the original observations and reports separately.')

@@ -93,6 +93,30 @@ class ThirdPartyNoticeTests(unittest.TestCase):
 class NativeLicenceTextTests(unittest.TestCase):
     """Licensing item 1: every vendored native component ships its licence text."""
 
+    def test_licence_paths_stay_short_for_long_package_names(self):
+        """Windows Setup aborts on paths past 260 characters; installs can sit 100 characters deep."""
+        name = 'winrt-Windows.Devices.Bluetooth.GenericAttributeProfile'
+        item = 'winrt_windows_devices_bluetooth_genericattributeprofile-4!10.0.28000.3231.dist-info/licenses/LICENSE'
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / 'source' / 'LICENSE'
+            source.parent.mkdir()
+            source.write_text('MIT License', encoding='utf-8')
+
+            class Dist:
+                metadata = {'Name': name, 'License-Expression': 'MIT'}
+                version = '4!10.0.28000.3231'
+                files = [item]
+
+                @staticmethod
+                def locate_file(_):
+                    return source
+
+            bundle = Path(folder) / 'bundle'
+            notices.write_notices(bundle, distributions=[Dist], libraries=[])
+            copied = [path.relative_to(bundle) for path in (bundle / 'third-party-licenses' / name).iterdir()]
+            self.assertEqual([path.name for path in copied], ['licenses_LICENSE'])
+            self.assertLessEqual(max(len(str(path)) for path in copied), 100)
+
     def test_every_component_has_a_text_or_a_recorded_alternative(self):
         manifest = notices.native_manifest()
         for component in notices.COMPONENTS:

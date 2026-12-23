@@ -1,4 +1,5 @@
-"""Survey map export: CSV, KML and GeoJSON with each run's measured values and provenance.
+"""Survey map export: CSV, KML and GeoJSON with each run's values, their kind (measured, calculated,
+estimated) and provenance.
 
 Positions keep their kind: a GPS fix is measured, an operator placement is
 operator-confirmed. Run metrics are per run, not per fix; a metric that was not
@@ -12,7 +13,7 @@ import re
 import json
 import xml.etree.ElementTree as ET
 
-from .survey_metrics import METRICS, clean_metrics, metric_scale, point_metric, provenance_label
+from .survey_metrics import METRICS, clean_metrics, metric_kind, metric_scale, point_metric, provenance_label
 from .survey_observation_export import _safe
 
 KML_NS = 'http://www.opengis.net/kml/2.2'
@@ -45,7 +46,7 @@ def _measurements(model, run_id):
     for key in METRICS:
         if key in values:
             label, unit = METRICS[key]
-            out[key] = {'value': values[key], 'unit': unit, 'label': label, 'kind': 'measured',
+            out[key] = {'value': values[key], 'unit': unit, 'label': label, 'kind': metric_kind(key),
                         'provenance': provenance_label(contexts.get(key))}
     return out
 
@@ -86,11 +87,20 @@ def _cell(value):
     return _safe(value)
 
 
+def _heading(key, unit):
+    kind = metric_kind(key)
+    return f'{key} ({unit})' if kind == 'measured' else f'{key} ({unit}, {kind})'
+
+
+def _kind_suffix(kind):
+    return '' if kind == 'measured' else f' ({kind})'
+
+
 def to_csv(rows):
     keys = [key for key in METRICS if any(key in row['measurements'] for row in rows)]
     header = list(BASE_COLUMNS)
     for key in keys:
-        header += [f'{key} ({METRICS[key][1]})', f'{key} source']
+        header += [_heading(key, METRICS[key][1]), f'{key} source']
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator='\n')
     writer.writerow(header)
@@ -133,7 +143,8 @@ def to_kml(rows, metric_key, model):
         if row.get('location_quality'):
             lines.append(f"Location quality: {row['location_quality']}")
         for measured in row['measurements'].values():
-            lines.append(f"{measured['label']}: {_text(measured['value'])} {measured['unit']} — {measured['provenance']}")
+            lines.append(f"{measured['label']}: {_text(measured['value'])} {measured['unit']}{_kind_suffix(measured['kind'])}"
+                         f" — {measured['provenance']}")
         if not row['measurements']:
             lines.append('No run measurements recorded.')
         # Google Earth renders descriptions as HTML: escape every line, join with <br>.
@@ -147,7 +158,7 @@ def to_kml(rows, metric_key, model):
         extended = ET.SubElement(placemark, q('ExtendedData'))
         fields = [(column, row.get(column)) for column in BASE_COLUMNS]
         for key, measured in row['measurements'].items():
-            fields += [(f"{key} ({measured['unit']})", measured['value']), (f'{key} source', measured['provenance'])]
+            fields += [(_heading(key, measured['unit']), measured['value']), (f'{key} source', measured['provenance'])]
         for name, value in fields:
             data = ET.SubElement(extended, q('Data'), name=name)
             ET.SubElement(data, q('value')).text = _text(value)

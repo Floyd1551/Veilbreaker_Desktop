@@ -123,6 +123,19 @@ def provenance_label(context):
         return f"{source} · Collector started {context['started_utc']}" + (f" · duration {duration:g} s" if duration is not None else ' · duration unrecorded')
     return source + ' · Capture time unrecorded'
 
+# Value kinds other than measured; every other METRICS entry is measured.
+KINDS = {
+    'band_survey_noaa_heard': 'calculated',
+    'band_survey_ism2400_busiest_pct': 'calculated',
+    'band_survey_ism915_busiest_pct': 'calculated',
+    'band_survey_land_mobile_busy_pct': 'calculated',
+    'ble_device_count': 'estimated (lower bound)',
+}
+
+
+def metric_kind(key):
+    return KINDS.get(key, 'measured')
+
 
 def available_metrics(model):
     return [key for key in METRICS

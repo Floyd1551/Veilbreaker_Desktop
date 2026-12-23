@@ -157,6 +157,16 @@ def _license_files(dist):
             and Path(dist.locate_file(item)).is_file()]
 
 
+def _license_name(item):
+    """A flat file name for a licence file. The '<package>-<version>.dist-info' folder is dropped: the
+    destination folder already names the package, and long names push installed paths past 260
+    characters, which makes Windows Setup abort."""
+    parts = [part for part in str(item).replace('\\', '/').split('/') if part]
+    if len(parts) > 1 and parts[0].endswith('.dist-info'):
+        parts = parts[1:]
+    return '_'.join(parts)
+
+
 def _python_license():
     base = Path(sys.base_prefix)
     for candidate in (base / 'LICENSE.txt', base / 'lib' / f'python{sys.version_info[0]}.{sys.version_info[1]}' / 'LICENSE.txt'):
@@ -210,7 +220,7 @@ def write_notices(bundle, distributions=None, libraries=None):
         declared = declared if isinstance(declared, str) else (declared[0] if declared else 'see licence files')
         files = _license_files(dist)
         for item in files:
-            _copy(dist.locate_file(item), licenses / name / str(item).replace('/', '_').replace('\\', '_'))
+            _copy(dist.locate_file(item), licenses / name / _license_name(item))
         if name == 'pyserial' and not files:
             _copy(TEXTS / 'pyserial-3.5-LICENSE.txt', licenses / name / 'LICENSE.txt')
         lines.append(f'{name} {dist.version} - {declared} - third-party-licenses/{name}/')

@@ -3,6 +3,7 @@ import json
 import os
 import time
 from pathlib import Path
+from .wireless_profiles import is_band_survey_label
 
 
 def atomic_json(path, value):
@@ -87,9 +88,12 @@ def recover_runs(config):
                     try:
                         capture = json.loads(metadata.read_text(encoding="utf-8"))
                         csv_path = metadata.with_name(metadata.name.replace(".capture.json", ".csv"))
+                        if is_band_survey_label(capture["range"].get("label")):
+                            # Band-survey sweeps never enter the SDR report (land mobile stays band-level only).
+                            notes.append(f"Band survey capture {csv_path.name} kept as evidence; not analysed after the interruption.")
+                            continue
                         r = core.SDRRange(**capture["range"])
-                        bins = [b for b in core.HackRFCollector.parse_sweep_csv(csv_path)
-                                if r.min_mhz * 1e6 <= b.hz < r.max_mhz * 1e6]
+                        bins = core.HackRFCollector.parse_sweep_csv(csv_path, r.min_mhz * 1e6, r.max_mhz * 1e6)
                         sweeps.append(core.HackRFCollector.summarize(r.label, r, bins, csv_path))
                     except (OSError, ValueError, KeyError, TypeError) as exc:
                         notes.append(f"Could not reconstruct {metadata.name}: {exc}")

@@ -22,9 +22,18 @@ Files declared for this work (additive edits only to shared files):
 - Found and fixed on the way: survey steps carry the whole run metrics, so the survey report's point table, the export's `comparison.csv` and visit comparisons would have shown Bluetooth names and addresses; they now say "Shown in the Wireless survey section" for those keys.
 - Library: three articles (56 in all; 91 discovery records). Guide `docs/wireless-survey.md`; protocol §13 WS-1…WS-10 (Sign-off is now §14; 86 steps); hardware-support rows.
 
-Verification: source gate 1,398 tests OK, 1 Windows-only skip (Linux container, 2026-12-23). Layout screenshots at 1280×720, 1366×768 and 1920×1080, 100% and 125%: no clipping. **Not qualified with real hardware** (no HackRF band survey or Bluetooth adapter run yet).
+Verification: source gate 1,406 tests OK after the review fixes, 1 Windows-only skip (Linux container, 2026-12-23). Layout screenshots at 1280×720, 1366×768 and 1920×1080, 100% and 125%: no clipping. **Not qualified with real hardware** (no HackRF band survey or Bluetooth adapter run yet).
 
-For Codex: `survey_report.report_value(key, value)` is the redaction point for any new metric whose value is a dict; use it in any new export of step metrics.
+Final whole-branch review (fresh reviewer, most capable model): verdict "with fixes". Fixed in one pass, each with a test that failed first:
+- `survey.json` in every survey export carried Bluetooth names and shortened addresses; it now carries "Shown in the Wireless survey section" for `ble_scan` and `band_survey`.
+- Recovering an interrupted run analysed band-survey captures (land mobile included) as SDR sweeps with peak frequencies; recovery now keeps them as evidence and does not analyse them.
+- The History run comparison printed device names and addresses; it now compares counts.
+- Map exports labelled calculated and estimated values "measured"; each value now carries its kind (`survey_metrics.metric_kind`).
+- Band-survey calls are now at most about 35 s and 1,000 sweeps, with 3× timeout headroom; captures are parsed only inside the swept range (`HackRFCollector.parse_sweep_csv(path, min_hz, max_hz)`), which keeps narrow-bin profiles small in memory.
+- CI run 51456354427 failed in the Windows installer test (Setup exit 5): the winrt licence-text file names took installed paths past 260 characters. Copied licence names now drop the `<package>.dist-info` prefix.
+Open for the owner: a survey export includes each point's run evidence ZIP unchanged, and that ZIP keeps Bluetooth names (decision 3). Deferred minors are listed in the ledger summary in the owner report.
+
+For Codex: `survey_report.redact_metrics(metrics)` (built on `report_value`) is the redaction point for step or run metrics in any export or comparison; use it for new ones.
 
 ## 2026-12-23 — Claude: radar sensors and serial instruments (branch `claude/sleepy-maxwell-cb546k`)
 
