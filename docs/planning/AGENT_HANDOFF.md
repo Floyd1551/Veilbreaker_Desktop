@@ -2,6 +2,15 @@
 
 Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest entries at the top. Record what was verified, not just what was changed. The project owner has final authority over scope, architecture and releases.
 
+## 2026-12-23 — Claude: offline reference depth and 1.0 tracking (branch `claude/sleepy-maxwell-cb546k`)
+
+- Owner request: "Increase the depth of the offline references and let's get back on track to 1.0."
+- Cell data (`6993b47`): the included cell reference holds only MCC 311 (145,127 cells), so serving cells under MCC 310, which AT&T and T-Mobile commonly use, show "not found". The release build now takes every `offline-input/<MCC>.csv` or `.csv.gz` with a `<MCC>.json` sidecar and merges them into one included reference. The manifest gains an additive `cell_inputs` list (file, MCC, SHA-256). A single export is imported exactly as before, and the install and verification path is unchanged. Tests: `tests/test_offline_cell_exports.py` (10). No new data was downloaded: OpenCellID exports need the owner's account token.
+- Field library (`ff47906`): nine October articles deepened with worked examples, field tables, limitations and sources. New articles: "Serving-cell matching and the cell reference", "Terrain path assessment and line of sight", "Evidence integrity and verification". Worked channel values come from `cell_channel_tools`. Tests check that the matching and terrain statuses named in the articles exist in the code. The library now has 49 articles, about 22,600 words. The allowed `reviewed` dates in `test_field_library.py` gain `2026-12-23`.
+- FEATURE_MATRIX: reference count corrected from 11 to 49 and discovery records from 40 to 78, computed with `build_registry()`. The cell-reference row notes the multi-export build.
+- New `docs/qualification/1.0-readiness-2026-12-23.md` maps the eight 1.0 completion items to evidence, remaining steps and owner. It does not tick any box.
+- Verified: full isolated gate, 1,181 tests, exit 0, 1 skip. `docs/planning/PROGRESS_CHECKLIST.md` was not edited.
+
 ## 2026-12-22 — Claude: real Windows output, third-party notices (branch `claude/sleepy-maxwell-cb546k`)
 
 - Ran `netsh wlan show networks mode=bssid`, `tracert` and `ping` on the owner's Windows 11 PC (read-only commands) and fed the output to the Wi-Fi and path-trace collectors. Both parsed correctly. Two copy defects were fixed:

@@ -4,6 +4,7 @@ Planned tests and their observed results for Veilbreaker Desktop releases. Histo
 
 - [1.0 field acceptance protocol](field-acceptance-protocol-1.0.md): the planned test, with 64 numbered steps.
 - [Field acceptance results template](field-acceptance-results-template.md): copy it for each run. `tests/test_qualification_docs.py` keeps its rows in step with the protocol.
+- [1.0 readiness, 2026-12-23](1.0-readiness-2026-12-23.md): the eight 1.0 items with evidence, remaining steps and who can close each.
 - [Source, artifact and version audit, 2026-12-22](source-artifact-version-audit-2026-12-22.md).
 - [Third-party licensing in the build, 2026-12-22](third-party-licensing-2026-12-22.md): what ships, how notices are generated, open owner items.
 - Results: [FA-2026-12-22-win11-upgrade](results/FA-2026-12-22-win11-upgrade.md), a partial run of the installation steps while upgrading the owner's install from 0.68.0rc1 to 0.77.0rc1. [FA-2026-12-22-win11-agent-cli](results/FA-2026-12-22-win11-agent-cli.md), command-line steps with the CI build of `884e041`: self-test, Nearby Wi-Fi, path trace, evidence verification and tamper detection.
