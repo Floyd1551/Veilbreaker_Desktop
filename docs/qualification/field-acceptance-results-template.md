@@ -156,6 +156,21 @@ Copy this file for each run and name the copy after the sheet ID (for example `F
 | RAD-11 | | | | |
 | RAD-12 | | | | |
 
+### 13. Wireless survey
+
+| ID | Result | Observed (what happened, with values and their labels) | Evidence file(s) | Issue |
+|---|---|---|---|---|
+| WS-1 | | | | |
+| WS-2 | | | | |
+| WS-3 | | | | |
+| WS-4 | | | | |
+| WS-5 | | | | |
+| WS-6 | | | | |
+| WS-7 | | | | |
+| WS-8 | | | | |
+| WS-9 | | | | |
+| WS-10 | | | | |
+
 ## Sign-off
 
 | Item | Value |
