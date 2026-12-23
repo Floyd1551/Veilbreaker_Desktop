@@ -124,6 +124,10 @@ class FieldAreaStoreTests(unittest.TestCase):
             self.store.save('Deleted area', BOUNDS, OPTIONS, area_id=first['area_id'], expected_revision=1)
         self.assertEqual(self.store.list(), [second])
 
+    def test_full_resolution_scan_option_is_saved(self):
+        saved = self.store.save('Full scan', BOUNDS, dict(OPTIONS, sample_grid='full'))
+        self.assertEqual(saved['options']['sample_grid'], 'full')
+
     def test_invalid_inputs_do_not_create_or_modify_store(self):
         invalid = [
             ('', BOUNDS, OPTIONS, None),
@@ -135,6 +139,7 @@ class FieldAreaStoreTests(unittest.TestCase):
             ('Wrong boolean', BOUNDS, dict(OPTIONS, verify_map=1), None),
             ('Wrong grid', BOUNDS, dict(OPTIONS, sample_grid=True), None),
             ('Unsupported grid', BOUNDS, dict(OPTIONS, sample_grid=51), None),
+            ('Unsupported scan name', BOUNDS, dict(OPTIONS, sample_grid='Full'), None),
             ('Extra option', BOUNDS, dict(OPTIONS, extra=False), None),
         ]
         for args in invalid:

@@ -34,8 +34,8 @@ def _options(value):
     if not isinstance(value, dict) or set(value) != OPTION_KEYS:
         raise ValueError('Area check options must include the sampling and three verification choices.')
     grid = value['sample_grid']
-    if grid is not None and (type(grid) is not int or grid not in (11, 21, 41)):
-        raise ValueError('Terrain sampling must be off or use an 11, 21 or 41 point grid.')
+    if grid is not None and grid != 'full' and (type(grid) is not int or grid not in (11, 21, 41)):
+        raise ValueError('Terrain sampling must be off, use an 11, 21 or 41 point grid, or scan at full resolution.')
     if any(type(value[key]) is not bool for key in OPTION_KEYS - {'sample_grid'}):
         raise ValueError('Area verification choices must be true or false.')
     return dict(value)

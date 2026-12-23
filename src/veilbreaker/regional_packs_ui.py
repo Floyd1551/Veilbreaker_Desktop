@@ -161,6 +161,9 @@ def _coverage_job(root, catalog_path, bounds, sample_grid, cancelled, progress, 
             row.get('kind') == 'terrain' and row.get('status') != 'verified' for row in integrity['packs']))
         if unsafe:
             report['terrain']['sample']=dict(status='skipped_integrity',note='Terrain sampling skipped because verification was incomplete or a terrain pack failed verification. Repair or remove affected packs and check again.')
+        elif sample_grid == 'full':
+            from .terrain_area_sample import scan_area
+            report['terrain']['sample']=scan_area(store,bounds,cancelled)
         else:
             from .terrain_area_sample import sample_area
             report['terrain']['sample']=sample_area(store,bounds,cancelled,grid_size=sample_grid)
@@ -233,12 +236,14 @@ class RegionalPacksDialog(JobDialog):
         self.coverage_options_toggle.toggled.connect(self.coverage_options_panel.setVisible)
         self.coverage_options_panel.hide()
         coverage_layout.addWidget(self.coverage_options_panel)
-        self.coverage_sample = QCheckBox('Also sample terrain')
-        self.coverage_sample.setToolTip('Optional sparse no-data check; it does not verify every raster cell or the file checksum.')
+        self.coverage_sample = QCheckBox('Also check terrain for no-data')
+        self.coverage_sample.setToolTip('Optional no-data check: a sparse grid preview, or a full-resolution scan of every pixel in the area. '
+                                        'Neither reverifies file checksums.')
         self.coverage_grid = QComboBox()
         self.coverage_grid.setAccessibleName('Terrain sample grid density')
         for size in (11,21,41):
             self.coverage_grid.addItem(f'{size} × {size} · {size*size} points',size)
+        self.coverage_grid.addItem('Every pixel · full resolution','full')
         self.coverage_grid.setEnabled(False)
         self.coverage_sample.toggled.connect(self.coverage_grid.setEnabled)
         sample_row=QHBoxLayout();sample_row.addWidget(self.coverage_sample);sample_row.addWidget(self.coverage_grid);options_layout.addLayout(sample_row)
@@ -459,7 +464,7 @@ class RegionalPacksDialog(JobDialog):
         labels = []
         if self.coverage_sample.isChecked():
             size = self.coverage_grid.currentData()
-            labels.append(f'{size} × {size} terrain sample')
+            labels.append('full-resolution terrain scan' if size == 'full' else f'{size} × {size} terrain sample')
         for control, name in ((self.coverage_verify, 'pack checksums'),
                               (self.coverage_verify_cell, 'cell checksum'),
                               (self.coverage_verify_map, 'map checksums')):
@@ -715,8 +720,13 @@ class RegionalPacksDialog(JobDialog):
                     lines.append(f"Grid: {sample['grid_size']} × {sample['grid_size']} · valid: {sample['valid']} · missing: {sample['missing']} (outside: {sample['outside']}; no-data: {sample['nodata']}).")
                     lines.append(f"Declared datum: {', '.join(sample['datums'])} · units: {', '.join(sample['units'])} · " + ('consistent declarations' if sample['compatible'] else 'mixed declarations; do not combine for a path assessment'))
                     if sample['examples']:lines.append('Example missing coordinates (longitude, latitude): '+str(sample['examples'][:3]))
+                elif sample['status'] == 'scanned':
+                    lines.append(f"Pixels read: {sample['pixels']:,} · valid: {sample['valid']:,} · no-data: {sample['nodata']:,} "
+                                 f"(filled by overlap: {sample['filled_by_overlap']:,}; not cross-checked: {sample['unchecked']:,}) · packs: {sample['pack_count']}.")
+                    lines.append(f"Declared datum: {', '.join(sample['datums'])} · units: {', '.join(sample['units'])} · " + ('consistent declarations' if sample['compatible'] else 'mixed declarations; do not combine for a path assessment'))
+                    if sample['examples']:lines.append('Example no-data coordinates (longitude, latitude): '+str(sample['examples'][:3]))
                 elif sample['status'] != 'skipped_integrity':
-                    lines.append('No overlapping available terrain packs were sampled.')
+                    lines.append('No overlapping available terrain packs were checked.')
         self.coverage_details.setPlainText('\n'.join(lines))
 
     @Slot()
@@ -941,6 +951,8 @@ class RegionalPacksDialog(JobDialog):
                 summary += f" · {item['gap_count']} extent gaps"
             if key == 'terrain' and (sample := item.get('sample')) and sample['status'] == 'sampled':
                 summary += f" · {sample['missing']}/{sample['total']} sampled missing"
+            if key == 'terrain' and (sample := item.get('sample')) and sample['status'] == 'scanned':
+                summary += f" · {sample['nodata']:,} no-data of {sample['pixels']:,} pixels"
             self.coverage_table.setItem(index, 0, QTableWidgetItem(title))
             self.coverage_table.setItem(index, 1, QTableWidgetItem(summary))
         if 'integrity' in coverage:

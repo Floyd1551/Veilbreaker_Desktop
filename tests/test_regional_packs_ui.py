@@ -307,6 +307,36 @@ class RegionalPacksUITests(unittest.TestCase):
             finally:
                 dialog.close()
 
+    def test_area_preview_full_resolution_scan_counts_every_pixel(self):
+        from tests.test_terrain_raster import make_dem, rasterio
+        if rasterio is None:
+            self.skipTest('terrain dependencies unavailable')
+        with tempfile.TemporaryDirectory() as folder:
+            config=AppConfig(data_dir=folder);source=Path(folder)/'dem.tif';make_dem(source,True)
+            RegionalPackStore(config.root/'regional-packs').install_local('terrain',source,
+                dict(name='Test',source='Fixture',license='Test',source_date='2026-10-29',vertical_datum='NAVD88',units='m'),lambda:False)
+            dialog=RegionalPacksDialog(None,config)
+            try:
+                dialog.coverage_bounds.setText('-97, 32.99, -96.99, 33')
+                dialog.coverage_sample.setChecked(True)
+                dialog.coverage_grid.setCurrentIndex(dialog.coverage_grid.findData('full'))
+                self.assertIn('full-resolution terrain scan',dialog.coverage_options_summary.text())
+                dialog.check_coverage()
+                deadline=time.monotonic()+10
+                while dialog.worker is not None and time.monotonic()<deadline:
+                    self.app.processEvents();time.sleep(.01)
+                self.assertIsNone(dialog.worker)
+                sample=dialog.coverage_result['terrain']['sample']
+                self.assertEqual((sample['status'],sample['pixels'],sample['nodata']),('scanned',10000,1000))
+                self.assertEqual(dialog.coverage_result['check_options']['sample_grid'],'full')
+                self.assertIn('1,000 no-data of 10,000 pixels',dialog.coverage_table.item(1,1).text())
+                dialog.coverage_table.selectRow(1)
+                details=dialog.coverage_details.toPlainText()
+                self.assertIn('Every terrain pixel',details)
+                self.assertIn('Pixels read: 10,000 · valid: 9,000 · no-data: 1,000',details)
+            finally:
+                dialog.close()
+
     def test_huntsville_preset_sets_search_area_without_claiming_coverage(self):
         with tempfile.TemporaryDirectory() as folder:
             dialog = RegionalPacksDialog(None, AppConfig(data_dir=folder))
