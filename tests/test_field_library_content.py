@@ -3,6 +3,8 @@ import unittest
 
 from veilbreaker.references import ARTICLES, by_slug
 
+ENVIRONMENT_ARTICLES = ('propagation-absorption-reflection-diffraction-and-scattering', 'multipath-and-fading',
+                        'body-foliage-and-moisture-losses')
 GUIDE_HEADINGS = ('Symptom', 'Checks', 'What it means', 'In Veilbreaker', 'Escalate')
 
 
@@ -43,8 +45,38 @@ class RFContentTests(ContentCase):
         for article in ARTICLES:
             if article.group == 'RF fundamentals' and article.slug not in (
                     'rf-power-and-decibels', 'propagation-fresnel-obstacles-and-materials',
-                    'rf-thermal-noise-and-receiver-noise-figure'):
+                    'rf-thermal-noise-and-receiver-noise-figure', *ENVIRONMENT_ARTICLES):
                 self.assertEqual(article.reviewed, '2026-12-21', article.slug)
+
+
+class EnvironmentalEffectReferenceTests(ContentCase):
+    """V1_FIELD_PLATFORM phase C: observe, measure, assumptions, next test, source and date."""
+
+    def test_each_article_follows_the_phase_c_structure(self):
+        for slug in ENVIRONMENT_ARTICLES:
+            article = by_slug(slug)
+            with self.subTest(slug=slug):
+                self.assertEqual((article.group, article.reviewed), ('RF fundamentals', '2026-12-23'))
+                body = article.body.casefold()
+                for part in ('what you can observe', 'what you can measure', 'next test', 'in veilbreaker',
+                             'limitations', 'sources'):
+                    self.assertIn(part, body)
+
+    def test_worked_values(self):
+        self.assert_fragments({
+            'propagation-absorption-reflection-diffraction-and-scattering': (
+                'λ / (8 sin ψ)', '30.8 cm', '9.0 cm', '3.7 cm', '6.9 + 20 log10', '11.7 dB', '15.5 dB', '18.9 dB',
+                '6.0 dB', 'ITU-R P.526', 'none is a universal penalty'),
+            'multipath-and-fading': ('21.4 cm', '6.2 cm', '2.6 cm', '17.1 m', '9.5%', '11 Hz', '70 Hz', '240 m', '1.4 km',
+                                     'about 36 samples'),
+            'body-foliage-and-moisture-losses': ('0.45 × f<sup>0.284</sup> × d', '1.33 × f<sup>0.284</sup> × d<sup>0.588</sup>',
+                                                 '5.8 dB', '9.9 dB', '17.0 dB', '230 MHz–95 GHz', 'facing away', 'Moisture'),
+        }, group='RF fundamentals')
+
+    def test_observation_workflow_is_referenced(self):
+        for slug in ENVIRONMENT_ARTICLES:
+            with self.subTest(slug=slug):
+                self.assertIn('observation', by_slug(slug).body)
 
 
 class CellularWifiContentTests(ContentCase):

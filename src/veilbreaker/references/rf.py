@@ -220,4 +220,87 @@ ARTICLES = (
 <p><b>Sources:</b> <a href="https://www.itu.int/rec/R-REC-P.372/en">ITU-R P.372, radio noise</a>; <a href="https://hackrf.readthedocs.io/en/latest/">Great Scott Gadgets, HackRF documentation</a>; <a href="https://www.keysight.com/us/en/assets/7018-06808/application-notes/5952-8255.pdf">Keysight application note 57-2, noise figure</a>.</p>''',
             related_tools=('noise', 'receiver_sensitivity'),
             keywords=('interference', 'noise', 'noise floor', 'SINR', 'spectrum', 'SDR', 'HackRF', 'desense', 'overload', 'intermodulation', 'raised floor', 'baseline')),
+    Article('propagation-absorption-reflection-diffraction-and-scattering', 'Propagation: absorption, reflection, diffraction and scattering', GROUP, '2026-12-23', '''<h2>Propagation: absorption, reflection, diffraction and scattering</h2>
+<p><b>Reviewed 2026-12-23.</b> The four ways an object changes a radio path, what each looks like in the field, and how to test which one is at work.</p>
+<table border="1" cellpadding="6"><tr><th>Mechanism</th><th>What happens</th><th>Frequency dependence</th></tr>
+<tr><td><b>Absorption</b> (penetration loss)</td><td>Energy entering a material is turned into heat. Water, wet concrete and the human body are lossy; dry wood and plasterboard are much less so.</td><td>For most building materials, loss rises with frequency. Low-emissivity coated glass and foil-backed insulation block strongly across cellular bands.</td></tr>
+<tr><td><b>Reflection</b></td><td>A smooth surface large compared with the wavelength returns a mirror-like copy of the wave. Metal reflects almost all of it; concrete and glass reflect part and pass part.</td><td>A surface is smooth when its bumps are under λ / (8 sin ψ), ψ being the grazing angle (Rayleigh criterion).</td></tr>
+<tr><td><b>Diffraction</b></td><td>The wave bends around edges, so a receiver behind a roofline, pillar or hilltop still gets a weakened signal.</td><td>Loss behind an edge rises with frequency: shadows are deeper at 5.8 GHz than at 700 MHz.</td></tr>
+<tr><td><b>Scattering</b></td><td>Rough surfaces and objects near the wavelength in size (foliage, railings, cable trays) spread energy in many directions.</td><td>The same object can be a reflector at one frequency and a scatterer at another.</td></tr></table>
+<h3>Worked examples</h3>
+<p><b>Rayleigh smoothness at a 10° grazing angle:</b> surface roughness below <b>30.8 cm</b> at 700 MHz, <b>9.0 cm</b> at 2.4 GHz and <b>3.7 cm</b> at 5.8 GHz counts as smooth. A ribbed metal façade can therefore mirror a 700 MHz signal yet scatter a 5.8 GHz one.</p>
+<p><b>Single knife edge (ITU-R P.526):</b> v = h × √((2 / λ) × (1/d1 + 1/d2)), and for v &gt; −0.78 the loss J(v) = 6.9 + 20 log10(√((v − 0.1)² + 1) + v − 0.1) dB. For an edge midway along a 1 km path (d1 = d2 = 500 m):</p>
+<table border="1" cellpadding="6"><tr><th>Edge height above the direct line</th><th>700 MHz</th><th>2.4 GHz</th><th>5.8 GHz</th></tr>
+<tr><td>+5 m (blocking)</td><td>v 0.68, <b>11.7 dB</b></td><td>v 1.27, <b>15.5 dB</b></td><td>v 1.97, <b>18.9 dB</b></td></tr>
+<tr><td>0 m (grazing)</td><td><b>6.0 dB</b></td><td><b>6.0 dB</b></td><td><b>6.0 dB</b></td></tr>
+<tr><td>−5 m (clear by 5 m)</td><td>0.6 dB</td><td>0 dB</td><td>0 dB</td></tr></table>
+<p>The ideal knife edge is a lower bound: a rounded hilltop or a thick building loses more. Check wavelengths with the <a href="veilbreaker://tool/wavelength">wavelength calculator</a> and path clearance with the <a href="veilbreaker://tool/fresnel">Fresnel zone</a> calculator.</p>
+<h3>What you can observe</h3>
+<ul><li>The feature, its material, size, thickness, orientation to the point and whether it is wet.</li>
+<li>Whether the receiver is in its shadow, beside it, or between it and the source.</li>
+<li>Large smooth surfaces (metal, glass, water) that could act as mirrors.</li></ul>
+<h3>What you can measure</h3>
+<ul><li>Received level and quality (RSRP/RSRQ/SINR, Wi-Fi RSSI) at points on both sides of the feature.</li>
+<li>Whether the serving cell, access point or arrival direction changes behind it.</li></ul>
+<h3>Assumptions to state</h3>
+<p>Same device, band, antenna orientation, grip and height at each point; the source and its load unchanged; no other feature added to the path between readings.</p>
+<h3>Practical next test</h3>
+<p>Take a set of readings in the shadow, beside the feature and in clear view, a short walk apart, then repeat in reverse order. A smooth rise as you step out of the shadow points to diffraction around an edge. A level that jumps between nearby spots points to reflection and multipath (see <a href="veilbreaker://reference/multipath-and-fading">multipath and fading</a>). A drop that stays the same on every reading taken through the material points to penetration loss.</p>
+<h3>In Veilbreaker</h3>
+<p>In <b>Surveys</b>, add an operator observation at the point: type, material, and the optional dimensions, thickness, orientation and moisture, each marked unknown, estimated or known. Reports keep these separate from measured values. Veilbreaker does not assign a loss to a material or decide which mechanism caused a change.</p>
+<p><b>Limitations:</b> The knife-edge formula is an idealised single edge; multiple edges, rounded obstacles, ground reflection and 3D building shapes are not modelled, and Veilbreaker does not ray-trace. Material losses depend on frequency, composition, thickness, moisture and angle: published values vary widely and none is a universal penalty.</p>
+<p><b>Sources:</b> <a href="https://www.itu.int/rec/R-REC-P.526/en">ITU-R P.526, propagation by diffraction</a>; <a href="https://www.itu.int/rec/R-REC-P.2040/en">ITU-R P.2040, effects of building materials and structures</a>; <a href="https://www.itu.int/rec/R-REC-P.2109/en">ITU-R P.2109, building entry loss</a>.</p>''',
+            related_tools=('wavelength', 'fresnel', 'fspl'),
+            keywords=('absorption', 'penetration', 'reflection', 'diffraction', 'scattering', 'knife edge', 'Rayleigh criterion', 'shadow', 'material', 'pillar', 'coated glass', 'frequency dependence')),
+    Article('multipath-and-fading', 'Multipath and fading', GROUP, '2026-12-23', '''<h2>Multipath and fading</h2>
+<p><b>Reviewed 2026-12-23.</b> Why signal level changes over a few centimetres, how to average it out, and what fading means for a survey reading.</p>
+<p>When copies of a signal arrive by different paths, they add or cancel depending on their relative phase. Moving the receiver half a wavelength changes the phase of each path enough to move from a peak to a null. This <b>small-scale (fast) fading</b> sits on top of the slower changes caused by distance and shadowing.</p>
+<h3>How fast and how deep</h3>
+<table border="1" cellpadding="6"><tr><th>Frequency</th><th>λ / 2 (peak to null spacing)</th><th>40 λ averaging run</th></tr>
+<tr><td>700 MHz</td><td>21.4 cm</td><td>17.1 m</td></tr>
+<tr><td>2.4 GHz</td><td>6.2 cm</td><td>5.0 m</td></tr>
+<tr><td>5.8 GHz</td><td>2.6 cm</td><td>2.1 m</td></tr></table>
+<p>With many paths and no dominant one (<b>Rayleigh fading</b>), received power is exponentially distributed: it is at least <b>10 dB</b> below its local mean about <b>9.5%</b> of the time or space, 20 dB below about 1.0%, and 30 dB below about 0.1%. A strong direct path (Rician fading) makes deep fades rarer.</p>
+<p>Motion turns spatial fading into time fading at the Doppler rate v / λ: about <b>11 Hz</b> walking (1.4 m/s) at 2.4 GHz and about <b>70 Hz</b> at 30 m/s at 700 MHz.</p>
+<p>Delayed copies also spread a symbol in time. OFDM tolerates this up to its guard interval: the 0.8 µs Wi-Fi guard interval covers a path difference of about <b>240 m</b>, and the LTE normal cyclic prefix (about 4.7 µs) about <b>1.4 km</b>. Longer echoes cause interference that shows as poor quality at a good level.</p>
+<h3>What you can observe</h3>
+<p>Large smooth reflectors (metal walls, glass, water, vehicles), long corridors, and people or traffic moving near the receiver.</p>
+<h3>What you can measure</h3>
+<ul><li>The spread of readings at one point: a few dB between repeats is normal fading, not a fault.</li>
+<li>Level against quality: good RSRP with poor RSRQ or SINR, or good Wi-Fi RSSI with a low data rate, can mean interference or echoes, not weak signal.</li></ul>
+<h3>Assumptions to state</h3>
+<p>One reading is one sample of a fading signal. Comparing two points means comparing local means taken the same way with the same device, height and orientation.</p>
+<h3>Practical next test</h3>
+<p>Instead of one reading, take several while moving the device slowly along a short line or a small circle around the point, then compare means. Lee (1985) found about 36 samples over 20–40 wavelengths enough for a local mean within about 1 dB; later NTIA analysis argues for a longer window. If the mean differs between two points by less than the spread at each, the points are not distinguishable.</p>
+<h3>In Veilbreaker</h3>
+<p>Survey reports show descriptive statistics for complete tests and warn that they do not establish comparability. Repeat a test at a point to see its spread before attributing a difference to a feature. Record moving people, vehicles or reflectors as an operator observation.</p>
+<p><b>Limitations:</b> Rayleigh and Rician figures are statistical models; real environments mix both and change with time. Veilbreaker does not measure delay spread, Doppler or fading statistics, and its readings are subject to the device's own averaging.</p>
+<p><b>Sources:</b> W. C. Y. Lee, "Estimate of local average power of a mobile radio signal", IEEE Transactions on Vehicular Technology, 1985; <a href="https://its.ntia.gov/publications/details?pub=4485">NTIA ITS, local mean value analysis (2024)</a>; <a href="https://www.itu.int/rec/R-REC-P.1406/en">ITU-R P.1406, mobile propagation</a>.</p>''',
+            related_tools=('wavelength', 'fspl', 'link_budget'),
+            keywords=('multipath', 'fading', 'Rayleigh', 'Rician', 'Doppler', 'delay spread', 'guard interval', 'cyclic prefix', 'local mean', 'averaging', 'null', 'reflection')),
+    Article('body-foliage-and-moisture-losses', 'Body, foliage and moisture losses', GROUP, '2026-12-23', '''<h2>Body, foliage and moisture losses</h2>
+<p><b>Reviewed 2026-12-23.</b> Three variable losses that change between readings, and how to keep them from being mistaken for a coverage difference.</p>
+<h3>The operator's body</h3>
+<p>The body is mostly water and absorbs strongly at cellular and Wi-Fi frequencies. Standing between the phone and the source, or covering the antenna area with a hand, can move a reading by as much as a wall would. The amount depends on frequency, grip, posture and the phone's antenna placement, so no fixed figure applies. Simulation models such as the 3GPP TR 38.901 blockage model treat it as a scenario, not a constant.</p>
+<p><b>Next test:</b> at one point, take readings facing the source and facing away, then with a different grip. The difference is your body and hand effect for that device, band and place. Keep the grip and orientation fixed for the rest of the survey and note them.</p>
+<h3>Foliage</h3>
+<p>Leaves and branches absorb and scatter. Loss rises with the depth of foliage, with frequency, and when leaves are wet; deciduous trees in leaf lose more than bare ones. One empirical model, Weissberger's modified exponential decay (dense, dry, in-leaf trees, 230 MHz–95 GHz), adds to free-space loss:</p>
+<p>L (dB) = 0.45 × f<sup>0.284</sup> × d for d ≤ 14 m, and 1.33 × f<sup>0.284</sup> × d<sup>0.588</sup> for 14 m &lt; d ≤ 400 m, with f in GHz and d the foliage depth in metres.</p>
+<p>At 2.4 GHz this gives about <b>5.8 dB</b> for 10 m of trees, <b>9.9 dB</b> for 20 m and <b>17.0 dB</b> for 50 m. Measured losses in real stands differ from the model by many dB; use it to judge whether foliage could matter, not to correct a reading.</p>
+<p><b>Next test:</b> compare readings with a tree line in and out of the path, ideally in the same season. Record the species type, depth, whether in leaf, and whether wet.</p>
+<h3>Moisture</h3>
+<p>Water raises the loss of walls, roofs, soil, wood and foliage. A masonry wall after rain, a wet roof or a flooded lawn can change readings between visits with nothing else different. Rain on its own matters mainly on long links above about 10 GHz.</p>
+<p><b>Next test:</b> when comparing a site over days, note the weather and whether surfaces were wet, and repeat a reference point each visit to show how much the whole site moved.</p>
+<h3>What you can observe</h3>
+<p>Grip, body position, foliage type, depth and leaf state, and wet or dry surfaces.</p>
+<h3>What you can measure</h3>
+<p>Readings with each factor present and absent, at the same point and close together in time.</p>
+<h3>Assumptions to state</h3>
+<p>The source, device, band and height are unchanged between the readings being compared.</p>
+<h3>In Veilbreaker</h3>
+<p>Record body position or grip in the point notes, and foliage or wet surfaces as an observation with the <b>Moisture</b> detail marked unknown, estimated or known. Use the <b>Foliage</b> or <b>Weather</b> observation types. The reports keep these as operator statements, separate from measurements.</p>
+<p><b>Limitations:</b> Body, foliage and moisture effects vary widely between devices, sites and seasons. The foliage model is empirical, covers dense trees only and is not applied to any Veilbreaker result. Veilbreaker does not estimate these losses.</p>
+<p><b>Sources:</b> <a href="https://apps.dtic.mil/sti/pdfs/ADA118343.pdf">M. A. Weissberger, "An initial critical summary of models for predicting the attenuation of radio waves by trees", ECAC, 1982</a>; <a href="https://www.itu.int/rec/R-REC-P.833/en">ITU-R P.833, attenuation in vegetation</a>; <a href="https://www.3gpp.org/dynareport/38901.htm">3GPP TR 38.901, channel model including blockage</a>; <a href="https://www.itu.int/rec/R-REC-P.2040/en">ITU-R P.2040, building materials</a>.</p>''',
+            related_tools=('fspl', 'link_budget', 'wavelength'),
+            keywords=('body loss', 'hand grip', 'blockage', 'foliage', 'trees', 'vegetation', 'Weissberger', 'moisture', 'wet', 'rain', 'season', 'weather')),
 )
