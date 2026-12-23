@@ -53,7 +53,9 @@ def _reference_category(title):
 def build_registry(extra=()):
     records = [ToolRecord('calculator:' + tool.key, tool.title,
                           'Networking' if tool.key in ('mtu_mss', 'tcp_bdp', 'serialization_delay', 'tcp_window_rate', 'latency_budget') else
-                          'Fiber & Power' if tool.key in ('fiber_budget', 'poe_budget', 'battery_runtime') else 'RF', 'calculator', tool.purpose,
+                          'Fiber & Power' if tool.key in ('fiber_budget', 'poe_budget', 'battery_runtime') else
+                          'Satellite & GNSS' if tool.key in ('distance_bearing', 'coordinates', 'dms_to_decimal') else 'RF',
+                          'calculator', tool.purpose,
                           tuple(field.label for field in tool.fields) + (tool.method, tool.limitations), tool.key)
                for tool in TOOLS]
     records.append(ToolRecord('inspector:subnet', 'IPv4 / IPv6 subnet inspector', 'Networking', 'inspector',

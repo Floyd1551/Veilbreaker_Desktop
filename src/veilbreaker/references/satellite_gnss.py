@@ -122,6 +122,6 @@ ARTICLES = (
 </ul>
 <p><b>Limitations:</b> Veilbreaker does not compute HDOP or verify accuracy against a known point. Receiver accuracy estimates are not guarantees. Veilbreaker's GPS support through gpsd has not yet been qualified in the field. Floor-plan points are not GNSS fixes.</p>
 <p><b>Sources:</b> <a href="https://www.gps.gov/technical/icwg/">IS-GPS-200 interface specification (GPS.gov)</a>; <a href="https://www.gps.gov/systems/gps/performance/accuracy/">GPS.gov, GPS accuracy</a>; <a href="https://gpsd.gitlab.io/gpsd/gpsd_json.html">gpsd JSON protocol (TPV mode, error estimates)</a>; <a href="https://developer.android.com/reference/android/location/Location">Android Location (accuracy definition)</a>.</p>''',
-            related_tools=('noise',),
+            related_tools=('noise', 'coordinates', 'dms_to_decimal', 'distance_bearing'),
             keywords=('GNSS', 'GPS', 'L1', '1575.42', 'HDOP', 'DOP', 'multipath', 'fix', '3D fix', 'gpsd', 'accuracy', 'location')),
 )

@@ -16,8 +16,8 @@ class ToolRegistryTests(unittest.TestCase):
     def test_registry_has_unique_stable_routes_for_existing_content(self):
         ids = [record.record_id for record in self.records]
         self.assertEqual(len(ids), len(set(ids)))
-        self.assertEqual(len(tool_ids(self.records)), 29)
-        self.assertEqual(len(self.records), 29 + len(ARTICLES))
+        self.assertEqual(len(tool_ids(self.records)), 33)
+        self.assertEqual(len(self.records), 33 + len(ARTICLES))
         self.assertEqual(set(record.kind for record in self.records), {'calculator', 'inspector', 'planner', 'reference'})
         self.assertIn('calculator:fspl', ids)
         self.assertIn('inspector:subnet', ids)
