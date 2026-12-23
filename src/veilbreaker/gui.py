@@ -126,7 +126,7 @@ WORKSPACES = ("Overview", "Investigate", "Evidence", "Surveys", "Configuration",
 # Configuration sections, grouped. Navigate by name with MainWindow.show_configuration.
 CONFIGURATION_GROUPS = (
     ("Connections", ("Network", "Cellular", "Starlink", "HackRF", "Instruments")),
-    ("Receiver", ("RF receiver",)),
+    ("Receiver", ("RF receiver", "Wireless survey")),
     ("Field readiness", ("Readiness", "Offline data")),
 )
 # Investigate result sections, grouped. Navigate by name with MainWindow.show_result.
@@ -134,6 +134,7 @@ RESULT_GROUPS = (
     ("Assessment", ("Summary", "Hypotheses", "Findings", "Next tests")),
     ("Measurements", ("Metrics", "Collection", "Collection notes", "Nearby Wi-Fi", "Path trace")),
     ("Radio and location", ("Spectrum", "SDR report", "Cellular", "Location")),
+    ("Wireless survey", ("Band activity", "Nearby Bluetooth")),
     ("Instruments", ("Radar and instruments",)),
 )
 
@@ -508,6 +509,8 @@ class MainWindow(QMainWindow):
             ("throughput", "Throughput", "Generate traffic to the configured iperf3 server."),
             ("wifi_scan", "Nearby Wi-Fi", "Read the operating system's list of nearby Wi-Fi networks. Receive-only."),
             ("path_trace", "Path trace", "Trace the route to the ping target and measure loss and latency at each hop. Sends bounded probes."),
+            ("band_survey", "Band survey", "Receive-only HackRF sweeps of the selected band profiles."),
+            ("ble_scan", "Nearby Bluetooth", "Passive listening; nothing is sent."),
         ]:
             check = QCheckBox(title)
             check.setToolTip(tip)
@@ -522,7 +525,8 @@ class MainWindow(QMainWindow):
             card_icon = QLabel()
             card_icon.setObjectName('collectorIcon')
             card_icon.setAccessibleName(title + ' collector icon')
-            card_icon.setPixmap(ui_icon({'active': 'network', 'guided': 'guided', 'wifi_scan': 'wifi', 'path_trace': 'network'}.get(key, key)).pixmap(22, 22))
+            card_icon.setPixmap(ui_icon({'active': 'network', 'guided': 'guided', 'wifi_scan': 'wifi', 'path_trace': 'network',
+                                   'band_survey': 'sdr', 'ble_scan': 'wifi'}.get(key, key)).pixmap(22, 22))
             card_header.addWidget(card_icon)
             card_header.addWidget(check, 1)
             card_layout.addLayout(card_header)
@@ -757,7 +761,11 @@ class MainWindow(QMainWindow):
         from .instruments_ui import InstrumentsPanel
         self.instruments_panel = InstrumentsPanel(self.config)
         self.instruments_panel.configure_requested.connect(lambda: self.show_configuration("Instruments"))
-        panels = {"Radar and instruments": self.instruments_panel, "Nearby Wi-Fi": self.wifi_scan_panel, "Path trace": self.path_trace_panel, "Summary": self.summary, "Hypotheses": self.hypotheses, "Findings": self.findings,
+        from .wireless_survey_ui import BandActivityPanel, BluetoothPanel
+        self.band_activity_panel = BandActivityPanel()
+        self.bluetooth_panel = BluetoothPanel()
+        panels = {"Band activity": self.band_activity_panel, "Nearby Bluetooth": self.bluetooth_panel,
+                  "Radar and instruments": self.instruments_panel, "Nearby Wi-Fi": self.wifi_scan_panel, "Path trace": self.path_trace_panel, "Summary": self.summary, "Hypotheses": self.hypotheses, "Findings": self.findings,
                   "Next tests": followup_panel, "Metrics": metrics_panel, "Collection": self.collection_table,
                   "Collection notes": self.notes, "Spectrum": spectrum_panel, "SDR report": sdr_panel,
                   "Cellular": self.cellular_report_view, "Location": self.location_report_view}
@@ -833,6 +841,11 @@ class MainWindow(QMainWindow):
         receiver_layout.addLayout(preset_form)
         receiver_layout.addWidget(label("Smaller bins resolve finer frequency detail and produce more data. Record antenna and placement changes when comparing captures. These controls apply to Capture selected preset; diagnostic SDR sweeps use Settings.", "muted"))
         self.configuration_tabs.addTab(receiver, "RF receiver")
+        from .wireless_survey_ui import WirelessSurveySettings
+        self.wireless_settings = WirelessSurveySettings()
+        self.wireless_settings.load(self.config)
+        self.wireless_settings.save_button.clicked.connect(self.save_wireless_settings)
+        self.configuration_tabs.addTab(self.wireless_settings, "Wireless survey")
         self.configuration_tabs.add_group(CONFIGURATION_GROUPS[2][0])
         readiness = QWidget()
         readiness_layout = QVBoxLayout(readiness)
@@ -1028,6 +1041,8 @@ class MainWindow(QMainWindow):
             'throughput': {'iperf3', 'Throughput server'},
             'wifi_scan': {'netsh', 'nmcli', 'Wi-Fi scan'},
             'path_trace': {'tracert', 'traceroute', 'ping', 'Trace target'},
+            'band_survey': {'hackrf_info', 'hackrf_sweep', 'Band profiles', 'HackRF connection'},
+            'ble_scan': {'Bluetooth library', 'Bluetooth adapter'},
         }
         for key in snapshot.get('selected', []):
             if key not in self.collector_badges:
@@ -1084,7 +1099,9 @@ class MainWindow(QMainWindow):
         if active:
             parts.append(f"ping {self.config.public_ping_target} and DNS {self.config.dns_test_host}")
         for key, title in (("cellular", "read-only modem telemetry"), ("starlink", "Starlink telemetry"), ("sdr", "receive-only SDR sweep"),
-                           ("wifi_scan", "nearby Wi-Fi scan (receive-only)")):
+                           ("wifi_scan", "nearby Wi-Fi scan (receive-only)"),
+                           ("band_survey", "band survey (receive-only, " + self.config.wireless.duration + ")"),
+                           ("ble_scan", f"passive Bluetooth scan ({self.config.wireless.ble_seconds} s)")):
             if self.flags[key].isChecked():
                 parts.append(title)
         if self.flags["throughput"].isChecked():
@@ -1423,7 +1440,8 @@ class MainWindow(QMainWindow):
         fill(self.collection_table, [[source_label(r["source"]), "Required" if r["required"] else "Optional", status_label(r["status"]),
                                      r["duration_s"], "\n".join(r.get("missing_measurements", [])) or "None recorded", "\n".join(readable_text(note) for note in r["notes"])]
                                     for r in collection.get("collectors", [])])
-        shown_in = {'wifi_scan': 'Nearby Wi-Fi', 'path_trace': 'Path trace'}
+        shown_in = {'wifi_scan': 'Nearby Wi-Fi', 'path_trace': 'Path trace', 'band_survey': 'Band activity',
+                    'ble_scan': 'Nearby Bluetooth'}
         fill(self.metrics, [[k, f'Shown in the {shown_in[k]} section' if k in shown_in and isinstance(v, dict)
                              else json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else v,
                              " → ".join(source_label(source) for source in sources.get(k, [])) or "Not recorded"] for k, v in sorted(payload["metrics"].items())])
@@ -1435,6 +1453,9 @@ class MainWindow(QMainWindow):
         self.notes.setPlainText("\n".join(readable_text(note) for note in payload.get("notes", [])) or "No collection notes recorded.")
         self.wifi_scan_panel.show_scan(payload["metrics"].get("wifi_scan"))
         self.path_trace_panel.show_trace(payload["metrics"].get("path_trace"))
+        run_folder = payload.get("artifact_dir") or (self.config.artifacts_dir / payload["run_id"] if payload.get("run_id") else None)
+        self.band_activity_panel.show_survey(payload["metrics"].get("band_survey"), run_folder)
+        self.bluetooth_panel.show_scan(payload["metrics"].get("ble_scan"))
         self.export_button.setEnabled(bool(payload.get("evidence_zip")))
         self.view_report_button.setEnabled(bool(payload.get("evidence_zip") or payload.get("artifact_dir")))
         self.map_button.setEnabled(bool(payload.get("run_id")))
@@ -1957,6 +1978,8 @@ class MainWindow(QMainWindow):
         self.throughput_port.setValue(self.config.iperf3_port)
         self.hardware_settings.sync(self.config)
         self.instrument_settings.sync(self.config)
+        if hasattr(self, "wireless_settings"):
+            self.wireless_settings.load(self.config)
         self.config_editor.setPlainText(json.dumps(self.config.to_dict(), indent=2))
         self.connection_snapshot = self.connection_values()
         set_path(self.settings_location, core.default_config_path())
@@ -1993,6 +2016,22 @@ class MainWindow(QMainWindow):
             cfg = apply_hardware_settings(cfg.to_dict(), self.hardware_settings.values())
             cfg = apply_instrument_settings(cfg.to_dict(), self.instrument_settings.values())
             self.persist_settings(cfg, update_context=False)
+        except (OSError, ValueError, TypeError) as exc:
+            self.error(f"Settings were not saved: {exc}")
+
+    def save_wireless_settings(self):
+        try:
+            raw = json.loads(self.config_editor.toPlainText())
+            if raw != self.config.to_dict():
+                raise ValueError("Save or reload your advanced JSON edits before saving wireless survey settings")
+            if self.connection_values() != self.connection_snapshot:
+                raise ValueError("Save or reload your connection edits before saving wireless survey settings")
+            values = self.wireless_settings.values()
+            if not values["profiles"]:
+                raise ValueError("Tick at least one band profile")
+            raw["wireless"] = values
+            self.persist_settings(core.AppConfig.from_dict(raw), update_context=False)
+            self.wireless_settings.feedback.setText("Wireless survey settings saved. They apply to the next run.")
         except (OSError, ValueError, TypeError) as exc:
             self.error(f"Settings were not saved: {exc}")
 

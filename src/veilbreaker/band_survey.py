@@ -208,6 +208,6 @@ class BandSurveyCollector:
                          'nothing transmits there: antenna, gain, sweep length and position all limit what a sweep sees.']
         metrics['band_survey'] = {'schema': 1, 'duration': duration, 'threshold_db': self.wireless.threshold_db,
                                   'floor_percentile': FLOOR_PERCENTILE, 'level_unit': LEVEL_UNIT,
-                                  'position_used': self.position is not None and self.reference is not None,
+                                  'noaa_reference': self.reference is not None, 'position_known': self.position is not None,
                                   'profiles': profiles, 'notes': summary_notes + notes}
         return metrics, notes
