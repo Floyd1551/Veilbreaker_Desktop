@@ -73,6 +73,11 @@ class PanelTestBase(unittest.TestCase):
         self.addCleanup(panel.shutdown)
         return panel
 
+    def drain_events(self):
+        from PySide6.QtCore import QCoreApplication, QEvent
+        QCoreApplication.processEvents()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
     def drain_until(self, panel, condition, timeout=3.0):
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
@@ -223,6 +228,8 @@ class InstrumentsPanelTests(PanelTestBase):
         self.assertIsInstance(finalize, QPushButton)
         self.assertEqual(finalize.text(), 'Finalize')
         finalize.click()
+        self.assertEqual(panel.captures_table.item(0, 4).text(), 'partial')  # runs after the click handler returns
+        self.drain_events()
         self.assertEqual([panel.captures_table.item(r, 4).text() for r in range(panel.captures_table.rowCount())], ['interrupted'])
 
     def test_reload_keeps_session_when_instruments_unchanged(self):
