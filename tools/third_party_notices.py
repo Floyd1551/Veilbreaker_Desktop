@@ -5,13 +5,16 @@ dependency closure of veilbreaker-desktop[desktop,terrain]; the native libraries
 from the wheels' vendored ``*.libs`` folders. A library this module cannot identify
 stops the build, so a dependency upgrade cannot ship an unlisted component.
 """
+import hashlib
 import importlib.metadata as md
+import json
 import re
 import shutil
 import sys
 from pathlib import Path
 
 TEXTS = Path(__file__).parent / 'third_party'
+NATIVE = TEXTS / 'native'  # refreshed by fetch_native_licenses.py; never downloaded at build time
 ROOT_DISTRIBUTION = 'veilbreaker-desktop'
 EXTRAS = ('desktop', 'terrain')
 FREEZER = 'PyInstaller'  # its bootloader is part of every executable
@@ -59,6 +62,20 @@ COMPONENTS = {
     'XZ Utils (liblzma)': ('0BSD', 'https://tukaani.org/xz/'),
     'zlib': ('Zlib', 'https://zlib.net'),
     'Zstandard': ('BSD-3-Clause OR GPL-2.0-only', 'https://facebook.github.io/zstd/'),
+}
+
+# Components whose licence text a bundled package already ships: (package, file name suffix in its copied licences).
+TEXT_IN_PACKAGE = {
+    'GDAL': ('rasterio', 'gdal_data_LICENSE.TXT'),
+    'PROJ': ('pyproj', 'LICENSE_proj'),
+    'OpenBLAS': ('numpy', 'LICENSE.txt'),
+}
+# Components distributed under terms published by their owner rather than a licence file.
+LINKED_TERMS = {'Microsoft Visual C++ runtime': 'https://visualstudio.microsoft.com/license-terms/'}
+# Statements the licence requires in the documentation of a binary distribution.
+STATEMENTS = {
+    'IJG libjpeg': 'This software is based in part on the work of the Independent JPEG Group.',
+    'libjpeg-turbo': 'This software is based in part on the work of the Independent JPEG Group.',
 }
 
 # Library stem (file name without "lib", hash and extension, lower case) -> component.
@@ -148,6 +165,21 @@ def _python_license():
     raise FileNotFoundError(f'Python LICENSE.txt not found under {base}')
 
 
+def native_manifest():
+    return json.loads((NATIVE / 'manifest.json').read_text(encoding='utf-8'))
+
+
+def _native_text(component, manifest):
+    entry = manifest.get(component)
+    if entry is None:
+        raise ValueError(f'No licence text for bundled component {component}; run tools/fetch_native_licenses.py')
+    source = NATIVE / entry['file']
+    digest = hashlib.sha256(source.read_bytes().replace(b'\r\n', b'\n')).hexdigest()
+    if digest != entry['sha256']:
+        raise ValueError(f'Licence text checksum mismatch for {component}: {source.name}')
+    return source
+
+
 def _copy(source, destination):
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, destination)
@@ -201,10 +233,25 @@ def write_notices(bundle, distributions=None, libraries=None):
     used = {}
     for path in libraries:
         used.setdefault(identify(path.name), []).append(path.name)
+    manifest = native_manifest()
     for component in sorted(used, key=str.lower):
         declared, home = COMPONENTS[component]
         lines.append(f'{component} - {declared} - {home}')
         lines.append('  files: ' + ', '.join(sorted(used[component], key=str.lower)))
+        if component in TEXT_IN_PACKAGE:
+            package, suffix = TEXT_IN_PACKAGE[component]
+            folder = licenses / package
+            if not folder.is_dir() or not any(path.name.endswith(suffix) for path in folder.iterdir()):
+                raise ValueError(f'Licence text for {component} missing from third-party-licenses/{package}/')
+            lines.append(f'  licence text: third-party-licenses/{package}/ (*{suffix})')
+        elif component in LINKED_TERMS:
+            lines.append(f'  terms: {LINKED_TERMS[component]}')
+        else:
+            source = _native_text(component, manifest)
+            _copy(source, licenses / 'native' / source.name)
+            lines.append(f'  licence text: third-party-licenses/native/{source.name}')
+        if component in STATEMENTS:
+            lines.append('  ' + STATEMENTS[component])
 
     lines += ['', 'Map display assets', '------------------',
               'MapLibre GL JS, PMTiles and Protomaps basemaps (BSD-3-Clause) and Noto Sans (OFL-1.1):',

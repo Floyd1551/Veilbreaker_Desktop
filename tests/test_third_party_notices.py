@@ -4,6 +4,7 @@ import importlib.metadata as md
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1] / 'tools'))
@@ -87,6 +88,67 @@ class ThirdPartyNoticeTests(unittest.TestCase):
             self.assertIn('PYTHON SOFTWARE FOUNDATION LICENSE', (licenses / 'python' / 'LICENSE.txt').read_text(encoding='utf-8'))
             self.assertTrue(any((licenses / 'certifi').iterdir()))
             self.assertTrue((licenses / 'PyInstaller').is_dir() or 'PyInstaller' not in {d.metadata['Name'] for d in md.distributions()})
+
+
+class NativeLicenceTextTests(unittest.TestCase):
+    """Licensing item 1: every vendored native component ships its licence text."""
+
+    def test_every_component_has_a_text_or_a_recorded_alternative(self):
+        manifest = notices.native_manifest()
+        for component in notices.COMPONENTS:
+            with self.subTest(component=component):
+                if component in notices.TEXT_IN_PACKAGE:
+                    self.assertNotIn(component, manifest)
+                elif component in notices.LINKED_TERMS:
+                    self.assertTrue(notices.LINKED_TERMS[component].startswith('https://'))
+                else:
+                    entry = manifest[component]
+                    self.assertTrue(entry['source'].startswith('https://'))
+                    self.assertEqual(sha256(notices.NATIVE / entry['file']), entry['sha256'])
+        self.assertEqual(set(manifest) - set(notices.COMPONENTS), set())
+
+    def test_texts_carry_their_projects_terms(self):
+        expectations = {'zlib': 'Jean-loup Gailly', 'libpng': 'PNG Reference Library', 'curl': 'Daniel Stenberg',
+                        'OpenSSL': 'Apache License', 'IJG libjpeg': 'Independent JPEG Group',
+                        'libiconv': 'LESSER GENERAL PUBLIC LICENSE', 'GEOS': 'LESSER GENERAL PUBLIC LICENSE',
+                        'FreeXL': 'MOZILLA PUBLIC LICENSE', 'minizip': 'Gilles Vollant', 'SQLite': 'public domain'}
+        manifest = notices.native_manifest()
+        for component, phrase in expectations.items():
+            with self.subTest(component=component):
+                text = (notices.NATIVE / manifest[component]['file']).read_text(encoding='utf-8')
+                self.assertIn(phrase.casefold(), text.casefold())
+
+    def test_notices_copy_and_reference_each_text(self):
+        with tempfile.TemporaryDirectory() as folder:
+            bundle = Path(folder)
+            notices.write_notices(bundle, libraries=[Path(n) for n in WINDOWS + LINUX])
+            text = (bundle / 'THIRD-PARTY-NOTICES.txt').read_text(encoding='utf-8')
+            native = bundle / 'third-party-licenses' / 'native'
+            manifest = notices.native_manifest()
+            for component in ('GEOS', 'libiconv', 'FreeXL', 'SpatiaLite', 'OpenSSL', 'zlib', 'PCRE2', 'LERC'):
+                with self.subTest(component=component):
+                    name = manifest[component]['file']
+                    self.assertEqual(sha256(native / name), manifest[component]['sha256'])
+                    self.assertIn(f'licence text: third-party-licenses/native/{name}', text)
+            self.assertIn('licence text: third-party-licenses/rasterio/ (*gdal_data_LICENSE.TXT)', text)
+            self.assertIn('licence text: third-party-licenses/pyproj/ (*LICENSE_proj)', text)
+            self.assertIn('terms: https://visualstudio.microsoft.com/license-terms/', text)
+            self.assertIn('based in part on the work of the Independent JPEG Group', text)
+
+    def test_missing_text_stops_the_notice(self):
+        manifest = {key: value for key, value in notices.native_manifest().items() if key != 'zlib'}
+        with tempfile.TemporaryDirectory() as folder, \
+                unittest.mock.patch.object(notices, 'native_manifest', return_value=manifest), \
+                self.assertRaisesRegex(ValueError, 'zlib'):
+            notices.write_notices(Path(folder), libraries=[Path('zlib1-fba5cd74fc7e185691361abdfc2c3984.dll')])
+
+    def test_altered_text_stops_the_notice(self):
+        manifest = dict(notices.native_manifest())
+        manifest['zlib'] = dict(manifest['zlib'], sha256='0' * 64)
+        with tempfile.TemporaryDirectory() as folder, \
+                unittest.mock.patch.object(notices, 'native_manifest', return_value=manifest), \
+                self.assertRaisesRegex(ValueError, 'checksum'):
+            notices.write_notices(Path(folder), libraries=[Path('zlib1-fba5cd74fc7e185691361abdfc2c3984.dll')])
 
 
 if __name__ == '__main__':
