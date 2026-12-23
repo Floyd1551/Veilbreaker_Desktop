@@ -16,7 +16,16 @@ Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest
   - Captures are self-contained JSON with raw bytes; loading re-decodes them and recomputes summaries, so an edited capture fails integrity validation. Limits: 30 min and 32 MiB per capture; 20 captures and 64 MiB per survey.
 - A defect found by the per-task gate: clicking Finalize deleted its own button during the click, which crashed a later test module (exit 139). Fixed by deferring the action (`1988d71`).
 - Layout: the section was checked offscreen at 1280×720, 1366×768 and 1920×1080, at 100% and 125%, with one and two fake-connected devices (wall and ceiling). Changes after review: short column headers with tooltips, three visible table rows, cards that sit side by side at 1366 px, thinned ring labels.
-- Gate: full isolated suite 1,276 tests, exit 0, 1 skip (the Windows-only skip). Not hardware validation: no radar module has been connected yet. Field steps are RAD-1 to RAD-12 in protocol §12 (Sign-off is now §13) and the results sheet.
+- Final whole-branch review (fresh reviewer): no Critical findings. Fixed in one pass, each with a test that failed first:
+  - stopping a command instrument could hang the UI and orphan child processes (now its own process group, bounded stop);
+  - the 32 MiB limit counted characters, not bytes (captures are now ASCII-only JSON with a 64 KiB reserve);
+  - a NaN from an LD6004 made a genuine capture fail validation (non-finite numbers are now rejected frames);
+  - metadata edits passed validation (loading now rebuilds the whole capture and compares; the guide states what only the survey SHA-256 can prove);
+  - the spec's Summary, Open folder and frames-per-second strip were missing (added);
+  - the list read every capture whole on the UI thread (it now reads a small header);
+  - a journal write error left "Recording…" showing (recording now stops and says why).
+  Deferred minors are listed in the ledger summary in the owner report.
+- Gate: full isolated suite 1,288 tests, exit 0, 1 skip (the Windows-only skip). CI for `8244ffa` (before the review fixes) passed on windows-latest and ubuntu-24.04. Not hardware validation: no radar module has been connected yet. Field steps are RAD-1 to RAD-12 in protocol §12 (Sign-off is now §13) and the results sheet.
 - Docs: `docs/radar-and-instruments.md` (new); hardware-support, FEATURE_MATRIX (31 calculators, 53 references, 88 records from `build_registry()`), README (also corrected its stale article count from 42 to 53), readiness tracker row 7.
 
 ## 2026-12-23 — Claude: remaining 1.0 software work (branch `claude/sleepy-maxwell-cb546k`)

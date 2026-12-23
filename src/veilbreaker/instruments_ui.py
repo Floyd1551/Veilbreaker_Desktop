@@ -7,12 +7,12 @@ import queue
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QPainter
-from PySide6.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QPushButton, QSizePolicy, QTableWidget,
-                               QTableWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtCore import QRectF, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QPainter
+from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QHBoxLayout, QHeaderView, QLabel, QPlainTextEdit,
+                               QPushButton, QSizePolicy, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
-from .instrument_capture import CaptureRecorder, captures_folder, finalize_partial, list_captures
+from .instrument_capture import CaptureRecorder, captures_folder, finalize_partial, list_captures, load_capture
 from .instrument_card import DeviceCard
 from .instrument_session import DeviceReader, open_transport
 from .radar_protocols import make_decoder
@@ -27,6 +27,7 @@ TRANSIENT_FRAMES = 3
 NO_FRAMES_S = 3.0
 VALID = ('targets', 'presence', 'object')
 LABEL_COLOURS = {'rejected': '#e9b75c', 'dropout': '#e2747e', 'transient target': '#9f8cf0'}
+RATE_COLOUR = '#2a8f88'
 DRAIN_LIMIT = 500
 
 
@@ -47,7 +48,7 @@ class _StripCanvas(QWidget):
 
     def sizeHint(self):
         size = super().sizeHint()
-        size.setHeight(30 + 18 * (len(self.strip.names) + 1))
+        size.setHeight(30 + 22 * (len(self.strip.names) + 1))
         return size
 
     def paintEvent(self, _event):
@@ -55,12 +56,14 @@ class _StripCanvas(QWidget):
         painter.fillRect(self.rect(), QColor('#07131a'))
         strip = self.strip
         names = strip.names + ['Coincident']
-        left, top, row = 120, 8, 18
+        left, top, row = 120, 8, 22
         width = max(1.0, self.width() - left - 8)
         latest = strip.latest_second()
         cell = width / WINDOW_S
         symptom = strip.symptom_seconds()
         coincident = set(strip.coincident_seconds())
+        rates = strip.frames_per_second()
+        peak = max((count for per_device in rates.values() for count in per_device.values()), default=0)
         for r, name in enumerate(names):
             y = top + r * row
             painter.setPen(QColor('#a9bdc8'))
@@ -73,9 +76,14 @@ class _StripCanvas(QWidget):
                 if r == len(strip.names):
                     if second in coincident:
                         painter.fillRect(QRectF(x, y + 3, max(2.0, cell - 1), row - 6), QColor('#f3d06e'))
-                elif r in symptom.get(second, ()):
+                    continue
+                count = rates.get(r, {}).get(second, 0)
+                if count and peak:
+                    height = (row - 11) * count / peak
+                    painter.fillRect(QRectF(x, y + row - 3 - height, max(2.0, cell - 1), height), QColor(RATE_COLOUR))
+                if r in symptom.get(second, ()):
                     labels = strip.labels.get(r, {}).get(second, [])
-                    painter.fillRect(QRectF(x, y + 3, max(2.0, cell - 1), row - 6),
+                    painter.fillRect(QRectF(x, y + 3, max(2.0, cell - 1), 5),
                                      QColor(LABEL_COLOURS.get(labels[0] if labels else 'rejected')))
         painter.setPen(QColor('#a9bdc8'))
         y = top + len(names) * row + 2
@@ -90,6 +98,7 @@ class InterferenceStrip(QWidget):
         super().__init__()
         self.names = []
         self.labels = {}
+        self.rates = {}
         self._state = {}
         self._latest = None
         layout = QVBoxLayout(self)
@@ -98,8 +107,9 @@ class InterferenceStrip(QWidget):
         layout.addWidget(_label('Interference symptoms (last 60 s)', 'section'))
         self.caption = _label(CAPTION)
         layout.addWidget(self.caption)
-        self.legend = _label('Amber: rejected frames · Red: dropout over 0.5 s · Violet: target lasting 3 frames or '
-                             'fewer · Yellow: two or more devices in the same second. Calculated from sensor-reported values.')
+        self.legend = _label('Teal bars: valid frames per second, scaled to the busiest second shown. Marks above them: '
+                             'amber rejected frames · red dropout over 0.5 s · violet target lasting 3 frames or fewer. '
+                             'Yellow: two or more devices with marks in the same second. Calculated from sensor-reported values.')
         layout.addWidget(self.legend)
         self.canvas = _StripCanvas(self)
         layout.addWidget(self.canvas)
@@ -110,7 +120,7 @@ class InterferenceStrip(QWidget):
         self.reset()
 
     def reset(self):
-        self.labels, self._state, self._latest = {}, {}, None
+        self.labels, self.rates, self._state, self._latest = {}, {}, {}, None
         self.canvas.updateGeometry()
         self.canvas.update()
 
@@ -131,6 +141,9 @@ class InterferenceStrip(QWidget):
                 continue
             if kind not in VALID:
                 continue
+            second = int(math.floor(t))
+            per_device = self.rates.setdefault(index, {})
+            per_device[second] = per_device.get(second, 0) + 1
             if state['last_valid'] is not None and t - state['last_valid'] > DROPOUT_S:
                 self._mark(index, state['last_valid'], 'dropout')
             state['last_valid'] = t
@@ -151,10 +164,14 @@ class InterferenceStrip(QWidget):
                 state['seen_targets'] = True
         self._latest = t if self._latest is None else max(self._latest, t)
         floor = int(math.floor(self._latest)) - WINDOW_S + 1
-        for per_device in self.labels.values():
+        for per_device in itertools.chain(self.labels.values(), self.rates.values()):
             for second in [s for s in per_device if s < floor]:
                 del per_device[second]
         self.canvas.update()
+
+    def frames_per_second(self):
+        """Valid frames counted in each whole second, per device (calculated)."""
+        return {index: dict(sorted(per_device.items())) for index, per_device in self.rates.items() if per_device}
 
     def symptom_seconds(self):
         result = {}
@@ -232,13 +249,21 @@ class InstrumentsPanel(QWidget):
         self.strip = InterferenceStrip()
         layout.addWidget(self.strip)
 
-        layout.addWidget(_label('Recorded captures', 'section'))
+        captures_header = QHBoxLayout()
+        captures_header.addWidget(_label('Recorded captures', 'section'), 1)
+        self.open_folder_button = QPushButton('Open folder')
+        self.open_folder_button.setToolTip('Open the folder that holds recorded captures.')
+        self.open_folder_button.clicked.connect(self.open_folder)
+        captures_header.addWidget(self.open_folder_button)
+        layout.addLayout(captures_header)
+        self.summary_dialog = None
         self.captures_table = QTableWidget(0, 6)
         self.captures_table.setHorizontalHeaderLabels(['Started (UTC)', 'Devices', 'Duration (s)', 'Frames', 'Status', ''])
         header = self.captures_table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(5, QHeaderView.ResizeMode.ResizeToContents)
         self.captures_table.verticalHeader().setVisible(False)
+        self.captures_table.verticalHeader().setDefaultSectionSize(40)
         self.captures_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.captures_table.setMinimumHeight(150)
         self.captures_table.setAccessibleName('Recorded instrument captures')
@@ -358,15 +383,20 @@ class InstrumentsPanel(QWidget):
         recorder, self.recorder = self.recorder, None
         if recorder is None:
             return None
+        reason = ''
+        if recorder.journal_error is not None:
+            reason = f'Recording stopped: the recording journal could not be written ({recorder.journal_error}). '
+        elif limit or recorder.limit_reached:
+            reason = LIMIT_MESSAGE + ' '
         try:
             path = recorder.stop()
         except OSError as exc:
-            self.status_label.setText(f'Could not save the capture: {exc}. The journal is kept; use Finalize.')
+            self.status_label.setText(f'{reason}Could not save the capture: {exc}. The journal is kept; use Finalize.')
             self._update_controls()
             self.refresh_captures()
             return None
         self.last_capture = path
-        self.status_label.setText((LIMIT_MESSAGE + ' ' if limit or recorder.limit_reached else '') + f'Saved capture {path.name}.')
+        self.status_label.setText(f'{reason}Saved capture {path.name}.')
         self._update_controls()
         self.refresh_captures()
         return path
@@ -403,8 +433,9 @@ class InstrumentsPanel(QWidget):
                 health['last_valid'] = t
                 health['times'].append(t)
         if self.recorder is not None and index in self._record_map and t >= self._record_t0:
-            if not self.recorder.add(self._record_map[index], t, raw) and self.recorder.limit_reached:
-                self.stop_recording(limit=True)
+            recorder = self.recorder
+            if not recorder.add(self._record_map[index], t, raw) and recorder.halted:
+                self.stop_recording(limit=recorder.limit_reached)
 
     def _show_health(self, index, now):
         health = self.health[index]
@@ -438,7 +469,12 @@ class InstrumentsPanel(QWidget):
                     cell.setData(Qt.ItemDataRole.UserRole, str(item['path']))
                     cell.setToolTip(str(item['path']))
                 table.setItem(row, column, cell)
-            if item['status'] == 'partial':
+            if item['status'] in ('complete', 'interrupted'):
+                summary = QPushButton('Summary')
+                summary.setToolTip('Validate this capture and show its calculated summary.')
+                summary.clicked.connect(lambda _=False, path=item['path']: self.show_summary(path))
+                table.setCellWidget(row, 5, summary)
+            elif item['status'] == 'partial':
                 finalize = QPushButton('Finalize')
                 finalize.setToolTip('Turn this interrupted recording into a capture marked interrupted.')
                 # Deferred: finalize rebuilds this table, which deletes the button; never do that inside its own signal.
@@ -448,6 +484,39 @@ class InstrumentsPanel(QWidget):
                 table.removeCellWidget(row, 5)
                 table.setItem(row, 5, QTableWidgetItem(''))
 
+    def open_folder(self):
+        try:
+            folder = captures_folder(self.config)
+        except OSError as exc:
+            self.status_label.setText(f'Could not open the captures folder: {exc}')
+            return
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
+
+    def show_summary(self, path):
+        """Validate a capture and show its calculated summary. Returns the text, or None if it cannot be opened."""
+        try:
+            capture = load_capture(path)
+        except (OSError, ValueError) as exc:
+            self.status_label.setText(f'Could not open {Path(path).name}: {exc}')
+            return None
+        text = capture_summary_text(capture)
+        if self.summary_dialog is not None:
+            self.summary_dialog.close()
+        dialog = QDialog(self)
+        dialog.setWindowTitle(f'Capture {capture["capture_id"]}')
+        dialog.resize(640, 480)
+        box = QVBoxLayout(dialog)
+        view = QPlainTextEdit(text)
+        view.setReadOnly(True)
+        view.setAccessibleName('Capture summary')
+        box.addWidget(view)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        buttons.rejected.connect(dialog.close)
+        box.addWidget(buttons)
+        self.summary_dialog = dialog
+        dialog.show()
+        return text
+
     def finalize(self, path):
         try:
             final = finalize_partial(path)
@@ -455,3 +524,39 @@ class InstrumentsPanel(QWidget):
         except (OSError, ValueError, KeyError) as exc:
             self.status_label.setText(f'Could not finalize {Path(path).name}: {exc}')
         self.refresh_captures()
+
+
+def _value(value, unit=''):
+    return 'unknown' if value is None else f'{value}{unit}'
+
+
+def capture_summary_text(capture):
+    """Plain-text summary of a validated capture. Every number is calculated from sensor-reported frames."""
+    lines = [f'Capture {capture["capture_id"]} ({capture["status"]})',
+             f'Started {capture["started_utc"][:19].replace("T", " ")} UTC · duration {capture["duration_s"]} s',
+             'Calculated from sensor-reported values. Names, ports and mounting are operator-stated.']
+    lines += [f'Note: {note}' for note in capture['notes']]
+    for index, entry in enumerate(capture['devices']):
+        instrument, summary = entry['instrument'], entry['summary']
+        name = instrument['name'] or f'Device {index + 1}'
+        lines += ['', f'{name}: {instrument["model_label"]}, {instrument["port"]}, {instrument["mounting"]} '
+                      f'(operator-stated)',
+                  f'  Frames: {summary["frames"]} · Rejected: {summary["rejected"]} · '
+                  f'Frames/s: {summary["frames_per_s"]} · Dropouts over 0.5 s: {summary["dropouts"]["count"]} '
+                  f'(longest {summary["dropouts"]["longest_s"]} s)']
+        if instrument['model'] == 'json_lines':
+            lines.append(f'  Objects: {summary["objects"]} · Fields: {", ".join(summary["fields"]) or "none"}')
+            continue
+        lines.append(f'  Targets at once: up to {summary["max_targets"]} · Nearest: {_value(summary["nearest_m"], " m")} · '
+                     f'Farthest: {_value(summary["farthest_m"], " m")}')
+        if 'angle_min_deg' in summary:
+            lines.append(f'  Angle range: {summary["angle_min_deg"]}° to {summary["angle_max_deg"]}°')
+        if 'zone_presence_s' in summary:
+            lines.append('  Zone presence (s): ' + ', '.join(str(value) for value in summary['zone_presence_s']))
+        lines.append(f'  Format: {instrument["format_source"]}')
+    comparison = capture.get('comparison')
+    if comparison:
+        lines += ['', f'Seconds with symptoms on two or more devices: {comparison["coincident_count"]}']
+        lines += [f'  {pair}: {count}' for pair, count in comparison['pairs'].items()]
+        lines.append(comparison['note'])
+    return '\n'.join(lines)

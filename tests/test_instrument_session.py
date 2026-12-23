@@ -163,5 +163,43 @@ class TransportTests(unittest.TestCase):
         transport.close()
 
 
+
+def _live_members(group):
+    """Processes in a process group that are not zombies (Linux /proc)."""
+    import os
+    alive = []
+    for entry in os.listdir('/proc'):
+        if not entry.isdigit():
+            continue
+        try:
+            with open(f'/proc/{entry}/stat', encoding='utf-8') as handle:
+                fields = handle.read().rsplit(')', 1)[1].split()
+        except OSError:
+            continue
+        if int(fields[2]) == group and fields[0] != 'Z':
+            alive.append(int(entry))
+    return alive
+
+
+@unittest.skipUnless(sys.platform.startswith('linux'), 'process-group check reads /proc')
+class CommandStopTests(unittest.TestCase):
+    def test_stop_does_not_hang_on_a_quiet_wrapper_child(self):
+        transport = CommandTransport(['sh', '-c', 'sleep 30; echo {}'])
+        group = transport._process.pid
+        events = queue.Queue()
+        reader = DeviceReader(0, transport, make_decoder('json_lines'), time.monotonic, events)
+        reader.start()
+        time.sleep(0.3)
+        started = time.monotonic()
+        reader.stop()
+        self.assertLess(time.monotonic() - started, 3.5)
+        deadline = time.monotonic() + 3.0
+        while reader.running and time.monotonic() < deadline:
+            time.sleep(0.05)
+        self.assertFalse(reader.running)
+        while _live_members(group) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        self.assertEqual(_live_members(group), [])
+
 if __name__ == '__main__':
     unittest.main()

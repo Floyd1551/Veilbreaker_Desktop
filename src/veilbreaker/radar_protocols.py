@@ -28,6 +28,7 @@ Sources:
   id int32 of undefined meaning). Type 0x0A0A is four u32 zone values (non-zero = occupied).
 """
 import json
+import math
 import struct
 
 MODELS = {
@@ -176,6 +177,8 @@ class LD6004Decoder(Decoder):
             targets = []
             for index in range(count):
                 x, y, z, doppler, ident = struct.unpack_from('<fffii', payload, 4 + 20 * index)
+                if not all(math.isfinite(value) for value in (x, y, z)):
+                    return self._reject('LD6004 target has a non-finite coordinate')
                 targets.append({'slot': index + 1, 'x_m': x, 'y_m': y, 'z_m': z, 'speed': doppler,
                                 'speed_unit': LD6004_SPEED_UNIT, 'resolution_m': None, 'id': ident})
             self.stats['frames'] += 1
@@ -186,6 +189,21 @@ class LD6004Decoder(Decoder):
         name = f'0x{frame_type:04X}'
         self.stats['other_types'][name] = self.stats['other_types'].get(name, 0) + 1
         return {'kind': 'other', 'type': name}
+
+
+class _NonFinite(ValueError):
+    pass
+
+
+def _non_finite(token):
+    raise _NonFinite(token)
+
+
+def _finite_float(text):
+    value = float(text)
+    if not math.isfinite(value):
+        raise _NonFinite(text)
+    return value
 
 
 class JsonLinesDecoder(Decoder):
@@ -219,8 +237,11 @@ class JsonLinesDecoder(Decoder):
             if not line:
                 continue
             try:
-                value = json.loads(line.decode('utf-8'))
-            except (UnicodeDecodeError, ValueError):
+                value = json.loads(line.decode('utf-8'), parse_constant=_non_finite, parse_float=_finite_float)
+            except _NonFinite:
+                events.append(self._reject('line has a non-finite number'))
+                continue
+            except (UnicodeDecodeError, ValueError, RecursionError):
                 events.append(self._reject('line is not JSON'))
                 continue
             if not isinstance(value, dict):

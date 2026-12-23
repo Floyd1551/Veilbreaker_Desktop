@@ -28,7 +28,7 @@ def device(name='Device 1', model='hlk_ld2450', mounting='wall'):
     return {'name': name, 'model': model, 'port': 'COM7', 'baudrate': 0, 'mounting': mounting}
 
 
-class CaptureTests(unittest.TestCase):
+class CaptureTestBase(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.folder = Path(self.temp.name)
@@ -42,6 +42,8 @@ class CaptureTests(unittest.TestCase):
             recorder.add(index, t, raw)
         return recorder, recorder.stop()
 
+
+class CaptureTests(CaptureTestBase):
     def test_record_stop_and_load_round_trip(self):
         chunks = [(0, i / 10, ld2450((0, 2000))) for i in range(20)]
         recorder, path = self.record([device()], chunks)
@@ -155,6 +157,73 @@ class CaptureTests(unittest.TestCase):
         _, path = self.record([device()], long_run)
         self.assertEqual(symptoms(load_capture(path)['devices'][0]), {})
 
+
+
+class ReviewFixTests(CaptureTestBase):
+    def test_size_limit_counts_utf8_bytes(self):
+        line = ('{"temperature": "21.5 \u00b0C", "label": "\u540d\u524d \u00b5s ' + 'x' * 40 + '"}\n').encode('utf-8')
+        line = line.decode('unicode_escape').encode('utf-8')
+        limit = 200_000
+        with mock.patch.object(instrument_capture, 'MAX_CAPTURE_BYTES', limit):
+            recorder = CaptureRecorder(self.folder, [device(model='json_lines')], t0=0.0)
+            i = 0
+            while recorder.add(0, i / 100, line * 5):
+                i += 1
+            path = recorder.stop()
+            self.assertLessEqual(path.stat().st_size, limit)
+            self.assertTrue(load_capture(path)['devices'][0]['summary']['objects'] > 0)
+
+    def test_load_rejects_edited_metadata(self):
+        _, path = self.record([device(), device('B')], [(0, i / 10, ld2450((0, 2000))) for i in range(5)]
+                              + [(1, i / 10, ld2450((100, 1500))) for i in range(5)])
+        original = json.loads(path.read_text(encoding='utf-8'))
+        load_capture(path)
+
+        def edited(change):
+            raw = json.loads(json.dumps(original))
+            change(raw)
+            return raw
+
+        edits = {
+            'status': lambda r: r.update(status='interrupted'),
+            'notes': lambda r: r.update(notes=['Checked by an engineer.']),
+            'started_utc': lambda r: r.update(started_utc='2020-01-01T00:00:00.000000Z'),
+            'ended_utc': lambda r: r.update(ended_utc='2099-01-01T00:00:00.000000Z'),
+            'duration_s': lambda r: r.update(duration_s=999.0),
+            'provenance': lambda r: r.update(provenance='Measured values'),
+            'capture_id': lambda r: r.update(capture_id=['x']),
+            'model_label': lambda r: r['devices'][0]['instrument'].update(model_label='Keysight N9020B'),
+            'mounting_source': lambda r: r['devices'][0]['instrument'].update(mounting_source='measured'),
+            'format_source': lambda r: r['devices'][0]['instrument'].update(format_source='Hi-Link official'),
+            'name type': lambda r: r['devices'][0]['instrument'].update(name=['North']),
+            'extra key': lambda r: r.update(verified=True),
+            'pair name': lambda r: r['comparison']['pairs'].update({'Device 1 + B': 99}),
+        }
+        for label, change in edits.items():
+            with self.subTest(label):
+                path.write_text(json.dumps(edited(change)), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'failed integrity validation'):
+                    load_capture(path)
+
+    def test_load_rejects_non_finite_tokens(self):
+        _, path = self.record([device()], [(0, i / 10, ld2450((0, 2000))) for i in range(3)])
+        raw = json.loads(path.read_text(encoding='utf-8'))
+        raw['duration_s'] = float('nan')
+        path.write_text(json.dumps(raw), encoding='utf-8')
+        with self.assertRaises(ValueError):
+            load_capture(path)
+
+    def test_listing_reads_only_the_header(self):
+        _, path = self.record([device('North')], [(0, i / 10, ld2450((0, 2000))) for i in range(6)])
+        listed = list_captures(self.folder)
+        self.assertEqual((listed[0]['status'], listed[0]['frames'], listed[0]['models']), ('complete', 6, ['HLK-LD2450 (24 GHz radar)']))
+        data = path.read_bytes()
+        cut = data.index(b'"chunks"')
+        path.write_bytes(data[:cut] + b'damaged beyond the header')
+        listed = list_captures(self.folder)
+        self.assertEqual((listed[0]['status'], listed[0]['frames']), ('complete', 6))
+        with self.assertRaises(ValueError):
+            load_capture(path)
 
 if __name__ == '__main__':
     unittest.main()

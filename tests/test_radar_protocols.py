@@ -132,5 +132,21 @@ class JsonLinesTests(unittest.TestCase):
         self.assertEqual(set(MODELS), {'hlk_ld2450', 'hlk_ld6004', 'json_lines'})
 
 
+
+class NonFiniteTests(unittest.TestCase):
+    def test_ld6004_non_finite_coordinate_rejected(self):
+        payload = struct.pack('<I', 1) + struct.pack('<fffii', float('nan'), 2.0, 1.0, 0, 1)
+        decoder = make_decoder('hlk_ld6004')
+        events = decoder.feed(tf(0x0A04, payload))
+        self.assertEqual([e['kind'] for e in events], ['rejected'])
+        self.assertIn('non-finite', events[0]['reason'])
+        self.assertEqual((decoder.stats['frames'], decoder.stats['rejected']), (0, 1))
+
+    def test_json_lines_non_finite_number_rejected(self):
+        decoder = make_decoder('json_lines')
+        events = decoder.feed(b'{"a": NaN}\n{"b": 1e400}\n{"c": -Infinity}\n{"d": 1.5}\n')
+        self.assertEqual([e['kind'] for e in events], ['rejected', 'rejected', 'rejected', 'object'])
+        self.assertTrue(all('non-finite' in e['reason'] for e in events[:3]))
+
 if __name__ == '__main__':
     unittest.main()

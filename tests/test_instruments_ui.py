@@ -265,5 +265,73 @@ class InvestigateWiringTests(unittest.TestCase):
                 window.close()
 
 
+
+class ReviewFixPanelTests(PanelTestBase):
+    def record_one(self, panel):
+        panel.connect_device(0)
+        self.clock.value = 1.0
+        panel.start_recording()
+        self.clock.value = 1.5
+        self.transports['COM1'].push(ld2450((0, 1000)))
+        self.drain_until(panel, lambda: panel.cards[0].table.rowCount() == 1)
+        return panel.stop_recording()
+
+    def test_journal_write_failure_stops_recording(self):
+        panel = self.panel(wall('COM1'))
+        panel.connect_device(0)
+        self.clock.value = 1.0
+        panel.start_recording()
+
+        def full(_text):
+            raise OSError(28, 'No space left on device')
+        panel.recorder._journal.write = full
+        self.clock.value = 1.5
+        self.transports['COM1'].push(ld2450((0, 1000)))
+        self.drain_until(panel, lambda: not panel.recording)
+        self.assertIn('Recording stopped', panel.status_label.text())
+        self.assertIn('No space left on device', panel.status_label.text())
+        self.transports['COM1'].push(ld2450((0, 1200)))
+        self.drain_until(panel, lambda: panel.cards[0].table.item(0, 1).text() == '1.20')
+
+    def test_show_summary_of_a_capture(self):
+        panel = self.panel(wall('COM1', 'North'))
+        path = self.record_one(panel)
+        button = panel.captures_table.cellWidget(0, 5)
+        self.assertIsInstance(button, QPushButton)
+        self.assertEqual(button.text(), 'Summary')
+        text = panel.show_summary(path)
+        self.assertIn('North', text)
+        self.assertIn('Calculated from sensor-reported values', text)
+        self.assertIn('Frames: 1', text)
+        self.assertTrue(panel.summary_dialog.isVisible())
+        panel.summary_dialog.close()
+
+    def test_show_summary_refuses_an_edited_capture(self):
+        panel = self.panel(wall('COM1'))
+        path = self.record_one(panel)
+        path.write_text(path.read_text(encoding='utf-8').replace('"complete"', '"interrupted"', 1), encoding='utf-8')
+        self.assertIsNone(panel.show_summary(path))
+        self.assertIn('integrity', panel.status_label.text())
+
+    def test_open_folder_opens_the_captures_folder(self):
+        from unittest.mock import patch
+        panel = self.panel(wall('COM1'))
+        opened = []
+        with patch('veilbreaker.instruments_ui.QDesktopServices.openUrl', side_effect=lambda url: opened.append(url) or True):
+            panel.open_folder_button.click()
+        self.assertEqual([url.toLocalFile() for url in opened], [str(captures_folder(panel.config))])
+
+    def test_strip_counts_valid_frames_per_second(self):
+        strip = InterferenceStrip()
+        strip.set_devices(['A', 'B'])
+        frame = {'kind': 'targets', 'targets': []}
+        for i in range(10):
+            strip.add(0, 5.0 + i / 10, [frame])
+        strip.add(0, 6.0, [{'kind': 'rejected', 'reason': 'x'}])
+        strip.add(1, 6.2, [frame])
+        self.assertEqual(strip.frames_per_second(), {0: {5: 10}, 1: {6: 1}})
+        strip.resize(600, 200)
+        strip.grab()
+
 if __name__ == '__main__':
     unittest.main()
