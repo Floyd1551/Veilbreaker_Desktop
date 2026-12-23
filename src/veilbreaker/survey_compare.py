@@ -3,6 +3,7 @@ import json
 import math
 from pathlib import Path
 from .survey import FLAGS, read_session
+from .survey_report import report_value
 
 
 def _options(step):
@@ -42,7 +43,8 @@ def compare_visits(before, after, settings_match=False):
             reasons.append("Original settings differ or are unavailable")
         am, bm = (a or {}).get("metrics", {}), (b or {}).get("metrics", {})
         for key in sorted(am.keys() | bm.keys()) or ["(no measurements)"]:
-            av, bv = am.get(key), bm.get(key)
+            # Wireless survey detail (device names, shortened addresses) stays out of comparisons.
+            av, bv = report_value(key, am.get(key)), report_value(key, bm.get(key))
             numeric = all(type(v) in (int, float) and math.isfinite(v) for v in (av, bv))
             delta = bv - av if numeric and not reasons else None
             if delta is not None and not math.isfinite(delta):
