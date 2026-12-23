@@ -113,10 +113,21 @@ Downloaded data is deliberately excluded from Git. Stage these local files:
 
 - `map-packs/CONUS-overview-20261019.pmtiles`
 - `map-packs/CONUS-overview-20261019.json` with its `sha256` and source metadata
-- `offline-input/311.csv` (headered or headerless OpenCellID export)
-- `offline-input/311.json` containing nonempty `source`, `license`, and `date` strings
+- One or more OpenCellID country exports, `offline-input/<MCC>.csv` or
+  `offline-input/<MCC>.csv.gz` (headered or headerless), such as `310.csv`,
+  `311.csv` and `312.csv` through `316.csv` for the United States
+- For each export, `offline-input/<MCC>.json` containing nonempty `source`, `license`, and `date` strings
 - `offline-input/fcc-r_tower-20261025.zip`, the FCC registration archive
 - `offline-input/fcc-r_tower-20261025.json` with its `sha256` and publication `date`
+
+Several country exports are merged into one included cell reference. They must
+carry the same licence. The build manifest's `cell_source` and `cell_date` list
+every MCC, and `cell_inputs` records each export's file name, MCC and SHA-256.
+A single export is imported as staged. U.S. carriers use several MCCs (310
+through 316); the 2026-10 release carries only MCC 311, so serving cells reported
+under other MCCs show "not found" until their exports are staged. OpenCellID
+downloads need the operator's own account token. Do not place the token in the
+repository, build logs or sidecars.
 
 Set `VEILBREAKER_OFFLINE_DATA_REQUIRED=1` before running `build-installer.ps1`
 to fail the build if an input is missing. The build validates the map checksum,
