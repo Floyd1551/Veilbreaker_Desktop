@@ -6,6 +6,8 @@ stdin is not connected. One daemon thread per device reads chunks, decodes them 
 posts ``('data', index, t, raw, events)``, ``('error', index, t, message)`` or
 ``('closed', index, t)`` to a queue that the user interface drains.
 """
+import os
+import signal
 import subprocess
 import threading
 
@@ -44,17 +46,29 @@ class SerialTransport:
 
 
 class CommandTransport:
-    """Standard output of an operator-configured command; stdin is not connected."""
+    """Standard output of an operator-configured command; stdin is not connected.
+
+    The command runs in its own process group so that stopping it also stops any child
+    process it started (a shell, batch file or launcher). Stopping never blocks on the
+    pipe: the reader thread owns standard output and closes it with ``release()``.
+    """
 
     def __init__(self, argv):
         if not argv or not all(isinstance(item, str) and item for item in argv):
             raise ValueError('The instrument command must be a non-empty list of arguments.')
+        options = {}
+        if os.name == 'nt':
+            options['creationflags'] = (getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0)
+                                        | getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        else:
+            options['start_new_session'] = True
         try:
             self._process = subprocess.Popen(list(argv), stdout=subprocess.PIPE, stdin=subprocess.DEVNULL,
-                                             stderr=subprocess.DEVNULL)
+                                             stderr=subprocess.DEVNULL, **options)
         except OSError as exc:
             raise RuntimeError(f'The instrument command could not start: {exc}') from None
         self.ended = False
+        self._stopped = False
 
     def read(self, max_bytes):
         data = self._process.stdout.read1(max_bytes)
@@ -63,15 +77,47 @@ class CommandTransport:
         return data
 
     def close(self):
+        """Stop the command and every process in its group; bounded, never waits on the pipe."""
         process = self._process
-        if process.poll() is None:
-            process.terminate()
+        if self._stopped:
+            return
+        self._stopped = True
+        if process.poll() is not None:
+            return
+        if os.name == 'nt':
             try:
-                process.wait(2)
-            except subprocess.TimeoutExpired:
+                subprocess.run(['taskkill', '/T', '/F', '/PID', str(process.pid)], stdin=subprocess.DEVNULL,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5,
+                               creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            except (OSError, subprocess.SubprocessError):
+                pass
+            if process.poll() is None:
                 process.kill()
+        else:
+            self._signal_group(signal.SIGTERM)
+            try:
+                process.wait(0.5)
+            except subprocess.TimeoutExpired:
+                pass
+            self._signal_group(signal.SIGKILL)
         try:
-            process.stdout.close()
+            process.wait(1)
+        except subprocess.TimeoutExpired:
+            pass
+
+    def _signal_group(self, number):
+        try:
+            os.killpg(self._process.pid, number)
+        except (OSError, AttributeError):
+            try:
+                self._process.send_signal(number)
+            except OSError:
+                pass
+
+    def release(self):
+        """Close standard output. Called by the reader thread once it has stopped reading."""
+        try:
+            self._process.stdout.close()
         except Exception:
             pass
 
@@ -126,5 +172,8 @@ class DeviceReader:
                 self.events.put(('error', self.index, self.clock(), str(exc) or type(exc).__name__))
         finally:
             self.transport.close()
+            release = getattr(self.transport, 'release', None)
+            if release is not None:
+                release()
             if self._stopping.is_set():
                 self.events.put(('closed', self.index, self.clock()))

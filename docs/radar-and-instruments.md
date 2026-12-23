@@ -101,7 +101,9 @@ If a device is unplugged, only that card shows the error. Other devices and any 
 2. Press **Record**. All connected devices go into **one capture**, timed on one shared clock from the moment you pressed Record. Devices connected afterwards are not added.
 3. Press **Stop recording**. The capture is saved to `<data folder>/instrument-captures/`.
 
-A capture stops by itself at **30 minutes or 32 MiB**. The message says which limit was reached.
+A capture stops by itself at **30 minutes or 32 MiB**. The capture's notes say which limit was reached.
+
+If the journal cannot be written while recording (for example, the disk is full or the data drive was removed), recording stops. The status line says why, and what was already received is saved.
 
 A capture is a single JSON file. It contains:
 
@@ -109,7 +111,16 @@ A capture is a single JSON file. It contains:
 - the decoded frames, decoder statistics and summaries;
 - for two or more devices, a comparison.
 
-Loading re-decodes the raw bytes and recalculates everything. A capture that was edited after recording fails integrity validation.
+Opening a capture rebuilds it from its raw bytes and checks that every other value matches. It fails integrity validation if any of these were edited:
+
+- frames, statistics, summaries or the comparison;
+- duration, end time or notes;
+- model labels, format or provenance labels;
+- any unexpected field.
+
+Some values cannot be proven from the file alone: device names, ports, the start time and whether a capture is complete. Attaching a capture to a survey records its SHA-256, and from then on any change is detected.
+
+**Recorded captures** lists each capture from the header of its file. **Summary** validates the capture and shows its calculated summary. **Open folder** opens the captures folder.
 
 While recording, Veilbreaker writes a journal (`<id>.partial.jsonl`). If the app is closed or crashes, the journal survives:
 
@@ -119,7 +130,9 @@ While recording, Veilbreaker writes a journal (`<id>.partial.jsonl`). If the app
 
 ## Reading the interference strip
 
-With two or more devices connected, the strip shows the last 60 seconds. There is one row per device:
+With two or more devices connected, the strip shows the last 60 seconds. There is one row per device.
+
+**Teal bars** show valid frames per second, scaled to the busiest second shown. A gap or a dip shows a slow or silent second. Marks above the bars show symptoms:
 
 - **Amber**: rejected frames (failed checks).
 - **Red**: a dropout, meaning more than 0.5 s between valid frames.
