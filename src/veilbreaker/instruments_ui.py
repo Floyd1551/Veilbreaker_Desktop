@@ -441,7 +441,8 @@ class InstrumentsPanel(QWidget):
             if item['status'] == 'partial':
                 finalize = QPushButton('Finalize')
                 finalize.setToolTip('Turn this interrupted recording into a capture marked interrupted.')
-                finalize.clicked.connect(lambda _=False, path=item['path']: self.finalize(path))
+                # Deferred: finalize rebuilds this table, which deletes the button; never do that inside its own signal.
+                finalize.clicked.connect(lambda _=False, path=item['path']: QTimer.singleShot(0, lambda: self.finalize(path)))
                 table.setCellWidget(row, 5, finalize)
             else:
                 table.removeCellWidget(row, 5)
