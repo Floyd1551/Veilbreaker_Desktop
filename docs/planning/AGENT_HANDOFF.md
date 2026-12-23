@@ -31,6 +31,8 @@ Final whole-branch review (fresh reviewer, most capable model): verdict "with fi
 - Map exports labelled calculated and estimated values "measured"; each value now carries its kind (`survey_metrics.metric_kind`).
 - Band-survey calls are now at most about 35 s and 1,000 sweeps, with 3× timeout headroom; captures are parsed only inside the swept range (`HackRFCollector.parse_sweep_csv(path, min_hz, max_hz)`), which keeps narrow-bin profiles small in memory.
 - CI run 51456354427 failed in the Windows installer test (Setup exit 5): the winrt licence-text file names took installed paths past 260 characters. Copied licence names now drop the `<package>.dist-info` prefix.
+CI run 51460460924 for `26a8158` passed on windows-latest and ubuntu-24.04 (artifact Veilbreaker-Windows, SHA-256 `54206886be327c5c4eadd549026338608eac450439827ebd6b456c4614e2b5de` as GitHub records it). Its installer carries licence texts for bleak and the nine winrt packages; the longest bundled path is 129 characters.
+Install on the owner's PC: **not done**. The PC's Claude Code refused the artifact download command (it could not fully check the command); waiting for the owner's approval. The installed build is still 0.77.0rc1 from `8bf5735`.
 Open for the owner: a survey export includes each point's run evidence ZIP unchanged, and that ZIP keeps Bluetooth names (decision 3). Deferred minors are listed in the ledger summary in the owner report.
 
 For Codex: `survey_report.redact_metrics(metrics)` (built on `report_value`) is the redaction point for step or run metrics in any export or comparison; use it for new ones.
