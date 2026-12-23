@@ -2,6 +2,18 @@
 
 Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest entries at the top. Record what was verified, not just what was changed. The project owner has final authority over scope, architecture and releases.
 
+## 2026-12-23 — Claude: wireless survey (in progress; branch `claude/sleepy-maxwell-cb546k`)
+
+Owner request: survey the other wireless technologies at a site (band activity, NOAA Weather Radio, passive Bluetooth LE). Receive-only; not a tool for following people. Design: `docs/superpowers/specs/2026-12-23-wireless-survey-design.md` (approved). Plan: `docs/superpowers/plans/2026-12-23-wireless-survey.md`.
+
+Files declared for this work (additive edits only to shared files):
+- New: `wireless_profiles.py`, `wireless_activity.py`, `band_survey.py`, `noaa_reference.py`, `noaa_reference_ui.py`, `ble_scan.py`, `wireless_survey_ui.py` and their tests.
+- High-conflict, additive: `core.py` (`WirelessSurveyConfig`, `AppConfig.wireless`, `run(band_survey=, ble_scan=)`, CLI flags, `HackRFCollector.sweep_range(timeout_s=)`), `gui.py` (Wireless survey group, run cards, Configuration › Wireless survey, Offline data button), `survey.py` (`FLAGS` gains `band_survey`, `ble_scan`), `survey_metrics.py`, `survey_report.py`, `survey_flow_ui.py`, `readiness.py`.
+- Data: `assets/us-band-plan.json` gains 10 band-level entries (433 MHz, Z-Wave, broadcast TV, ADS-B/UAT, land mobile); the plan file format is unchanged.
+- Packaging: optional `bluetooth` extra (`bleak==3.1.0`, MIT) and its Windows dependencies.
+
+`android-companion/` and shared contracts are untouched.
+
 ## 2026-12-23 — Claude: radar sensors and serial instruments (branch `claude/sleepy-maxwell-cb546k`)
 
 - Owner request: "find some way to add in radar into veilbreaker as well. I'm working on a project that utilizes 24Ghz and 60Ghz HLK-LD2450 and HLK-LD6004." Owner answers: mounting is wall or ceiling; both modules can be connected together "to search for and avoid interference"; the owner's custom array and remote worker units are later work.

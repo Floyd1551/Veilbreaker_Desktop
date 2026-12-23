@@ -17,7 +17,7 @@ class ContextTests(unittest.TestCase):
     def test_default_reference_boundaries(self):
         plan = default_plan()
         self.assertEqual(plan['region'], 'US')
-        self.assertEqual(len(plan['bands']), 154)
+        self.assertEqual(len(plan["bands"]), 164)
         self.assertTrue(bands_at(plan, 2402))
         self.assertNotIn('Wi-Fi 2.4 GHz Channel 1 (center 2412 MHz)', [b['label'] for b in bands_at(plan, 2422)])
 
