@@ -5,6 +5,8 @@ from veilbreaker.references import ARTICLES, by_slug
 
 ENVIRONMENT_ARTICLES = ('propagation-absorption-reflection-diffraction-and-scattering', 'multipath-and-fading',
                         'body-foliage-and-moisture-losses')
+# Reviewed 2026-12-23 outside the environmental-effect set; tested in test_radar_tools.
+DECEMBER_23_ARTICLES = ('mmwave-presence-radar',)
 GUIDE_HEADINGS = ('Symptom', 'Checks', 'What it means', 'In Veilbreaker', 'Escalate')
 
 
@@ -45,7 +47,7 @@ class RFContentTests(ContentCase):
         for article in ARTICLES:
             if article.group == 'RF fundamentals' and article.slug not in (
                     'rf-power-and-decibels', 'propagation-fresnel-obstacles-and-materials',
-                    'rf-thermal-noise-and-receiver-noise-figure', *ENVIRONMENT_ARTICLES):
+                    'rf-thermal-noise-and-receiver-noise-figure', *ENVIRONMENT_ARTICLES, *DECEMBER_23_ARTICLES):
                 self.assertEqual(article.reviewed, '2026-12-21', article.slug)
 
 
