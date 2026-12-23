@@ -124,3 +124,75 @@ class NetworkingPowerFieldContentTests(ContentCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class DeepenedReferenceTests(ContentCase):
+    """Worked examples and field tables added on 2026-12-23. Values were computed, not copied."""
+
+    def test_networking_depth(self):
+        self.assert_fragments({
+            'ipv4-cidr-and-ipv6-address-charts': ('255.255.255.192', '100.64.0.0/10', '169.254.0.0/16', 'RFC 6598',
+                                                  'fe80::/10', '64:ff9b::/96', '192.168.10.64/26', '.65–.126'),
+            'ethernet-frame-mtu-and-wire-time': ('123.04', '1.2304', '94.93%', '1,488,095', '1522', '1542'),
+            'networking-dhcp-dns-mtu-and-test-sequence': ('169.254', 'ping -f -l 1472', 'ping -M do -s 1472', 'nslookup',
+                                                          'Discover, Offer, Request',
+                                                          'veilbreaker://reference/path-trace-finding-where-loss-begins'),
+        }, 'Networking')
+
+    def test_power_fiber_depth(self):
+        self.assert_fragments({
+            'poe-power-source-and-powered-device': ('71.3 W', '0.35² × 20 = 2.45 W', '0.6² × 12.5 = 4.5 W', 'Class 8'),
+            'fiber-optics-loss-and-power-budget': ('3.5 dB/km', '0.75 dB', '0.3 dB', '3.1 dB', '2.55 dB', '1550 nm'),
+        }, 'Power and fiber')
+
+    def test_rf_depth(self):
+        self.assert_fragments({
+            'propagation-fresnel-obstacles-and-materials': ('17.32', '8.04 m', '4.82 m', '12.74', '0.37 m', '13.25 m',
+                                                            'veilbreaker://reference/terrain-path-assessment-and-line-of-sight'),
+            'rf-thermal-noise-and-receiver-noise-figure': ('1.18 dB', '4.18 dB', '−86 dBm', 'F1 + (F2 − 1)/G1'),
+        }, 'RF fundamentals')
+
+    def test_cellular_depth(self):
+        self.assert_fragments({
+            'cellular-channel-numbering': ('739.0 MHz', '2600.55 MHz', '3489.42 MHz', 'n77', '66436', '68586'),
+            'serving-cell-matching-and-the-cell-reference': (
+                'reference match', 'not found', 'conflicting references', 'incomplete identity',
+                'unsupported technology', 'reference unavailable', '54632', 'MCC 310',
+                'Cell references / assess path…', 'veilbreaker://configuration/Offline%20data'),
+        }, 'Cellular')
+
+    def test_worked_channel_examples_match_the_inspector(self):
+        from veilbreaker.cell_channel_tools import inspect_channel, lte_earfcn_to_mhz, nr_arfcn_to_mhz
+        self.assertEqual(lte_earfcn_to_mhz(12, 5110), 739.0)
+        self.assertEqual(nr_arfcn_to_mhz(520110), 2600.55)
+        self.assertEqual(nr_arfcn_to_mhz(632628), 3489.42)
+        self.assertEqual(inspect_channel('NR', 632628)['bands'], (77, 78))
+
+    def test_matching_statuses_named_in_the_article_exist_in_code(self):
+        from pathlib import Path
+        import veilbreaker.cell_matching as matching
+        source = Path(matching.__file__).read_text(encoding='utf-8')
+        for status in ('reference match', 'not found', 'conflicting references', 'incomplete identity',
+                       'unsupported technology', 'reference unavailable'):
+            self.assertIn(f"'{status}'", source)
+
+    def test_field_procedure_depth(self):
+        self.assert_fragments({
+            'survey-coverage-ap-identity-and-das': ('BSSID', 'interpolat', 'same device'),
+            'terrain-path-assessment-and-line-of-sight': (
+                'k = 4/3', 'sampled terrain obstructed', 'no sampled terrain obstruction', 'selected clearance met',
+                'insufficient clearance', 'unknown frequency', 'incomplete', 'bare-earth', '100 km',
+                'Assess selected path…'),
+            'evidence-integrity-and-verification': ('evidence-manifest.json', 'Integrity mismatch',
+                                                    'does not authenticate the author', 'veilbreaker verify',
+                                                    'Verify evidence ZIP…', 'SHA-256'),
+        })
+
+    def test_terrain_statuses_named_in_the_article_exist_in_code(self):
+        from veilbreaker.terrain_profile import assess_profile
+        clear = assess_profile([0, 500, 1000], [100, 100, 100], 10, 10, 5800, 4 / 3)
+        blocked = assess_profile([0, 500, 1000], [100, 140, 100], 10, 10, None, 1.0)
+        gap = assess_profile([0, 500, 1000], [100, None, 100], 10, 10)
+        self.assertEqual((clear['status'], clear['fresnel_status']), ('no sampled terrain obstruction', 'selected clearance met'))
+        self.assertEqual((blocked['status'], blocked['fresnel_status']), ('sampled terrain obstructed', 'unknown frequency'))
+        self.assertEqual(gap['status'], 'incomplete')

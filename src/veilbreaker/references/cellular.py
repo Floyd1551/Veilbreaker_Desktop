@@ -46,15 +46,34 @@ def _bundled_bands_body():
 
 
 ARTICLES = (
-    Article('cellular-channel-numbering', 'Cellular channel numbering', GROUP, '2026-10-30', '''<h2>LTE EARFCN and NR ARFCN</h2>
+    Article('cellular-channel-numbering', 'Cellular channel numbering', GROUP, '2026-12-23', '''<h2>LTE EARFCN and NR ARFCN</h2>
+<p><b>Reviewed 2026-12-23.</b> Converting reported channel numbers to frequencies, and why a channel number only suggests a band.</p>
 <p>Channel numbers label radio-frequency positions; they do not identify an operator, serving cell, tower or antenna. A phone may report a band directly. Treat a band inferred from channel range as a candidate, especially where NR bands overlap.</p>
 <table border="1" cellpadding="6"><tr><th>NR-ARFCN range</th><th>Global raster frequency (MHz)</th><th>Step</th></tr>
 <tr><td>0–599999</td><td>N × 0.005</td><td>5 kHz</td></tr>
 <tr><td>600000–2016666</td><td>3000 + (N − 600000) × 0.015</td><td>15 kHz</td></tr>
 <tr><td>2016667–3279165</td><td>24250.08 + (N − 2016667) × 0.06</td><td>60 kHz</td></tr></table>
-<p>This is the NR <b>global</b> frequency raster. A band-specific channel raster, permitted bandwidth, device capabilities and current regional rules still need checking. LTE EARFCN uses a band-specific downlink or uplink base frequency and offset. The inspector calculates <b>downlink</b> center frequency for selected U.S.-relevant LTE bands using 0.1 MHz steps from their documented band base and offset. It leaves unsupported bands and LTE uplink unresolved.</p>
+<p>This is the NR <b>global</b> frequency raster. A band-specific channel raster, permitted bandwidth, device capabilities and current regional rules still need checking.</p>
+<h3>LTE downlink</h3>
+<p>F_DL (MHz) = F_DL_low + 0.1 × (N_DL − N_Offs-DL), using the band's values from 3GPP TS 36.101. Selected U.S. bands:</p>
+<table border="1" cellpadding="6"><tr><th>Band</th><th>F_DL_low (MHz)</th><th>N_Offs-DL</th><th>Downlink EARFCN range</th></tr>
+<tr><td>2</td><td>1930</td><td>600</td><td>600–1199</td></tr>
+<tr><td>4</td><td>2110</td><td>1950</td><td>1950–2399</td></tr>
+<tr><td>5</td><td>869</td><td>2400</td><td>2400–2649</td></tr>
+<tr><td>12</td><td>729</td><td>5010</td><td>5010–5179</td></tr>
+<tr><td>13</td><td>746</td><td>5180</td><td>5180–5279</td></tr>
+<tr><td>14</td><td>758</td><td>5280</td><td>5280–5379</td></tr>
+<tr><td>66</td><td>2110</td><td>66436</td><td>66436–67335</td></tr>
+<tr><td>71</td><td>617</td><td>68586</td><td>68586–68935</td></tr></table>
+<h3>Worked examples (from Veilbreaker's own converter)</h3>
+<table border="1" cellpadding="6"><tr><th>Reported</th><th>Result</th></tr>
+<tr><td>LTE EARFCN 5110</td><td>Band 12: 729 + 0.1 × (5110 − 5010) = <b>739.0 MHz</b> downlink</td></tr>
+<tr><td>NR-ARFCN 520110</td><td>520110 × 0.005 = <b>2600.55 MHz</b></td></tr>
+<tr><td>NR-ARFCN 632628</td><td>3000 + 32628 × 0.015 = <b>3489.42 MHz</b>; candidate bands n77 and n78 overlap here, so the band stays a candidate unless the device reports it</td></tr></table>
+<p>The inspector calculates <b>downlink</b> center frequency for selected U.S.-relevant LTE bands using 0.1 MHz steps from their documented band base and offset. It leaves unsupported bands and LTE uplink unresolved. Try these in the <a href="veilbreaker://tool/cell_channel">Cellular channel inspector</a>.</p>
 <p>Bundled band-candidate table version: 2026-12-21, derived from the Android Open Source Project, with the LTE Band 66/67 boundary corrected to 3GPP TS 36.101 (Band 66 ends at EARFCN 67335). See the Cellular channel inspector for the actual bundled version.</p>
-<p>References: <a href="https://www.etsi.org/deliver/etsi_ts/138100_138199/138104/16.09.00_60/ts_138104v160900p.pdf">ETSI TS 138 104, global NR raster</a>; <a href="https://www.etsi.org/deliver/etsi_ts/136100_136199/136101/18.06.00_60/ts_136101v180600p.pdf">ETSI TS 136 101, LTE EARFCN</a>; <a href="https://android.googlesource.com/platform/frameworks/base/+/master/telephony/java/android/telephony/AccessNetworkUtils.java">AOSP channel ranges</a>; <a href="https://android.googlesource.com/platform/frameworks/base/+/master/telephony/java/android/telephony/AccessNetworkConstants.java">AOSP LTE offsets</a>. Standards and regulatory material should be rechecked before operational decisions.</p>''',
+<p><b>Limitations:</b> Channel and band tables change as standards are revised. A frequency derived from a channel number is calculated, not measured, and does not show which operator uses it in a given place. Standards and regulatory material should be rechecked before operational decisions.</p>
+<p><b>Sources:</b> <a href="https://www.etsi.org/deliver/etsi_ts/138100_138199/138104/16.09.00_60/ts_138104v160900p.pdf">ETSI TS 138 104, global NR raster</a>; <a href="https://www.etsi.org/deliver/etsi_ts/136100_136199/136101/18.06.00_60/ts_136101v180600p.pdf">ETSI TS 136 101, LTE EARFCN</a>; <a href="https://android.googlesource.com/platform/frameworks/base/+/master/telephony/java/android/telephony/AccessNetworkUtils.java">AOSP channel ranges</a>; <a href="https://android.googlesource.com/platform/frameworks/base/+/master/telephony/java/android/telephony/AccessNetworkConstants.java">AOSP LTE offsets</a>.</p>''',
             related_tools=('cell_channel',), keywords=('EARFCN', 'NR-ARFCN', 'raster')),
     Article('wireless-measurements-rssi-rsrp-rsrq-and-sinr', 'Wireless measurements: RSSI, RSRP, RSRQ and SINR', GROUP, '2026-10-30', '''<h2>What the measurements tell you</h2>
 <table border="1" cellpadding="6"><tr><th>Measurement</th><th>Interpretation</th></tr>
@@ -185,4 +204,28 @@ ARTICLES = (
             _bundled_bands_body(),
             related_tools=('cell_channel',),
             keywords=('band', 'EARFCN', 'NR-ARFCN', 'channel range', 'band candidates', 'LTE', 'NR', '5G')),
+    Article('serving-cell-matching-and-the-cell-reference', 'Serving-cell matching and the cell reference', GROUP, '2026-12-23', '''<h2>Serving-cell matching and the cell reference</h2>
+<p><b>Reviewed 2026-12-23.</b> What Veilbreaker can and cannot say about where a serving cell is, from a device's report and an offline cell reference.</p>
+<h3>Where to find it</h3>
+<p>Open a test or survey on the map and choose <b>Cell references / assess path…</b>. Pick a reference and <b>Use selected reference</b>, or <b>Install included cell reference</b> for the one shipped with Veilbreaker. Select a test and choose <b>Match serving cells in selected test</b>. Each row shows the observation, radio and network, a status, the reference position, and the distance and bearing from where the device was. From a row, <b>Show selected bearing</b> draws it on the map and <b>Assess selected path…</b> checks the terrain between the two points.</p>
+<h3>What is matched</h3>
+<p>Only serving cells the device reported as registered, on LTE or NR, are matched. The lookup uses the full identity: radio, MCC, MNC, TAC and cell ID. A PCI and a channel number are not used, because PCIs are reused across a network and channels are shared by many cells.</p>
+<table border="1" cellpadding="6"><tr><th>Status</th><th>Meaning</th></tr>
+<tr><td>reference match</td><td>The identity was found, at one position.</td></tr>
+<tr><td>conflicting references</td><td>The identity was found at more than one position. Treat every candidate as unconfirmed.</td></tr>
+<tr><td>not found</td><td>The identity is not in the active reference. That does not mean the cell is new or unusual: the reference may not cover its MCC or area.</td></tr>
+<tr><td>incomplete identity</td><td>The device did not report every part of the identity, so nothing was looked up.</td></tr>
+<tr><td>unsupported technology</td><td>Not LTE or NR.</td></tr>
+<tr><td>reference unavailable</td><td>No cell reference is active.</td></tr>
+<tr><td>candidate display limit reached</td><td>More than 200 candidates in one test; later rows are not looked up.</td></tr></table>
+<h3>Reading an LTE cell ID</h3>
+<p>An LTE cell ID (ECI) is 28 bits: a 20-bit eNodeB ID followed by an 8-bit cell number. ECI 13985804 is eNodeB <b>54632</b>, cell 12 (13985804 = 54632 × 256 + 12). Cells with the same eNodeB ID are normally on the same site. An NR cell ID is 36 bits, but the operator chooses how many of them (22 to 32) form the gNodeB ID, so it cannot be split without that setting.</p>
+<h3>What a reference position is</h3>
+<p>OpenCellID positions are estimated from crowd-sourced measurements, so they lean toward where people travel, such as roads, and can be hundreds of metres or more from the antenna. Veilbreaker labels them "estimated cell location". Distance and bearing are calculated from the observation's location to that estimate; read them with the location quality shown for the observation.</p>
+<h3>Coverage of the included reference</h3>
+<p>The reference shipped in the 2026-10 release holds the OpenCellID MCC 311 country export. U.S. operators use several MCCs: Verizon commonly reports MCC 311, while AT&amp;T and T-Mobile commonly report MCC 310, so their cells show "not found" until a reference covering MCC 310 is imported. Use <b>Import full OpenCellID CSV/GZIP or operator JSON…</b> with an export from your own OpenCellID account, or an operator-supplied file. See <a href="veilbreaker://configuration/Offline%20data">Offline data</a> for what is installed.</p>
+<p><b>Limitations:</b> A match places a cell identity near an estimated position; it does not locate an antenna, show its direction or confirm that the device was served from there. Reference data ages as operators change their networks. Veilbreaker does not decode or contact the network; it reads what the device reported.</p>
+<p><b>Sources:</b> <a href="https://opencellid.org">OpenCellID</a> (CC BY-SA 4.0); <a href="https://www.3gpp.org/DynaReport/36300.htm">3GPP TS 36.300</a> (E-UTRAN cell identity); <a href="https://www.3gpp.org/DynaReport/38300.htm">3GPP TS 38.300</a> (NR cell identity).</p>''',
+            related_tools=('cell_channel', 'signal_guide'),
+            keywords=('OpenCellID', 'serving cell', 'cell ID', 'ECI', 'eNodeB', 'gNodeB', 'TAC', 'MCC', 'MNC', 'tower', 'match')),
 )

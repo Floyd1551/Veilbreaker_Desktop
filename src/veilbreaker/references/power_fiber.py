@@ -7,17 +7,53 @@ from .article import Article
 GROUP = 'Power and fiber'
 
 ARTICLES = (
-    Article('poe-power-source-and-powered-device', 'PoE power: source and powered device', GROUP, '2026-10-30', '''<h2>PoE power: source and powered device</h2>
+    Article('poe-power-source-and-powered-device', 'PoE power: source and powered device', GROUP, '2026-12-23', '''<h2>PoE power: source and powered device</h2>
+<p><b>Reviewed 2026-12-23.</b> Why a powered device receives less than the switch port supplies, and how to check a switch's power budget.</p>
 <p>A power sourcing equipment (PSE) rating is not identical to the power available to a powered device (PD). The figures below are maximum standard type capabilities, not an assertion that every port or switch supports them.</p>
 <table border="1" cellpadding="6"><tr><th>PoE type</th><th>Maximum PSE output</th><th>Maximum PD power</th><th>Pairs</th></tr><tr><td>Type 1 / 802.3af</td><td>15.4 W</td><td>12.95 W</td><td>2</td></tr><tr><td>Type 2 / 802.3at</td><td>30 W</td><td>25.5 W</td><td>2</td></tr><tr><td>Type 3 / 802.3bt</td><td>60 W</td><td>51 W</td><td>4</td></tr><tr><td>Type 4 / 802.3bt</td><td>90 W</td><td>71 W</td><td>4</td></tr></table>
-<p><b>Limitations:</b> Actual allocation depends on negotiation, equipment capabilities, the shared switch budget, cable condition and channel loss. Check device power needs and vendor specifications. Passive or proprietary powering may not follow IEEE negotiation; verify compatibility before connecting.</p>
-<p>Source: <a href="https://www.cisco.com/c/en/us/products/collateral/networking/industrial-switches/poe-ind-data-control-single-cable-so.html">Cisco, PoE for Industrial Automation, Tables 1–2</a>; reference checked 2026-10-30.</p>''',
+<h3>Power classes</h3>
+<table border="1" cellpadding="6"><tr><th>Class</th><th>PSE output</th><th>PD power</th><th>Type</th></tr>
+<tr><td>Class 0 (default)</td><td>15.4 W</td><td>12.95 W</td><td>1</td></tr>
+<tr><td>Class 1</td><td>4.0 W</td><td>3.84 W</td><td>1</td></tr>
+<tr><td>Class 2</td><td>7.0 W</td><td>6.49 W</td><td>1</td></tr>
+<tr><td>Class 3</td><td>15.4 W</td><td>12.95 W</td><td>1</td></tr>
+<tr><td>Class 4</td><td>30 W</td><td>25.5 W</td><td>2</td></tr>
+<tr><td>Class 5</td><td>45 W</td><td>40 W</td><td>3</td></tr>
+<tr><td>Class 6</td><td>60 W</td><td>51 W</td><td>3</td></tr>
+<tr><td>Class 7</td><td>75 W</td><td>62 W</td><td>4</td></tr>
+<tr><td>Class 8</td><td>90 W</td><td>71.3 W (often quoted as 71 W)</td><td>4</td></tr></table>
+<h3>Where the difference goes</h3>
+<p>The gap between PSE output and PD power is the allowance for heating in a 100 m channel. Type 1 assumes 350 mA through 20 Ω of loop resistance: 0.35² × 20 = 2.45 W, which is 15.4 − 12.95. Type 2 assumes 600 mA through 12.5 Ω: 0.6² × 12.5 = 4.5 W, which is 30 − 25.5. Shorter or heavier cable loses less, but the switch still budgets by class unless it allocates by measured draw.</p>
+<h3>Budget example</h3>
+<p>A switch with a 370 W PoE budget that allocates by class can power twelve Class 4 access points (12 × 30 W = 360 W) with 10 W to spare; a thirteenth is refused even if the others draw less. A switch that allocates by measured draw may accept it and then shed a port when radios or heaters load up. Read the switch's own PoE status for the method it uses, and plan with the <a href="veilbreaker://tool/poe_budget">PoE budget</a> tool.</p>
+<h3>Field checks</h3>
+<ul><li>Port reports power denied, or the device boot-loops: budget exhausted or class negotiation failing.</li>
+<li>Device restarts under load: marginal budget, long or damaged cable, or a bad patch.</li>
+<li>Passive injectors (fixed 24 V or 48 V) do not negotiate. Connecting one to equipment that expects IEEE negotiation, or the reverse, can damage it: verify before connecting.</li></ul>
+<p><b>Limitations:</b> Actual allocation depends on negotiation, equipment capabilities, the shared switch budget, cable condition and channel loss. Check device power needs and vendor specifications. Passive or proprietary powering may not follow IEEE negotiation; verify compatibility before connecting. Veilbreaker does not measure PoE.</p>
+<p><b>Sources:</b> <a href="https://www.cisco.com/c/en/us/products/collateral/networking/industrial-switches/poe-ind-data-control-single-cable-so.html">Cisco, PoE for Industrial Automation, Tables 1–2</a>; reference checked 2026-10-30. Class values follow IEEE Std 802.3bt-2018.</p>''',
             related_tools=('poe_budget',), keywords=('PSE', 'PD', '802.3at', '802.3bt')),
-    Article('fiber-optics-loss-and-power-budget', 'Fiber optics loss and power budget', GROUP, '2026-10-30', '''<h2>Fiber optics loss and power budget</h2>
+    Article('fiber-optics-loss-and-power-budget', 'Fiber optics loss and power budget', GROUP, '2026-12-23', '''<h2>Fiber optics loss and power budget</h2>
+<p><b>Reviewed 2026-12-23.</b> Adding up a link's allowable loss, comparing it with what was measured, and checking the transceivers have margin.</p>
 <p>Estimate optical path loss at the operating wavelength by adding fiber attenuation, mated connector pair loss, splice loss and any other optical components. Compare worst-case transmitter output minus path loss with the receiver sensitivity and maximum input limits; retain margin.</p>
 <table border="1" cellpadding="6"><tr><th>Path element</th><th>Planning input</th><th>Field check</th></tr><tr><td>Fiber</td><td>Length × attenuation per distance at the wavelength</td><td>Use cable specification and test at the applicable wavelength.</td></tr><tr><td>Connector</td><td>Loss per mated pair</td><td>Inspect and clean; count connections along the full link.</td></tr><tr><td>Splice</td><td>Loss per splice</td><td>Use actual splice specifications and test results.</td></tr><tr><td>Transceiver</td><td>Worst-case transmit power, sensitivity and maximum input</td><td>Use the actual module and link specifications.</td></tr></table>
-<p><b>Limitations:</b> A calculated loss budget is not measured loss or proof of performance. Bend loss, contamination, mismatched launch conditions, measurement uncertainty and receiver overload can affect results. Do not apply one generic attenuation value to every fiber or wavelength. Follow the appropriate link standard and manufacturer instructions.</p>
-<p>Source: <a href="https://www.flukenetworks.com/knowledge-base/simplifiber-pro/loss-budget-calculation-simplifiber-pro">Fluke Networks, Fiber Optic Link Loss Budget Calculation (2014-03-03)</a>; reference checked 2026-10-30.</p>''',
+<h3>Planning allowances</h3>
+<p>TIA-568-C.3 gives these maximum allowances. Later editions tightened some of them, so use the edition your contract names; real components are usually better.</p>
+<table border="1" cellpadding="6"><tr><th>Element</th><th>Maximum allowance</th></tr>
+<tr><td>Multimode fiber, 850 nm</td><td>3.5 dB/km</td></tr>
+<tr><td>Multimode fiber, 1300 nm</td><td>1.5 dB/km</td></tr>
+<tr><td>Single-mode fiber, inside plant (1310 and 1550 nm)</td><td>1.0 dB/km</td></tr>
+<tr><td>Single-mode fiber, outside plant (1310 and 1550 nm)</td><td>0.5 dB/km</td></tr>
+<tr><td>Mated connector pair</td><td>0.75 dB</td></tr>
+<tr><td>Splice</td><td>0.3 dB</td></tr></table>
+<h3>Worked examples</h3>
+<p>Single-mode outside plant, 2 km at 1310 nm, a connector pair at each patch panel and two splices: 2 × 0.5 + 2 × 0.75 + 2 × 0.3 = <b>3.1 dB</b> allowable. A measured 1.4 dB passes. A measured 4.0 dB fails and usually points to a dirty connector or a tight bend before the fiber itself.</p>
+<p>Multimode, 300 m at 850 nm with two connector pairs: 0.3 × 3.5 + 2 × 0.75 = <b>2.55 dB</b>.</p>
+<p>Power budget is the minimum transmitter output minus the receiver sensitivity. For a hypothetical module with −8.2 dBm minimum output and −14.4 dBm sensitivity, the budget is 6.2 dB, leaving 3.1 dB of margin over the first example. Also check the receiver's maximum input: a long-reach optic on a short link can overload the receiver and need an attenuator. Calculate with the <a href="veilbreaker://tool/fiber_budget">fiber budget</a> tool.</p>
+<h3>Wavelength matters</h3>
+<p>Bend loss rises sharply at longer wavelengths. A single-mode link that passes at 1310 nm but shows extra loss at 1550 nm suggests a tight bend (macrobend) rather than a connector fault.</p>
+<p><b>Limitations:</b> A calculated loss budget is not measured loss or proof of performance. Bend loss, contamination, mismatched launch conditions, measurement uncertainty and receiver overload can affect results. Do not apply one generic attenuation value to every fiber or wavelength. Follow the appropriate link standard and manufacturer instructions. Veilbreaker does not measure optical power.</p>
+<p><b>Sources:</b> <a href="https://www.flukenetworks.com/knowledge-base/simplifiber-pro/loss-budget-calculation-simplifiber-pro">Fluke Networks, Fiber Optic Link Loss Budget Calculation (2014-03-03)</a>; reference checked 2026-10-30. Allowances follow ANSI/TIA-568-C.3.</p>''',
             related_tools=('fiber_budget',), keywords=('splice', 'connector loss', 'optical')),
     Article('fiber-connectors-and-inspection', 'Fiber connectors and inspection', GROUP, '2026-12-21', '''<h2>Fiber connectors and inspection</h2>
 <p><b>Reviewed 2026-12-21.</b> Recognizing connectors, avoiding the costly mistakes, and inspecting before connecting.</p>

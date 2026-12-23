@@ -118,4 +118,44 @@ ARTICLES = (
 <p><b>Sources:</b> <a href="https://www.ogc.org/standard/kml/">OGC KML 2.2 standard</a>; <a href="https://www.rfc-editor.org/rfc/rfc7946">RFC 7946, The GeoJSON Format</a>; <a href="https://docs.qgis.org/latest/en/docs/user_manual/managing_data_source/opening_data.html">QGIS User Manual, opening data</a>; <a href="https://owasp.org/www-community/attacks/CSV_Injection">OWASP, CSV injection</a>.</p>''',
             related_tools=(),
             keywords=('KML', 'Google Earth', 'QGIS', 'GeoJSON', 'CSV', 'GIS', 'export', 'map', 'WGS 84', 'heat map')),
+    Article('terrain-path-assessment-and-line-of-sight', 'Terrain path assessment and line of sight', GROUP, '2026-12-23', '''<h2>Terrain path assessment and line of sight</h2>
+<p><b>Reviewed 2026-12-23.</b> Checking whether sampled terrain blocks the straight path between two antennas, and what the result does not cover.</p>
+<h3>Where to find it</h3>
+<p>From a matched cell, choose <b>Assess selected path…</b> in the cell reference window; from a structure, use <b>Nearby structures / assess path…</b> on the map. Choose terrain (an installed USGS terrain pack or a GeoTIFF), confirm its elevation units, and enter both antenna heights above ground. Frequency is optional. Choose the Earth model: <b>Geometric Earth (k = 1)</b> or <b>Assumed refraction (k = 4/3)</b>.</p>
+<h3>How it is calculated</h3>
+<p>Terrain is sampled along the path (3 to 4096 samples, at most 100 km). A straight line joins the two antenna tips. Each sample's ground height is raised by the Earth bulge, d × (D − d) / (2 × k × R) with R = 6,371,008.8 m, and clearance is the line height minus that effective ground. With a frequency, the first Fresnel radius is calculated at every sample and compared with 60% of it. See <a href="veilbreaker://reference/propagation-fresnel-obstacles-and-materials">Propagation: Fresnel, obstacles and materials</a> for the formulas and a worked example.</p>
+<table border="1" cellpadding="6"><tr><th>Result</th><th>Meaning</th></tr>
+<tr><td>no sampled terrain obstruction</td><td>Every sample between the ends is below the line.</td></tr>
+<tr><td>sampled terrain obstructed</td><td>At least one sample reaches the line; the report gives the first obstruction's distance.</td></tr>
+<tr><td>incomplete</td><td>A sample has no elevation (outside the terrain or a no-data cell). No clearance is claimed; the graph shows the gaps.</td></tr>
+<tr><td>selected clearance met</td><td>Clearance is at least 60% of the first Fresnel radius everywhere.</td></tr>
+<tr><td>insufficient clearance</td><td>Some sample is inside 60% of the first Fresnel radius, even if the line itself is clear.</td></tr>
+<tr><td>unknown frequency</td><td>No frequency was given, so Fresnel clearance was not assessed.</td></tr></table>
+<h3>What the terrain shows</h3>
+<p>USGS 3DEP elevation is bare-earth: trees, buildings and towers are not in it. A clear result over a forest or a city can still be blocked. Samples are spaced along the path, so a narrow ridge between two samples can be missed; terrain cell size limits detail.</p>
+<p><b>Limitations:</b> This is a geometric clearance check, not a propagation, coverage or connectivity prediction. It does not model diffraction, reflection, foliage, buildings or weather. Antenna heights you enter are operator inputs. The 4/3 Earth model is an explicit assumption about the atmosphere, not a measurement.</p>
+<p><b>Sources:</b> <a href="https://www.usgs.gov/3d-elevation-program">USGS 3D Elevation Program</a>; <a href="https://www.itu.int/rec/R-REC-P.530/en">ITU-R P.530, terrestrial line-of-sight systems</a>; <a href="https://www.itu.int/rec/R-REC-P.526/en">ITU-R P.526, diffraction</a>.</p>''',
+            related_tools=('fresnel', 'curvature', 'fspl', 'link_budget'),
+            keywords=('terrain', 'line of sight', 'LOS', 'profile', 'DEM', '3DEP', 'clearance', 'k-factor', 'earth bulge')),
+    Article('evidence-integrity-and-verification', 'Evidence integrity and verification', GROUP, '2026-12-23', '''<h2>Evidence integrity and verification</h2>
+<p><b>Reviewed 2026-12-23.</b> What an exported evidence ZIP proves, how to check it, and how to keep that check meaningful.</p>
+<h3>What is in an evidence ZIP</h3>
+<p>Every evidence ZIP Veilbreaker exports holds <code>evidence-manifest.json</code>. It lists each file in the ZIP with its size and SHA-256 hash, plus the Veilbreaker version and the export's metadata. A SHA-256 hash changes completely if a single byte of a file changes.</p>
+<h3>How to verify</h3>
+<p>In the <a href="veilbreaker://workspace/Evidence">Evidence</a> workspace, choose <b>Verify evidence ZIP…</b>, or run <code>veilbreaker verify &lt;file.zip&gt;</code>. Verification reads the ZIP without extracting it.</p>
+<table border="1" cellpadding="6"><tr><th>Result</th><th>Meaning</th></tr>
+<tr><td>verified</td><td>"All N files match the SHA-256 manifest. This does not authenticate the author."</td></tr>
+<tr><td>Integrity mismatch: <i>file</i></td><td>That file's size or hash differs from the manifest: it changed after export.</td></tr>
+<tr><td>Archive files do not match the manifest</td><td>A file was added or removed.</td></tr>
+<tr><td>Duplicate archive entries / Unexpected archive path</td><td>The ZIP is ambiguous or unsafe to read and was refused.</td></tr>
+<tr><td>unverified</td><td>An older bundle with no manifest; its contents cannot be checked.</td></tr></table>
+<h3>Keeping the check meaningful</h3>
+<p>Anyone who can edit a ZIP can also rewrite its manifest. Record the hash of the whole ZIP somewhere separate when you export it, such as a case note or a message to yourself, and compare later:</p>
+<ul><li>Windows: <code>Get-FileHash file.zip -Algorithm SHA256</code> in PowerShell, or <code>certutil -hashfile file.zip SHA256</code></li>
+<li>Linux: <code>sha256sum file.zip</code></li></ul>
+<p>Note who handled the file, when and why. Keep the original export unchanged and work on copies. See <a href="veilbreaker://reference/evidence-first-field-method">Evidence-first field method</a>.</p>
+<p><b>Limitations:</b> A matching hash shows the files are unchanged since the manifest was written. It does not show who made them, that the measurements were correct, or that the device clock was right. Verification is limited to 512 MiB of contents.</p>
+<p><b>Sources:</b> <a href="https://csrc.nist.gov/pubs/fips/180-4/upd1/final">NIST FIPS 180-4, Secure Hash Standard</a>; <a href="https://csrc.nist.gov/pubs/sp/800/86/final">NIST SP 800-86, integrating forensic techniques</a>.</p>''',
+            related_tools=(),
+            keywords=('evidence', 'hash', 'SHA-256', 'integrity', 'verify', 'manifest', 'chain of custody', 'tamper')),
 )

@@ -7,12 +7,24 @@ from .article import Article
 GROUP = 'Wi-Fi'
 
 ARTICLES = (
-    Article('survey-coverage-ap-identity-and-das', 'Survey coverage, AP identity and DAS', GROUP, '2026-10-30', '''<h2>What a coverage map can claim</h2>
+    Article('survey-coverage-ap-identity-and-das', 'Survey coverage, AP identity and DAS', GROUP, '2026-12-23', '''<h2>What a coverage map can claim</h2>
+<p><b>Reviewed 2026-12-23.</b> What a survey point records, what a heat map adds between points, and when two surveys can be compared.</p>
 <p>A measurement map can show signal strength without knowing an AP identity. It then describes the connection observed at each point, which may change transmitter while you walk.</p>
 <p>For transmitter-specific coverage, retain a stable Wi-Fi BSSID or full cellular identity. An SSID is a network name, and a PCI alone is not a globally unique cell identifier. A DAS can use a shared cell identity across multiple remote antennas; that does not reveal which remote served the phone.</p>
-<p><b>Measured points</b> show actual observations. A smoothed heat map estimates between them. Keep floors, visits, metrics, bands and incompatible acquisition settings separate. A missing sample must not appear as weak signal.</p>
+<h3>Identifiers</h3>
+<table border="1" cellpadding="6"><tr><th>Identifier</th><th>Identifies</th><th>Does not identify</th></tr>
+<tr><td>SSID</td><td>A Wi-Fi network name</td><td>An access point; many APs and bands share one SSID</td></tr>
+<tr><td>BSSID</td><td>One radio interface on one AP (usually per band, sometimes per SSID)</td><td>The physical AP when it runs several BSSIDs</td></tr>
+<tr><td>PCI</td><td>A cell locally, among neighbours (0–503 LTE, 0–1007 NR)</td><td>A unique cell; PCIs are reused across a network</td></tr>
+<tr><td>MCC, MNC, TAC and cell ID together</td><td>A cell in the operator's network</td><td>Where its antenna is; see <a href="veilbreaker://reference/serving-cell-matching-and-the-cell-reference">serving-cell matching</a></td></tr></table>
+<h3>Collecting comparable points</h3>
+<ul><li>Use the same device model, holding position and orientation for every point you intend to compare.</li>
+<li>Pause briefly at each point: phones report signal values that may be seconds old.</li>
+<li>Note doors, floors and crowds; they change readings between visits.</li></ul>
+<p><b>Measured points</b> show actual observations. A smoothed heat map estimates between them by interpolation: the colour between two points is calculated, not measured, and it is least reliable where points are sparse or a wall lies between them. Keep floors, visits, metrics, bands and incompatible acquisition settings separate. A missing sample must not appear as weak signal. Compare surveys only when they used the same device, band and metric.</p>
 <p>Manually placed points are operator observations, not GPS fixes. Floor-plan coordinates have no geographic meaning without explicit registration.</p>
-<p>Reference: <a href="https://developer.android.com/reference/android/net/wifi/WifiInfo">Android Wi-Fi connection information</a>.</p>''',
+<p><b>Limitations:</b> A phone or laptop reports what its own radio received, with its own antenna and calibration; another device at the same spot can read several dB differently. A coverage map does not show capacity or interference.</p>
+<p><b>Sources:</b> <a href="https://developer.android.com/reference/android/net/wifi/WifiInfo">Android Wi-Fi connection information</a>; <a href="https://developer.android.com/reference/android/telephony/CellIdentityLte">Android LTE cell identity</a>.</p>''',
             related_tools=('wifi_channels',), keywords=('heat map', 'BSSID', 'coverage map')),
     Article('wi-fi-channels-and-widths', 'Wi-Fi channels and widths', GROUP, '2026-12-21', '''<h2>Wi-Fi channels and widths</h2>
 <p><b>Reviewed 2026-12-21.</b> Channel geometry for field planning in a U.S.-focused view, matching the Wi-Fi channel inspector.</p>

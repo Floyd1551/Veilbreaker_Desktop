@@ -28,22 +28,36 @@ ARTICLES = (
 <p>Add or subtract dB (gains, losses) to dBm. Never add two dBm values: the sum of two equal powers is +3.01 dB, not double the dBm figure. Convert with the <a href="veilbreaker://tool/power_dbm">dBm</a>, <a href="veilbreaker://tool/power_mw">mW</a> and <a href="veilbreaker://tool/power_w">W</a> tools.</p>
 <p>Source: <a href="https://www.itu.int/rec/R-REC-V.574/en">ITU-R V.574, use of the decibel and the neper</a>.</p>''',
             related_tools=('power_dbm', 'power_mw', 'power_w', 'eirp'), keywords=('dB', 'dBm', 'dBi', 'ratio')),
-    Article('propagation-fresnel-obstacles-and-materials', 'Propagation: Fresnel, obstacles and materials', GROUP, '2026-10-30', '''<h2>Seeing the path around the signal</h2>
+    Article('propagation-fresnel-obstacles-and-materials', 'Propagation: Fresnel, obstacles and materials', GROUP, '2026-12-23', '''<h2>Seeing the path around the signal</h2>
+<p><b>Reviewed 2026-12-23.</b> How much space a radio path needs around the straight line, how much the Earth's curve takes, and what obstacles do.</p>
 <p>Visual line of sight alone does not establish radio clearance. The first Fresnel zone occupies space around the direct path. The 60% radius is a planning guide, not a guarantee of service.</p>
+<h3>First Fresnel zone radius</h3>
+<p>r1 (m) = 17.32 × √(d1 × d2 / (f × D)), with d1 and d2 the distances to each end and D the path length in km, and f in GHz. For a 5 km path at 5.8 GHz, at the midpoint: r1 = <b>8.04 m</b>, and 60% of it is <b>4.82 m</b>. The zone is widest at the midpoint and narrows toward each antenna; lower frequencies need more room. Calculate with the <a href="veilbreaker://tool/fresnel">Fresnel zone</a> tool.</p>
+<h3>Earth bulge</h3>
+<p>h (m) = d1 × d2 / (12.74 × k), distances in km. At the middle of the 5 km path it is 0.49 m with geometric Earth (k = 1) and <b>0.37 m</b> with the standard-atmosphere assumption k = 4/3. On a 30 km path it is <b>13.25 m</b> at k = 4/3, enough to block a path that looks clear on a flat map. The k factor changes with weather: values below 1 (sub-refraction) raise the effective bulge. See the <a href="veilbreaker://tool/curvature">Earth curvature</a> tool.</p>
+<p>For planning, a point on the path is clear when the line between the antennas passes above obstacle height + Earth bulge + 0.6 × r1 at that point. Veilbreaker's <a href="veilbreaker://reference/terrain-path-assessment-and-line-of-sight">terrain path assessment</a> applies this to sampled terrain.</p>
+<h3>Obstacles and materials</h3>
 <table border="1" cellpadding="6"><tr><th>Operator observation</th><th>Possible effect to investigate</th></tr>
 <tr><td>Concrete or reinforced pillar</td><td>Attenuation, reflection and edge diffraction; composition and geometry matter.</td></tr>
 <tr><td>Metal panels or coated glazing</td><td>Reflection and attenuation; the effect depends on frequency and angle.</td></tr>
 <tr><td>Foliage, moisture or people</td><td>Variable absorption, scattering and obstruction.</td></tr>
 <tr><td>Different antenna orientations</td><td>Polarization and antenna-pattern differences.</td></tr></table>
 <p>A power measurement cannot identify which mechanism caused a change. Avoid assigning a fixed loss to all concrete walls. Record material, position, orientation and uncertainty; compare repeat measurements on both sides or along a route.</p>
-<p>References: <a href="https://www.itu.int/rec/R-REC-P.526/en">ITU-R P.526</a>, <a href="https://www.itu.int/rec/R-REC-P.2040/en">ITU-R P.2040</a>.</p>''',
-            related_tools=('fresnel', 'curvature', 'fspl'), keywords=('line of sight', 'obstruction', 'materials')),
-    Article('rf-thermal-noise-and-receiver-noise-figure', 'RF thermal noise and receiver noise figure', GROUP, '2026-10-30', '''<h2>RF thermal noise and receiver noise figure</h2>
+<p><b>Limitations:</b> These are planning geometry, not a prediction of received signal. Diffraction, multipath, foliage and buildings are not modelled, and material losses vary widely with frequency, thickness and moisture.</p>
+<p><b>Sources:</b> <a href="https://www.itu.int/rec/R-REC-P.526/en">ITU-R P.526, propagation by diffraction</a>; <a href="https://www.itu.int/rec/R-REC-P.2040/en">ITU-R P.2040, building materials</a>; <a href="https://www.itu.int/rec/R-REC-P.530/en">ITU-R P.530, terrestrial line-of-sight systems</a>.</p>''',
+            related_tools=('fresnel', 'curvature', 'fspl'), keywords=('line of sight', 'obstruction', 'materials', 'earth bulge', 'k-factor')),
+    Article('rf-thermal-noise-and-receiver-noise-figure', 'RF thermal noise and receiver noise figure', GROUP, '2026-12-23', '''<h2>RF thermal noise and receiver noise figure</h2>
+<p><b>Reviewed 2026-12-23.</b> The noise floor a receiver starts from, how a chain of components adds to it, and how that sets sensitivity.</p>
 <p>At the standard reference temperature of 290 K, available thermal noise is approximately −174 dBm/Hz. For bandwidth B in hertz, the ideal input noise is approximately −174 + 10 log10(B) dBm. Add receiver noise figure in dB for a simple input-referred estimate.</p>
 <table border="1" cellpadding="6"><tr><th>Equivalent noise bandwidth</th><th>Thermal noise at 290 K</th><th>With 5 dB receiver noise figure</th></tr>
 <tr><td>1 Hz</td><td>−174 dBm</td><td>−169 dBm</td></tr><tr><td>10 kHz</td><td>−134 dBm</td><td>−129 dBm</td></tr><tr><td>1 MHz</td><td>−114 dBm</td><td>−109 dBm</td></tr><tr><td>10 MHz</td><td>−104 dBm</td><td>−99 dBm</td></tr><tr><td>20 MHz</td><td>−101 dBm</td><td>−96 dBm</td></tr></table>
-<p><b>Limitations:</b> These are rounded estimates for matched thermal noise, not an SDR measurement or a sensitivity guarantee. Equivalent noise bandwidth may differ from nominal channel width. Temperature, filtering, interference and other noise sources matter; −174 dBm/Hz is not an absolute lower bound at other temperatures.</p>
-<p>Source: <a href="https://www.keysight.com/us/en/assets/7018-06808/application-notes/5952-8255.pdf">Keysight, Noise Figure Measurement Accuracy, application note 57-2</a>; reference checked 2026-10-30.</p>''',
+<h3>Cascaded noise figure</h3>
+<p>For stages in order, using linear noise factors F and gains G (not dB): F = F1 + (F2 − 1)/G1 + (F3 − 1)/(G1 × G2) + … The first stage dominates when it has gain.</p>
+<p>A low-noise amplifier with 1 dB noise figure and 20 dB gain, followed by a receiver with 8 dB noise figure, gives a system noise figure of <b>1.18 dB</b>. Put 3 dB of coax loss in front of the same amplifier and it becomes <b>4.18 dB</b>: loss ahead of the first amplifier adds directly to the noise figure. This is why amplifiers are mounted at the antenna. Calculate chains with the <a href="veilbreaker://tool/cascade_nf">cascaded noise figure</a> tool.</p>
+<h3>From noise floor to sensitivity</h3>
+<p>Sensitivity ≈ −174 + 10 log10(B) + noise figure + required signal-to-noise ratio. For a 20 MHz channel, 5 dB noise figure and 10 dB required SNR: −101 + 5 + 10 = <b>−86 dBm</b>. The required SNR depends on modulation and coding; take it from the standard or the equipment datasheet. See the <a href="veilbreaker://tool/receiver_sensitivity">receiver sensitivity</a> tool.</p>
+<p><b>Limitations:</b> These are rounded estimates for matched thermal noise, not an SDR measurement or a sensitivity guarantee. Equivalent noise bandwidth may differ from nominal channel width. Temperature, filtering, interference and other noise sources matter; −174 dBm/Hz is not an absolute lower bound at other temperatures. Veilbreaker does not claim a noise figure for any SDR.</p>
+<p><b>Sources:</b> <a href="https://www.keysight.com/us/en/assets/7018-06808/application-notes/5952-8255.pdf">Keysight, Noise Figure Measurement Accuracy, application note 57-2</a>; reference checked 2026-10-30.</p>''',
             related_tools=('noise', 'receiver_sensitivity', 'cascade_nf'), keywords=('kTB', '-174 dBm/Hz', 'noise floor')),
     Article('frequency-wavelength-and-band-names', 'Frequency, wavelength and band names', GROUP, '2026-12-21', '''<h2>Frequency, wavelength and band names</h2>
 <p><b>Reviewed 2026-12-21.</b> Converting between frequency and wavelength, and reading ITU band names correctly.</p>

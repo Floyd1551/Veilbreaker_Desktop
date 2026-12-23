@@ -30,7 +30,7 @@ class ArticleStructureTests(unittest.TestCase):
             with self.subTest(article=article.slug):
                 self.assertEqual(article.slug, tool_registry._slug(article.title))
                 self.assertIn(article.group, GROUPS)
-                self.assertIn(article.reviewed, ('2026-10-30', '2026-12-21', '2026-12-22'))
+                self.assertIn(article.reviewed, ('2026-10-30', '2026-12-21', '2026-12-22', '2026-12-23'))
                 self.assertIn('https://', article.body)
                 self.assertTrue(any(word in article.body for word in ('Source', 'Reference')))
                 if article.reviewed != '2026-10-30':
