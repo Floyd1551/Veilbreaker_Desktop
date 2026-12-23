@@ -6,6 +6,14 @@ Record a type, material, description and optional operator name. Choose
 The survey retains the time and stable observation ID. Unknown material is a
 valid choice; describe only what the operator actually observed.
 
+**Optional details** record dimensions, thickness, orientation and moisture. Each
+is **Unknown** until you choose **Estimated** (judged by eye) or **Known**
+(measured, or taken from drawings or documents) and enter a value with its units.
+None is required, and none is inferred. Reports show the stated details with
+their state and note that anything not stated is unknown; the observations CSV has
+a value and a state column for each detail. Observations saved before these fields existed read
+as all unknown.
+
 Select an observation and choose **Edit selected** to correct its point, type,
 material, description or operator. Save changes or cancel the edit. The original
 recorded time and ID remain intact, and the journal retains prior values and
@@ -32,5 +40,6 @@ remove an attachment from the observation when it is no longer needed.
 Photos are limited to 20 per survey and 20 MiB each. Reopen a completed survey
 to change them. A missing or altered photo prevents export until resolved.
 
-Dimensions, a separate map marker and a propagation model are not created.
+A separate map marker and a propagation model are not created, and no loss is
+assigned to a material.
 Existing diagnostic evidence is not rewritten.

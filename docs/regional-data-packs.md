@@ -12,8 +12,9 @@ compatible datums; map bounds do not guarantee detail; and cell records are
 estimated locations, not a complete tower inventory. Pack availability is
 based on file presence and size, not a fresh checksum verification.
 
-For a check for missing elevations, enable **Also sample terrain** and select
-an 11 × 11, 21 × 21, or 41 × 41 grid. The preview inspects cell centers using
+For a check for missing elevations, enable **Also check terrain for no-data** and
+select an 11 × 11, 21 × 21, or 41 × 41 grid, or **Every pixel · full resolution**.
+The grids are quick previews. The preview inspects cell centers using
 available overlapping rasters and reports valid, outside-raster and no-data
 counts, examples of missing coordinates, and declared datums and units. It
 falls back to an overlapping raster where possible. This sparse check can miss
@@ -21,6 +22,15 @@ holes between points; it does not verify checksums, establish full coverage, or
 replace an actual path assessment. Incompatible datum or unit declarations are
 shown and cannot be combined for a terrain path. The check opens local files
 only and can be cancelled.
+
+The full-resolution scan reads every pixel of each overlapping terrain pack whose
+centre lies inside the area. It counts valid and no-data pixels and checks each
+hole against the other overlapping packs; a hole one of them fills is reported as
+filled by overlap. Counts are per pack pixel, so shared areas count once per pack.
+Areas outside every pack are the extent gaps above. The scan is limited to 16
+packs and 50 million pixels (about a 0.6° square of 1/3 arc-second data); choose a
+smaller area beyond that. It does not verify checksums, terrain accuracy or datum
+compatibility, and it stops if a pack file changes during the scan.
 
 After checking an area, choose **Save preview report** to save a standalone
 HTML snapshot with the displayed layer statuses, sources, sample counts and
