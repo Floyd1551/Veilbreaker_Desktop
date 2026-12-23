@@ -2,6 +2,19 @@
 
 Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest entries at the top. Record what was verified, not just what was changed. The project owner has final authority over scope, architecture and releases.
 
+## 2026-12-23 — Claude: remaining 1.0 software work (branch `claude/sleepy-maxwell-cb546k`)
+
+- Owner request: "Let's finish out the last 10% on software readiness. I'll do all the field validation following that." Scope taken from the open software items in `V1_FIELD_PLATFORM.md` (phase B first toolbox set, phase C observation details and references), FEATURE_MATRIX partial rows and licensing open item 1.
+- Toolbox (`8698fb7`): distance and bearing, decimal degrees to DMS/DDM/UTM, DMS to decimal degrees, antenna downtilt and beam footprint. New `geo_tools.py`; the haversine function moved to `geodesy.py` and is re-exported from `cell_matching` (callers unchanged). UTM is tested against pyproj (under 1 mm at eight points including polar bands and zone exceptions). The registry test's pinned count moved from 29 to 33 tools.
+- Observations (`f0a0f13`): optional dimensions, thickness, orientation and moisture, each `unknown`, `estimated` or `known`.
+  - Ruling: this adds a `details` field to observation records in the survey journal, as phase C specifies. It is additive: records without it read as all unknown, and editing one without touching details makes no revision. Reports and the observations CSV gain columns. If the owner or Codex prefers another shape, the cost is a migration of the new field only.
+  - The dialog's editor now scrolls under a minimum-height table; checked at 1280×720, 1366×768 and 1920×1080 at 100% and 125%.
+- Field library (`d56cb74`): "Propagation: absorption, reflection, diffraction and scattering", "Multipath and fading", "Body, foliage and moisture losses". Each has observe / measure / assumptions / next test / in Veilbreaker / limitations / sources. Worked values were computed; the Weissberger coefficients and Lee's averaging guidance were checked against their sources. No material is given a universal loss.
+- Terrain (`4a57aa4`): the area preview can scan every terrain pixel in the area at full resolution and cross-check holes against overlapping packs (16 packs, 50 million pixels, cancellable). Saved area profiles accept `sample_grid: "full"`. A 25-million-pixel NAD83 raster scanned in about 6 s here.
+- Licensing item 1 (`263a0ca`): 32 upstream licence texts in `tools/third_party/native/` with `manifest.json` (source URL, SHA-256, date); `tools/fetch_native_licenses.py` refreshes them. The build copies them to `third-party-licenses/native/` and fails on a missing or altered text. Items 2–5 remain owner decisions.
+- Docs: FEATURE_MATRIX (29 calculators, 52 references, 85 discovery records, computed with `build_registry()`), PROJECT_STATE, HANDOFF, ARCHITECTURE, the regional-pack, observation and planning-tool guides, and the readiness tracker.
+- Verified: full isolated gate, 1,220 tests, exit 0, 1 skip (Windows-only). `docs/planning/PROGRESS_CHECKLIST.md` and `android-companion/` were not edited. No version change.
+
 ## 2026-12-23 — Claude: offline reference depth and 1.0 tracking (branch `claude/sleepy-maxwell-cb546k`)
 
 - Owner request: "Increase the depth of the offline references and let's get back on track to 1.0."
