@@ -154,7 +154,7 @@ The isolated switch compiles the same payload with a unique validation AppId and
 `tools/build_release.py` detects the following ignored, locally staged files:
 
 - `map-packs/CONUS-overview-20261019.pmtiles` and its JSON sidecar.
-- `offline-input/311.csv` and `311.json`.
+- `offline-input/<MCC>.csv` (or `.csv.gz`) and `<MCC>.json` for each OpenCellID country export; several are merged (see `docs/offline-deployment-data.md`).
 - Optional `offline-input/fcc-r_tower-20261025.zip` and its checksum/date JSON sidecar.
 
 When required inputs are present, `tools/prepare_offline_data.py` prepares the release's `offline-data` directory, including a verified local reference database and optional regional structure packs. `VEILBREAKER_OFFLINE_DATA_REQUIRED=1` makes missing required staging inputs fail the build. Do not commit downloaded datasets, dependency environments, test captures or generated installers.
