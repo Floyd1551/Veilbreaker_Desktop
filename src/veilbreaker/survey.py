@@ -17,7 +17,7 @@ from . import core
 from .evidence import write_manifest
 from .recovery import atomic_json, process_alive
 
-FLAGS = {"active", "guided", "cellular", "starlink", "sdr", "throughput", "wifi_scan", "path_trace"}
+FLAGS = {"active", "guided", "cellular", "starlink", "sdr", "throughput", "wifi_scan", "path_trace", "band_survey", "ble_scan"}
 
 
 def validate_steps(steps):
