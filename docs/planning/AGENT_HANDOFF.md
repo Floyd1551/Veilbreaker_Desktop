@@ -14,6 +14,7 @@ Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest
 - Licensing item 1 (`263a0ca`): 32 upstream licence texts in `tools/third_party/native/` with `manifest.json` (source URL, SHA-256, date); `tools/fetch_native_licenses.py` refreshes them. The build copies them to `third-party-licenses/native/` and fails on a missing or altered text. Items 2–5 remain owner decisions.
 - Docs: FEATURE_MATRIX (29 calculators, 52 references, 85 discovery records, computed with `build_registry()`), PROJECT_STATE, HANDOFF, ARCHITECTURE, the regional-pack, observation and planning-tool guides, and the readiness tracker.
 - Verified: full isolated gate, 1,220 tests, exit 0, 1 skip (Windows-only). `docs/planning/PROGRESS_CHECKLIST.md` and `android-companion/` were not edited. No version change.
+- CI run 51216677376 passed on windows-latest and ubuntu-24.04 for `61e4182`, including the installer lifecycle checks. The Windows installer packed 27 texts under `third-party-licenses/native/`.
 
 ## 2026-12-23 — Claude: offline reference depth and 1.0 tracking (branch `claude/sleepy-maxwell-cb546k`)
 
