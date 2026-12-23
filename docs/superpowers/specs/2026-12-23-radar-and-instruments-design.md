@@ -1,6 +1,6 @@
 # Radar sensors and external instruments: design
 
-Date: 2026-12-23. Owner request (Jesse Floyd): "Before installing the next build, find some way to add in radar into veilbreaker as well. I'm working on a project that utilizes 24Ghz and 60Ghz HLK-LD2450 and HLK-LD6004. However, there are probably other engineering tools out there that we could interface with. I just don't have them or have access to them." The owner approved the design below ("Sounds good") on 2026-12-23.
+Date: 2026-12-23. Owner request (Jesse Floyd): "Before installing the next build, find some way to add in radar into veilbreaker as well. I'm working on a project that utilizes 24Ghz and 60Ghz HLK-LD2450 and HLK-LD6004. However, there are probably other engineering tools out there that we could interface with. I just don't have them or have access to them." The owner approved the design below ("Sounds good") on 2026-12-23, then answered two open questions: "wall or ceiling", and "They can both be connected to search for and avoid interferrence." They also have a PCB design for a custom array and remote worker units, to be developed another time (out of scope here; the JSON-lines connection is the likely bridge).
 
 ## Intent
 
@@ -10,15 +10,18 @@ The owner builds a product on Hi-Link mmWave presence radars. Veilbreaker become
 - record a session as tamper-evident evidence and attach it to a survey;
 - size a radome or cover correctly.
 
+- connect several modules at once on one clock, to look for and avoid interference between them.
+
 The connection is generic, so that a later instrument that emits JSON lines can be recorded without new code.
 
 ## Goals
 
-1. Decode the HLK-LD2450 and HLK-LD6004 serial output, live and read-only.
+1. Decode the HLK-LD2450 and HLK-LD6004 serial output, live and read-only, from up to four devices at once. Each device has an operator-stated mounting: wall or ceiling.
 2. Show a live top-down view, a target table and link health in a new Investigate section.
 3. Record captures (raw bytes plus decoded frames) with integrity checks, then summarize them and attach them to a survey.
 4. Add two calculators (radome thickness/spacing, FMCW range resolution) and one library article.
 5. Provide a generic "JSON lines" instrument connection over serial or an external command.
+6. Show interference symptoms side by side on a shared clock: rejected frames, dropouts and transient (ghost) targets per device, and the moments when two or more devices show them together.
 
 ## Non-goals
 
@@ -30,6 +33,8 @@ The connection is generic, so that a later instrument that emits JSON lines can 
 - People counting, fall detection, tracking analytics or presence inference beyond what the module reports.
 - Other radar models. The decoder interface allows them later.
 - A command-line recorder.
+- Claiming to detect interference itself. Veilbreaker cannot see 24 or 60 GHz radio (the HackRF stops at 6 GHz). It shows symptoms in the sensors' own output and when they coincide, never a cause.
+- The custom array and remote worker units (later).
 
 ## Anti-goals (a failure even if it works)
 
@@ -74,7 +79,8 @@ Sources: [swherdman/HLK-LD6004](https://github.com/swherdman/HLK-LD6004) and [it
 ### Both modules
 
 - Detection range is about 6 m. The LD2450 field of view is about ±60° horizontal per its manual; the LD6004's is ±60° horizontal and vertical.
-- Axis orientation depends on mounting. Veilbreaker plots the reported x (left/right) against y (forward) and says so.
+- Axis orientation depends on mounting. The LD6004 has a top (ceiling) and side (wall) mode, set in Hi-Link's tool. Veilbreaker cannot read it, so the operator states the mounting for each device. It is recorded as operator-stated.
+- A 24 GHz and a 60 GHz module use different bands and are not expected to interfere with each other directly. Modules in the same band can. The LD2450 manual advises not installing several 24 GHz radars facing each other.
 
 ## Approaches considered
 
@@ -89,32 +95,37 @@ Sources: [swherdman/HLK-LD6004](https://github.com/swherdman/HLK-LD6004) and [it
 
 ### Configuration
 
-- New `instrument` section in the app configuration: `model`, `port`, `baudrate`, `json_command`.
-  - `model` is one of `hlk_ld2450`, `hlk_ld6004` or `json_lines`.
+- New `instruments` list in the app configuration: up to four entries, each with `name`, `model`, `port`, `baudrate`, `mounting` and `json_command`.
+  - `model` is one of `hlk_ld2450`, `hlk_ld6004` or `json_lines`. An unused slot is not stored.
+  - `mounting` is `wall` or `ceiling`; the default is `wall`. It is ignored for JSON lines.
+  - `name` defaults to "Device N".
   - `baudrate` of 0 means the model default.
   - `json_command` is the argument list for JSON lines over a command. When it is set and the model is `json_lines`, the command is used instead of the port.
-- Configuration → Connections gets an **Instrument** section with model, serial port, baud rate (0 = default) and a guidance line. The command is set only in Advanced JSON, as for the cellular adapter.
+- Configuration → Connections gets an **Instruments** section with four device rows. Each row has name, model (Not used / HLK-LD2450 / HLK-LD6004 / JSON lines), serial port, baud rate (0 = default) and mounting, plus a guidance line. The command is set only in Advanced JSON, as for the cellular adapter.
 - This is an additive change to `AppConfig` in `core.py`, which is a high-conflict file. It is recorded in the coordination log.
 
 ### Investigate → new group "Instruments", section "Radar and instruments"
 
 | Part | Contents |
 | --- | --- |
-| Header line | Model, port and baud from configuration, with a link-style button to Configuration. |
-| Buttons | **Connect** / **Disconnect**, **Record** / **Stop recording**. Record is enabled only while connected. |
+| Device cards | One card per configured device: name, model, port, baud and mounting, with its own **Connect** / **Disconnect**, notice, health line and view. Cards sit side by side when there is room and stack otherwise. A link-style button goes to Configuration. |
+| Panel buttons | **Connect all**, **Disconnect all** and **Record** / **Stop recording**. Record records every connected device into one capture on one clock. It is enabled while at least one device is connected. |
+| Interference strip | Shown when two or more devices are connected. A 60-second strip chart per device of valid frames per second, plus marks for rejected frames, dropouts and transient targets. Seconds where two or more devices show a symptom are highlighted. Caption: "Symptoms in the sensors' own output. Veilbreaker cannot see 24 or 60 GHz radio, so it cannot identify a cause." |
 | Notice | "Sensor-reported values. Veilbreaker only listens; it never sends anything to the device." For the LD6004, add "Data format is community-documented, not published by Hi-Link." |
 | Health line | Frames per second, frames received, rejected frames and bytes discarded, time since the last frame. After 3 s with no valid frame: "No valid frames: check wiring, power and baud rate". |
-| Radar view (radar models) | A custom painted top-down widget. Sensor at the bottom centre; 1 m range rings to 6 m; ±60° lines; up to three targets as numbered dots with 3-second trails. Equal metre scale on both axes. Axes labelled x and y (sensor-reported). |
-| Target table | Target, x m, y m, z m (LD6004 only), distance m, angle °, speed. Speed is in cm/s with "(sign: direction not defined by manual)" for the LD2450, and "doppler index (raw)" for the LD6004. For the LD6004, a presence line: Zone 1–4 occupied/empty. |
+| Radar view, wall mounting | A custom painted top-down widget. Sensor at the bottom centre; 1 m range rings to 6 m; ±60° lines; up to three targets as numbered dots with 3-second trails. Equal metre scale on both axes. Axes labelled x and y (sensor-reported). |
+| Radar view, ceiling mounting | The same widget, centred: sensor in the middle, full-circle rings to 6 m and no field-of-view lines. Targets with negative y stay visible. Each dot is labelled with z when the model reports it. |
+| Target table | Target, x m, y m, z m (LD6004 only), distance m, angle ° (wall) or horizontal distance m (ceiling), speed. Speed is in cm/s with "(sign: direction not defined by manual)" for the LD2450, and "doppler index (raw)" for the LD6004. For the LD6004, a presence line: Zone 1–4 occupied/empty. |
 | JSON lines view | A table of field → latest value for the most recent object, plus objects received and lines rejected. |
 | Recent captures | Time, model, duration, frames, status. **Show summary** and **Open folder**. Interrupted captures show **Finalize**. |
 
-Derived values: distance = √(x² + y² [+ z²]), and angle = atan2(x, y) in degrees. They are labelled calculated from sensor-reported coordinates.
+Derived values: distance = √(x² + y² [+ z²]), angle = atan2(x, y) in degrees (wall), and horizontal distance = √(x² + y²) (ceiling). They are labelled calculated from sensor-reported coordinates.
 
 ### Threading
 
-- A daemon reader thread reads the transport with a short timeout (0.1 s) into a decoder and pushes results to a `queue.Queue`.
-- A `QTimer` (100 ms) in the panel drains the queue.
+- One daemon reader thread per connected device reads the transport with a short timeout (0.1 s) into a decoder and pushes results to a `queue.Queue`.
+- All devices share one clock, `time.monotonic()` taken when the panel starts. Each chunk is stamped when it is read.
+- A `QTimer` (100 ms) in the panel drains the queues.
 - Disconnect, unplugging and read errors end the thread cleanly and show the error. The UI never blocks.
 - The transport interface is `read(max_bytes) -> bytes` plus `close()`. There is deliberately no write method.
 - Transports:
@@ -129,10 +140,12 @@ Derived values: distance = √(x² + y² [+ z²]), and angle = atan2(x, y) in de
 - Final file contents:
   - `format: "veilbreaker.instrument.capture"`, `version: 1`;
   - `capture_id`, `status` (`complete` or `interrupted`), `started_utc`, `ended_utc`;
-  - `instrument` (model, port, baud, decoder id, format source);
-  - `chunks` (the raw bytes with times);
-  - `frames` (the decoded frames with times);
-  - `stats` and `summary`.
+  - `devices`: one entry per recorded device, each with:
+    - `instrument` (name, model, port, baud, mounting stated by the operator, decoder id, format source);
+    - `chunks` (the raw bytes with times on the shared clock);
+    - `frames` (the decoded frames with times);
+    - `stats` and `summary`;
+  - `comparison` (when there are two or more devices).
 - Validation on load:
   - format and version must match;
   - the raw chunks are re-decoded and must equal the stored frames;
@@ -143,6 +156,11 @@ Derived values: distance = √(x² + y² [+ z²]), and angle = atan2(x, y) in de
   - most targets at once, nearest and farthest distance, angle range;
   - dropouts (gaps over 0.5 s), plus presence time per zone for the LD6004;
   - for JSON lines: object count and the field names seen.
+- **Symptoms** per one-second bin, per device:
+  - a rejected frame;
+  - a dropout (no valid frame for more than 0.5 s);
+  - a transient target: a target slot that is present for three frames or fewer between empty frames.
+- **Comparison:** the seconds where two or more devices show a symptom together, with counts per device pair. Labelled as coincidence, not cause.
 
 ### Surveys
 
@@ -176,7 +194,7 @@ Derived values: distance = √(x² + y² [+ z²]), and angle = atan2(x, y) in de
   - field of view and mounting;
   - radome worked values from the manuals' material tables;
   - ghost targets from reflections;
-  - mutual interference between 24 GHz radars;
+  - mutual interference between same-band radars: symptoms, separation and orientation, and what coincident symptoms do and do not show;
   - what Veilbreaker does not verify.
 
 ### Documentation and qualification
@@ -197,3 +215,5 @@ Derived values: distance = √(x² + y² [+ z²]), and angle = atan2(x, y) in de
 - **Read-only.** Configuration commands are out. If wrong: the owner configures modules in Hi-Link's tool. Adding commands later is a separate security decision.
 - **Captures are JSON with base64 raw chunks.** They are small: about 300 B/s for the LD2450 and about 1 KB/s for the LD6004 without point cloud. If wrong: a binary container would be needed for high-rate instruments.
 - **The instrument config lives in `AppConfig`.** It is additive. If wrong: a migration of one section.
+- **At most four devices.** That is enough for side-by-side comparison and keeps the panel readable. If wrong: raise the limit; nothing else changes.
+- **Symptom thresholds:** dropout over 0.5 s (five missed frames at 10 Hz); transient target three frames or fewer. If wrong: thresholds are constants, and captures keep the raw bytes, so a summary can be recomputed.
