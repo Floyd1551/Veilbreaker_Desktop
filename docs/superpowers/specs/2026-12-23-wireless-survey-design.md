@@ -1,6 +1,6 @@
 # Wireless survey: band activity, NOAA Weather Radio and nearby Bluetooth
 
-Date: 2026-12-23. Owner: Jesse Floyd. Status: draft for owner approval.
+Date: 2026-12-23. Owner: Jesse Floyd. Status: approved by the owner 2026-12-23 ("Continue with your recommendations"), with the five decisions below.
 
 ## Intent
 
@@ -58,8 +58,15 @@ These rules are binding. A build that breaks one fails, even if it works.
 4. **Minimise identifying data.**
    - Saved evidence stores a Bluetooth address only in shortened form (first three bytes, the rest masked: `AC:23:3F:xx:xx:xx`).
    - Full addresses are used only in memory during one scan, to group repeated advertisements.
-   - Reports and exports leave out device names by default, because names such as "Jesse's iPhone" identify people. A per-export choice can include them. Saved evidence keeps names, so the operator can see them in the app.
+   - Reports and exports leave out device names by default, because names such as "Jesse's iPhone" identify people. A per-export choice can include them. Saved evidence keeps names, so the operator can see them in the app. **Owner decision:** the run's automatic evidence ZIP counts as saved evidence (the operator's own records) and keeps names. Reports and exports are what get handed to others, and they leave names out by default.
 5. **Land-mobile radio (150–174, 450–470 MHz) is shown as band activity only**, the same as every other band. These bands carry police and fire radio. No listing or labelling of individual users or agencies.
+
+   **Owner decision:** for 150–174 and 450–470 MHz, show only band-level numbers:
+   - how busy the band was overall, and its peak level above the floor;
+   - no per-channel chart, no peak-frequency list and no bin-level output in the section, reports or exports;
+   - the sweep uses a coarse 100 kHz bin width.
+
+   The raw sweep CSV is still saved as evidence.
 
 ## Constraints
 
@@ -96,6 +103,12 @@ A profile is one sweep with its own fixed settings and a channel grid. Ranges ar
 
 The current SDR configuration has one bin width for all ranges (`SDRConfig.bin_width_hz`). Profiles carry their own bin width and sweep count, and they run the existing `HackRFCollector.sweep_range` with a per-profile copy of the SDR settings. Gains, amplifier and antenna power still come from Configuration. The stored `SDRConfig` shape does not change.
 
+**Survey length (owner decision).**
+- Three durations: **Quick** (about 30 s), **Standard** (about 2 min, the default) and **Thorough** (about 5 min), chosen in Configuration.
+- These are totals with every profile selected. Each profile gets a sweep count scaled to its share. In Standard, NOAA and 2.4 GHz get about 20 s each and the rest less.
+- The builder sets the exact sweep counts per profile and duration from measured sweep rates, and records them in the result.
+- Each range still respects the existing 120 s timeout. A profile that would exceed it is split into repeated sweeps.
+
 | Profile | Sweep (MHz) | Bin width | Channel grid (nominal) | Notes |
 |---|---|---|---|---|
 | NOAA Weather Radio | 162–163 | 5 kHz | WX2 162.400, WX4 162.425, WX5 162.450, WX3 162.475, WX6 162.500, WX7 162.525, WX1 162.550; 25 kHz each | Names as in the band plan |
@@ -106,7 +119,7 @@ The current SDR configuration has one bin width for all ranges (`SDRConfig.bin_w
 | FM broadcast | 88–108 | 25 kHz | 200 kHz channels at 88.1 + 0.2·k MHz | |
 | Broadcast TV | 54–88, 174–216, 470–608 (three ranges) | 100 kHz | 6 MHz US TV channels 2–36 (no 72–76 MHz) | |
 | ADS-B / UAT | 1085–1095, 975–981 | 25 kHz | 1090 MHz and 978 MHz markers | Activity only |
-| Land-mobile radio | 150–174, 450–470 | 12.5 kHz | none (band activity only) | Anti-goal 5 |
+| Land-mobile radio | 150–174, 450–470 | 100 kHz | none (band-level numbers only) | Anti-goal 5 |
 
 - **Band-plan entries.** Missing band-level entries go into `assets/us-band-plan.json`, each with a source URL like the existing entries: 433 MHz, Z-Wave markers, broadcast TV, ADS-B/UAT and land-mobile ranges. *Builder's call (agent):*
   - **Channel grids live in code,** in a new `wireless_profiles` module: a formula per grid (first centre, spacing, width, count), anchored to the enclosing band-plan entry by label.
@@ -214,10 +227,13 @@ A new protocol section, with Sign-off moved to the next number:
 - no HackRF;
 - no Bluetooth adapter.
 
-## Open decisions for the owner
+## Owner decisions (2026-12-23)
 
-1. **Bluetooth manufacturer and service names.** Ship numbers only (no licence question), or bundle Nordic's BSD-3 database? The second gives names such as "Apple, Inc." but needs a licensing decision about SIG-originated data.
-2. **NOAA transmitter list.** Operator-supplied import, as designed, or should the agent try to assemble a list from NWS pages for the owner to review? Coordinates were not found on the pages that could be read.
+1. **Police and fire bands:** band-level numbers only, at a coarse resolution (anti-goal 5).
+2. **Survey length:** Quick, Standard and Thorough, with Standard (about 2 min) as the default (see Band profiles).
+3. **Bluetooth names:** kept in the run's evidence ZIP; left out of reports and exports by default (anti-goal 4).
+4. **Manufacturer names:** company and service IDs are shown as numbers only for now. Bundling Nordic's BSD-3 database stays a later decision for the owner.
+5. **NOAA transmitter list:** imported by the operator as a CSV, validated, with candidate transmitters listed near each point (as designed).
 
 ## Left to the builder
 
