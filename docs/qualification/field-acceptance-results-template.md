@@ -139,6 +139,23 @@ Copy this file for each run and name the copy after the sheet ID (for example `F
 | FC-7 | | | | |
 | FC-8 | | | | |
 
+### 12. Radar and instruments
+
+| ID | Result | Observed (what happened, with values and their labels) | Evidence file(s) | Issue |
+|---|---|---|---|---|
+| RAD-1 | | | | |
+| RAD-2 | | | | |
+| RAD-3 | | | | |
+| RAD-4 | | | | |
+| RAD-5 | | | | |
+| RAD-6 | | | | |
+| RAD-7 | | | | |
+| RAD-8 | | | | |
+| RAD-9 | | | | |
+| RAD-10 | | | | |
+| RAD-11 | | | | |
+| RAD-12 | | | | |
+
 ## Sign-off
 
 | Item | Value |
