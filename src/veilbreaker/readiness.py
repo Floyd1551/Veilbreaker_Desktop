@@ -49,6 +49,29 @@ def check_selected(config, options):
         add('SDR ranges', 'Configured' if config.sdr.ranges else 'Missing',
             ', '.join(f'{r.label}: {r.min_mhz}–{r.max_mhz} MHz' for r in config.sdr.ranges) or 'Configure receive ranges.')
         add('HackRF connection', 'Untested', 'Use Discover HackRF in Configuration › RF receiver; verify antenna and receiver settings. No device opened by this checklist.')
+    if options.get('band_survey'):
+        from .wireless_profiles import PROFILES
+        collector = core.HackRFCollector(config.sdr, config.artifacts_dir / 'readiness')
+        for name in ('hackrf_info', 'hackrf_sweep'):
+            if not any(row['item'] == name for row in rows):
+                path = collector.tool_path(name)
+                add(name, 'Available' if path else 'Missing', path or 'Set HackRF tools directory in Configuration.')
+        chosen = [PROFILES[key].title for key in PROFILES if key in config.wireless.profiles]
+        add('Band profiles', 'Configured' if chosen else 'Missing',
+            f"{', '.join(chosen)}; survey length {config.wireless.duration}.")
+        if not any(row['item'] == 'HackRF connection' for row in rows):
+            add('HackRF connection', 'Untested', 'Use Discover HackRF in Configuration › RF receiver; verify antenna and receiver settings. No device opened by this checklist.')
+    if options.get('ble_scan'):
+        import importlib.util
+        add('Bluetooth library', 'Available' if importlib.util.find_spec('bleak') else 'Missing',
+            'bleak (optional bluetooth extra). Import lookup only; no adapter opened.')
+        system = platform.system()
+        if system == 'Windows':
+            add('Bluetooth adapter', 'Untested', 'Passive scanning is supported by Windows; the adapter must be on.')
+        elif system == 'Darwin':
+            add('Bluetooth adapter', 'Missing', 'macOS does not support passive Bluetooth scanning.')
+        else:
+            add('Bluetooth adapter', 'Untested', 'Needs BlueZ 5.56 or later with experimental features enabled (bluetoothd --experimental) and kernel 5.10 or later.')
     if options.get('cellular'):
         available = core._pyserial_available() or platform.system() == 'Linux'
         add('Modem serial support', 'Available' if available else 'Missing', 'pyserial or Linux serial fallback; driver/device compatibility untested.')

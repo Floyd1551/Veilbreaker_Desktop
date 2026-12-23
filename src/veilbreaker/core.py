@@ -229,6 +229,9 @@ def _i(v: Any) -> Optional[int]:
 
 class MetricNormalizer:
     FLOATS = {"path_trace_destination_loss_pct",
+        "band_survey_noaa_busiest_pct", "band_survey_ism433_busiest_pct", "band_survey_ism915_busiest_pct",
+        "band_survey_ism2400_busiest_pct", "band_survey_ism5800_busiest_pct", "band_survey_fm_busiest_pct",
+        "band_survey_tv_busiest_pct", "band_survey_aviation_busiest_pct", "band_survey_land_mobile_busy_pct",
         "rsrp", "rsrq", "sinr", "latency_ms", "gateway_latency_ms",
         "jitter_ms", "packet_loss_pct", "download_mbps", "upload_mbps",
         "dns_latency_ms", "cpu_pct", "memory_pct", "temperature_c",
@@ -242,7 +245,8 @@ class MetricNormalizer:
             "lte_pci", "nr_pci", "lte_earfcn", "nr_nrarfcn", "lte_bandwidth_mhz",
             "nr_bandwidth_mhz", "neighbor_cell_count", "wifi_scan_ap_count",
             "wifi_scan_busiest_channel_aps", "wifi_scan_connected_channel_aps", "path_trace_hops",
-            "path_trace_loss_onset_hop"}
+            "path_trace_loss_onset_hop", "band_survey_noaa_heard", "ble_device_count", "ble_beacon_count",
+            "ble_strongest_rssi_dbm", "ble_scan_seconds"}
     BOOLS = {
         "dns_success", "gateway_reachable", "internet_reachable",
         "ipv4_present", "ipv6_present", "gps_fix", "modem_registered",
@@ -4891,7 +4895,7 @@ class VeilbreakerApplication:
 
     def run(self, *, active: bool = False, sdr: bool = False, throughput: bool = False,
             guided: bool = False, starlink: bool = False, cellular: bool = False,
-            wifi_scan: bool = False, path_trace: bool = False,
+            wifi_scan: bool = False, path_trace: bool = False, band_survey: bool = False, ble_scan: bool = False,
             metrics_file: Optional[str] = None, note: Optional[str] = None, run_id: Optional[str] = None,
             android_input: Optional[Dict[str, Any]] = None, android_live: Optional[Dict[str, Any]] = None,
             cancelled=None) -> RunResult:
@@ -4930,6 +4934,13 @@ class VeilbreakerApplication:
             metrics.update(part)
             notes.extend(f"wifi_scan: {x}" for x in n)
 
+        if ble_scan:
+            from . import ble_scan as _ble
+            part, n = self.acquisition.collect("ble_scan", _ble.BLEScanCollector(self.config.wireless.ble_seconds).collect,
+                                               expected=(("ble_device_count",),))[:2]
+            metrics.update(part)
+            notes.extend(f"ble_scan: {x}" for x in n)
+
         if path_trace:
             from .path_trace import PathTraceCollector
             part, n = self.acquisition.collect("path_trace", PathTraceCollector(self.config.public_ping_target, cancelled).collect,
@@ -4965,6 +4976,20 @@ class VeilbreakerApplication:
             metrics.update(part)
             notes.extend(f"hackrf: {x}" for x in n)
             sweep_summaries.extend(summaries)
+
+        if band_survey:
+            # After the diagnostic SDR sweep; these sweeps never join sweep_summaries.
+            from . import band_survey as _bands
+            from .noaa_reference import load_reference
+            lat, lon = metrics.get("gps_lat"), metrics.get("gps_lon")
+            numeric = all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (lat, lon))
+            position = (float(lat), float(lon)) if numeric else None
+            collector = _bands.BandSurveyCollector(self.config.sdr, self.config.wireless, artifact_dir, self.config.root,
+                                                   position=position, reference=load_reference(self.config.root))
+            part, n = self.acquisition.collect("band_survey", collector.collect,
+                expected=(("band_survey_noaa_heard",),) if "noaa" in self.config.wireless.profiles else ())[:2]
+            metrics.update(part)
+            notes.extend(f"band_survey: {x}" for x in n)
 
         if sweep_summaries:
             from .sdr_assessment import capture_context, compare_capture_context
@@ -5371,6 +5396,8 @@ def build_parser() -> argparse.ArgumentParser:
     runp.add_argument("--throughput", action="store_true", help="Run configured iperf3 test")
     runp.add_argument("--path-trace", action="store_true", help="Trace the route to the public ping target and ping each hop")
     runp.add_argument("--wifi-scan", action="store_true", help="Read the operating system's list of nearby Wi-Fi networks (receive-only)")
+    runp.add_argument("--band-survey", action="store_true", help="Sweep the configured wireless band profiles with the HackRF (receive-only)")
+    runp.add_argument("--ble-scan", action="store_true", help="Passively listen for Bluetooth LE advertisements (no scan requests, no connections)")
     runp.add_argument("--starlink", action="store_true", help="Collect read-only Starlink terminal telemetry for this run")
     runp.add_argument("--cellular", action="store_true", help="Collect native/read-only cellular modem telemetry for this run")
     runp.add_argument("--metrics", help="Merge JSON metrics from a file or '-' for stdin")
@@ -5620,7 +5647,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if args.command == "run":
             result = app.run(active=args.active or args.guided, sdr=args.sdr, throughput=args.throughput,
                              guided=args.guided, starlink=args.starlink, cellular=args.cellular,
-                             wifi_scan=args.wifi_scan, path_trace=args.path_trace, metrics_file=args.metrics, note=args.note)
+                             wifi_scan=args.wifi_scan, path_trace=args.path_trace, band_survey=args.band_survey,
+                             ble_scan=args.ble_scan, metrics_file=args.metrics, note=args.note)
             if args.json:
                 print(result.report.to_json())
             else:
