@@ -67,6 +67,13 @@ def report_html(model):
                           sample['nodata'],sample['datums'],sample['units'],sample['compatible']]]))
                     if sample.get('examples'):
                         parts.append('<p>Example missing coordinates (longitude, latitude): '+text(sample['examples'])+'</p>')
+                elif sample['status']=='scanned':
+                    parts.append('<p>'+text(sample['note'])+'</p>')
+                    parts.append(table(['Pixels read','Valid','No-data','Filled by overlap','Not cross-checked','Packs','Datum','Units','Declarations compatible'],
+                        [[sample['pixels'],sample['valid'],sample['nodata'],sample['filled_by_overlap'],sample['unchecked'],
+                          sample['pack_count'],sample['datums'],sample['units'],sample['compatible']]]))
+                    if sample.get('examples'):
+                        parts.append('<p>Example no-data coordinates (longitude, latitude): '+text(sample['examples'])+'</p>')
                 elif sample['status']=='skipped_integrity':
                     parts.append('<p>'+text(sample.get('note','Terrain sampling skipped because pack integrity was not verified.'))+'</p>')
                 else:
