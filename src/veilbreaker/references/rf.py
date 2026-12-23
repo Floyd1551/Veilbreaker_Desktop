@@ -303,4 +303,35 @@ ARTICLES = (
 <p><b>Sources:</b> <a href="https://apps.dtic.mil/sti/pdfs/ADA118343.pdf">M. A. Weissberger, "An initial critical summary of models for predicting the attenuation of radio waves by trees", ECAC, 1982</a>; <a href="https://www.itu.int/rec/R-REC-P.833/en">ITU-R P.833, attenuation in vegetation</a>; <a href="https://www.3gpp.org/dynareport/38901.htm">3GPP TR 38.901, channel model including blockage</a>; <a href="https://www.itu.int/rec/R-REC-P.2040/en">ITU-R P.2040, building materials</a>.</p>''',
             related_tools=('fspl', 'link_budget', 'wavelength'),
             keywords=('body loss', 'hand grip', 'blockage', 'foliage', 'trees', 'vegetation', 'Weissberger', 'moisture', 'wet', 'rain', 'season', 'weather')),
+    Article('mmwave-presence-radar', 'mmWave presence radar', GROUP, '2026-12-23', '''<h2>mmWave presence radar</h2>
+<p><b>Reviewed 2026-12-23.</b> How small FMCW radar modules such as the Hi-Link HLK-LD2450 (24 GHz) and HLK-LD6004 (60 GHz) report people, what their numbers mean, and how to tell a placement or interference problem from a real empty room.</p>
+<p>An FMCW module sweeps its frequency up a ramp and mixes the echo with what it is currently emitting. The frequency difference gives range, the phase change between ramps gives radial speed, and the spread across its receive antennas gives angle. The module's firmware turns that into a short list of tracked targets; the raw radio picture never leaves the module.</p>
+<h3>The two modules</h3>
+<table border="1" cellpadding="6"><tr><th></th><th>HLK-LD2450</th><th>HLK-LD6004</th></tr>
+<tr><td>Band</td><td>24.0–24.25 GHz ISM</td><td>58–64 GHz</td></tr>
+<tr><td>Field of view (manual)</td><td>Azimuth ±60°, pitch ±35°, about 6 m</td><td>±60° beams, wall or ceiling</td></tr>
+<tr><td>Reports</td><td>Up to 3 targets: x, y (mm), speed (cm/s), resolution</td><td>Targets with x, y, z (m), a raw doppler index and an ID; 4 zone states</td></tr>
+<tr><td>Serial</td><td>256000 baud, 8N1, about 10 frames/s, streams without commands</td><td>115200 baud, 8N1, streams without commands</td></tr>
+<tr><td>Data format</td><td>Published in the Hi-Link manual</td><td>Not in the Hi-Link manual; community-documented</td></tr></table>
+<p>The LD2450 manual does not define which direction a positive speed means, so Veilbreaker shows the sign as reported. The LD6004 needs a 3.3 V supply that can deliver at least 1 A; a weak USB adapter shows up as resets and gaps.</p>
+<h3>Range resolution</h3>
+<p>Two targets closer together in range than ΔR = c / (2B) merge into one, where B is the swept bandwidth. The whole 250 MHz of the 24 GHz band gives <b>59.96 cm</b>; the 6 GHz available at 60 GHz would give <b>2.50 cm</b> if a module swept all of it (the LD6004 manual does not state its sweep). Firmware tracking is coarser than this limit: two people standing side by side at the same range are often reported as one target.</p>
+<h3>Radomes and covers</h3>
+<p>Anything in front of the antenna reflects part of the signal back into the receiver. A cover reflects least when its thickness is a whole number of half wavelengths in the material, T = N·c / (2f√εr), and it sits a whole number of half wavelengths from the antenna. At 24.125 GHz in a plastic with εr = 2.0 the first such thickness is <b>4.39 mm</b>, at a spacing of 6.21 mm; at 60 GHz with εr = 2.6 it is 1.55 mm at 2.50 mm. Metal, metallic paint and foil block the signal outright.</p>
+<h3>What you can observe</h3>
+<ul><li>A target that appears for one or two frames where nobody is: a reflection (a metal cabinet, a mirror, a ceiling fan) or interference.</li>
+<li>Frames that stop for a moment, or arrive damaged: a loose or long cable, a weak supply, the wrong baud rate, or a module resetting.</li>
+<li>Positions that jump between two places: a multipath echo from a nearby wall competing with the direct return.</li></ul>
+<h3>What you can measure</h3>
+<p>Only what the module reports: its target coordinates, speeds and zone states, and the health of the link (frames per second, frames that fail their checks, bytes discarded while finding the next frame). Distance and angle are calculated from the reported x and y. Veilbreaker cannot see the 24 or 60 GHz radio itself.</p>
+<h3>Assumptions to state</h3>
+<p>The mounting (wall or ceiling, height, tilt) is what the operator says it is; the module does not report it. The coordinate axes are the module's own. Two modules recorded together share Veilbreaker's clock, not each other's.</p>
+<h3>Practical next test</h3>
+<p>Record a few minutes of an empty room, then the same with one person walking a known path. Damaged frames and short-lived targets in the empty room are the baseline. If two radars are suspected of disturbing each other, record both together, then each alone: symptoms that occur together only when both are powered point to interaction. Hi-Link's LD2450 manual advises that when several 24 GHz radars share a space, do not install them facing each other; separate them, angle them apart or move them to different heights, and test again.</p>
+<h3>In Veilbreaker</h3>
+<p>Configure up to four devices in Configuration → Instruments (model, serial port, mounting) and open Investigate → Radar and instruments. Connect them, watch the live top-down view and link health, and record all connected devices into one capture. The interference strip marks damaged frames, dropouts longer than 0.5 s and targets lasting 3 frames or fewer, per device, and highlights seconds where two or more devices show symptoms together. Coincidence is not a cause. Attach a capture to a survey point from Surveys; the toolbox has the radome and range-resolution calculators.</p>
+<p><b>Limitations:</b> Veilbreaker only listens to the modules and never configures them, so it cannot change their sensitivity, gates or zones. Firmware tracking, filtering and update rates differ between firmware versions. The LD6004 data format is community-documented and may change with firmware. Symptoms in a module's output can come from placement, supply or cabling as well as from another radio.</p>
+<p><b>Sources:</b> <a href="https://www.elemon.com.ar/images/productos/hojas-de-datos/radar-modulos/hlk-ld2450.pdf">Hi-Link HLK-LD2450 user manual (serial protocol, section 6)</a>; <a href="https://ae01.alicdn.com/kf/S87abd006fa134f908f1d4b5e43b8ab0fK.pdf">Hi-Link HLK-LD6004 user manual V1.0, 2025-09</a>; <a href="https://github.com/swherdman/HLK-LD6004">swherdman/HLK-LD6004, community protocol notes</a>.</p>''',
+            related_tools=('radome', 'fmcw_range_resolution', 'wavelength'),
+            keywords=('radar', 'mmWave', 'FMCW', 'presence', 'occupancy', 'LD2450', 'LD6004', 'Hi-Link', '24 GHz', '60 GHz', 'radome', 'range resolution', 'interference', 'target')),
 )
