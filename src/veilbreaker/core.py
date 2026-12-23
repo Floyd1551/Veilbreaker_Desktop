@@ -1239,6 +1239,46 @@ INSTRUMENT_MODELS = ("hlk_ld2450", "hlk_ld6004", "json_lines")
 MAX_INSTRUMENTS = 4
 
 
+def _all_wireless_profiles() -> List[str]:
+    from .wireless_profiles import PROFILES
+    return list(PROFILES)
+
+
+@dataclass
+class WirelessSurveyConfig:
+    """Wireless survey settings: receive-only band profiles and the passive Bluetooth scan.
+
+    ``duration`` is the total survey length with every profile selected (quick,
+    standard or thorough); ``threshold_db`` is how far above the noise floor a
+    channel must rise to count as busy; ``ble_seconds`` is the passive scan length.
+    """
+    profiles: List[str] = field(default_factory=_all_wireless_profiles)
+    duration: str = "standard"
+    threshold_db: float = 10.0
+    ble_seconds: int = 20
+
+
+def parse_wireless(raw: Any) -> WirelessSurveyConfig:
+    """Lenient parsing: unknown profiles dropped (none left restores all), values clamped."""
+    from .wireless_profiles import DURATIONS, PROFILES
+    c = WirelessSurveyConfig()
+    if not isinstance(raw, Mapping):
+        return c
+    chosen = raw.get("profiles")
+    if isinstance(chosen, list):
+        keep = [key for key in PROFILES if key in chosen]
+        c.profiles = keep or list(PROFILES)
+    if raw.get("duration") in DURATIONS:
+        c.duration = raw["duration"]
+    threshold = raw.get("threshold_db")
+    if isinstance(threshold, (int, float)) and not isinstance(threshold, bool) and math.isfinite(threshold):
+        c.threshold_db = float(min(30.0, max(3.0, threshold)))
+    seconds = raw.get("ble_seconds")
+    if isinstance(seconds, int) and not isinstance(seconds, bool):
+        c.ble_seconds = min(60, max(10, seconds))
+    return c
+
+
 @dataclass
 class InstrumentConfig:
     """A read-only instrument connection (radar module or JSON-lines source).
@@ -1292,6 +1332,7 @@ class AppConfig:
     starlink: StarlinkConfig = field(default_factory=StarlinkConfig)
     sdr: SDRConfig = field(default_factory=SDRConfig)
     instruments: List[InstrumentConfig] = field(default_factory=list)
+    wireless: WirelessSurveyConfig = field(default_factory=WirelessSurveyConfig)
     iperf3_server: Optional[str] = None
     iperf3_port: int = 5201
     report_format: str = "text"
@@ -1421,6 +1462,7 @@ class AppConfig:
                 s.ranges = ranges
             c.sdr = s
         c.instruments = parse_instruments(raw.get("instruments"))
+        c.wireless = parse_wireless(raw.get("wireless"))
         return c
 
     def to_dict(self) -> Dict[str, Any]:
@@ -3733,7 +3775,7 @@ class HackRFCollector:
             csv_path=str(csv_path),
         )
 
-    def sweep_range(self, r: SDRRange) -> SweepSummary:
+    def sweep_range(self, r: SDRRange, *, timeout_s: Optional[float] = None) -> SweepSummary:
         self._validate(r)
         executable = self.tool_path("hackrf_sweep")
         if not executable:
@@ -3755,6 +3797,8 @@ class HackRFCollector:
             argv[1:1] = ["-d", str(self.config.serial)]
         span = max(1.0, r.max_mhz - r.min_mhz)
         timeout = max(10.0, min(120.0, 10.0 + span / 75.0 * max(1, self.config.sweeps)))
+        if timeout_s is not None:
+            timeout = max(10.0, min(120.0, float(timeout_s)))
         from .recovery import atomic_json
         capture = {"timestamp": utcnow_iso(), "command": argv, "settings": asdict(self.config), "range": asdict(r), "device_serial": getattr(self, "device_serial", None), "state": "running"}
         atomic_json(out.with_suffix(".capture.json"), capture)
