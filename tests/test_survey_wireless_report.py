@@ -97,11 +97,16 @@ class WirelessExportTests(unittest.TestCase):
             data['schema_version'] = 1
             path.write_text(json.dumps(data), encoding='utf-8')
             with zipfile.ZipFile(export_session(cfg, path)) as archive:
-                for name in ('comparison.csv', 'survey_report.html'):
-                    text = archive.read(name).decode('utf-8-sig')
+                for name in archive.namelist():
+                    if name.endswith('.zip'):
+                        continue  # the run's own evidence ZIP is preserved as saved (owner decision 3)
+                    text = archive.read(name).decode('utf-8-sig', errors='replace')
                     self.assertNotIn('Jesse phone', text, name)
                     self.assertNotIn('AC:23:3F', text, name)
                 self.assertIn('Wireless survey', archive.read('survey_report.html').decode())
+                steps = json.loads(archive.read('survey.json'))['steps']
+                self.assertEqual(steps[0]['metrics']['ble_scan'], 'Shown in the Wireless survey section')
+                self.assertEqual(steps[0]['metrics']['ble_device_count'], point_metrics()['ble_device_count'])
 
 
 class WirelessCompareTests(unittest.TestCase):
@@ -116,6 +121,20 @@ class WirelessCompareTests(unittest.TestCase):
         self.assertNotIn('Jesse phone', text)
         self.assertNotIn('AC:23:3F', text)
         self.assertIn('Shown in the Wireless survey section', text)
+
+
+class WirelessRunComparisonTests(unittest.TestCase):
+    def test_run_comparison_has_no_names_or_addresses(self):
+        from veilbreaker.comparison import compare_runs
+        before = {'run_id': 'r1', 'metrics_json': json.dumps(point_metrics())}
+        after_metrics = point_metrics()
+        after_metrics['ble_device_count'] = after_metrics['ble_device_count'] + 1
+        after_metrics['ble_scan'] = dict(after_metrics['ble_scan'], device_count=after_metrics['ble_device_count'])
+        after = {'run_id': 'r2', 'metrics_json': json.dumps(after_metrics)}
+        text = compare_runs(before, after)
+        self.assertNotIn('Jesse phone', text)
+        self.assertNotIn('AC:23:3F', text)
+        self.assertIn('ble_device_count', text)
 
 
 if __name__ == '__main__':

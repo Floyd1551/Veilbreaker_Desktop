@@ -3704,8 +3704,13 @@ class HackRFCollector:
             raise ValueError("HackRF RX VGA gain must be 0..62 dB in 2 dB steps")
 
     @staticmethod
-    def parse_sweep_csv(path: Path) -> List[SweepBin]:
+    def parse_sweep_csv(path: Path, min_hz: Optional[float] = None, max_hz: Optional[float] = None) -> List[SweepBin]:
+        """Bins of a hackrf_sweep CSV, sorted by frequency; only [min_hz, max_hz) when given.
+
+        hackrf_sweep writes whole 20 MHz tuning steps, so filtering here keeps narrow ranges small in memory."""
         bins: List[SweepBin] = []
+        low = -math.inf if min_hz is None else float(min_hz)
+        high = math.inf if max_hz is None else float(max_hz)
         with path.open("r", encoding="utf-8", errors="replace") as fh:
             reader = csv.reader(fh)
             for row in reader:
@@ -3719,7 +3724,7 @@ class HackRFCollector:
                     continue
                 for i, power in enumerate(powers):
                     center = hz_low + (i + 0.5) * bin_width
-                    if math.isfinite(center) and math.isfinite(power) and bin_width > 0:
+                    if math.isfinite(center) and math.isfinite(power) and bin_width > 0 and low <= center < high:
                         bins.append(SweepBin(center, power))
         # hackrf_sweep can emit rows out of frequency order; normalize here.
         bins.sort(key=lambda x: x.hz)
@@ -3817,7 +3822,7 @@ class HackRFCollector:
             raise RuntimeError(f"hackrf_sweep failed rc={res.returncode}: {detail}")
         if not out.exists():
             raise RuntimeError("hackrf_sweep exited 0 but wrote no output file")
-        bins = [b for b in self.parse_sweep_csv(out) if r.min_mhz * 1e6 <= b.hz < r.max_mhz * 1e6]
+        bins = self.parse_sweep_csv(out, r.min_mhz * 1e6, r.max_mhz * 1e6)
         return self.summarize(r.label, r, bins, out)
 
     def collect(self, ranges: Optional[Sequence[SDRRange]] = None) -> Tuple[Dict[str, Any], List[str], List[SweepSummary]]:

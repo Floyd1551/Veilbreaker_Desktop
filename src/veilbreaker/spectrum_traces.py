@@ -21,7 +21,7 @@ def load_samples(csv_path, min_mhz, max_mhz):
     """Return {centre MHz: [relative dB per sweep]} inside [min_mhz, max_mhz)."""
     from .core import HackRFCollector
     groups = defaultdict(list)
-    for sample in HackRFCollector.parse_sweep_csv(Path(csv_path)):
+    for sample in HackRFCollector.parse_sweep_csv(Path(csv_path), min_mhz * 1e6, max_mhz * 1e6):
         mhz = sample.hz / 1e6
         if min_mhz <= mhz < max_mhz:
             groups[mhz].append(sample.power_db)

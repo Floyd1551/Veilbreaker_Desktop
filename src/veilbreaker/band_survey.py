@@ -21,10 +21,13 @@ from collections import defaultdict
 from pathlib import Path
 
 from .wireless_activity import FLOOR_PERCENTILE, band_level, channel_activity, noaa_state, per_sweep
-from .wireless_profiles import DURATIONS, PROFILES, budget_seconds, channels
+from .wireless_profiles import DURATIONS, PROFILES, budget_seconds, channels, SWEEP_LABEL_PREFIX
 
 RATE_FILE = 'wireless-sweep-rates.json'
-MAX_CALL_S = 100.0
+# Each hackrf_sweep call: at most 35 s, so its 3x timeout headroom fits under the 120 s cap,
+# and at most 1,000 sweeps (busy % to 0.1%; keeps the parsed capture small).
+MAX_CALL_S = 35.0
+MAX_SWEEPS_PER_CALL = 1000
 NO_HACKRF = 'Band survey not run: no HackRF detected. Connect one and check Configuration › RF receiver.'
 NO_TOOLS = ('Band survey not run: the HackRF host tools (hackrf_info, hackrf_sweep) were not found. '
             'Set their folder in Configuration › RF receiver.')
@@ -85,7 +88,7 @@ class BandSurveyCollector:
         records, paths = [], []
         # One rate for the whole range; corrected once the range is done.
         rate = rates.get(key) or default_rate(high - low)
-        sweeps = int(min(10000, max(3, round(rate * call_budget))))
+        sweeps = int(min(MAX_SWEEPS_PER_CALL, max(3, round(rate * call_budget))))
         timeout = min(120.0, 3 * call_budget + 10)
         config = dataclasses.replace(self.sdr_config, bin_width_hz=profile.bin_width_hz, sweeps=sweeps)
         done, spent = 0, 0.0
@@ -93,7 +96,7 @@ class BandSurveyCollector:
             receiver = self.factory(config, self.artifact_dir)
             started = self.clock()
             try:
-                summary = receiver.sweep_range(SDRRange(f'survey_{profile.key}_{low}_{high}', low, high), timeout_s=timeout)
+                summary = receiver.sweep_range(SDRRange(f'{SWEEP_LABEL_PREFIX}{profile.key}_{low}_{high}', low, high), timeout_s=timeout)
             except Exception as exc:
                 if 'timed out' in str(exc):
                     rates[key] = min(1000.0, max(0.05, sweeps / timeout))

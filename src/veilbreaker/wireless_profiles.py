@@ -15,6 +15,13 @@ only by the owner's decision: no channel grid exists for it here.
 from dataclasses import dataclass
 from typing import Dict, List, Sequence, Tuple
 
+# Sweep labels of band-survey captures. Recovery uses it to keep them out of the SDR report.
+SWEEP_LABEL_PREFIX = 'survey_'
+
+
+def is_band_survey_label(label):
+    return str(label or '').startswith(SWEEP_LABEL_PREFIX)
+
 
 @dataclass(frozen=True)
 class Grid:

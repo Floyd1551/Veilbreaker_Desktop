@@ -53,7 +53,7 @@ Neither one diagnoses your connection directly. They record the radio surroundin
 Select **Band survey**, **Nearby Bluetooth** or both, under Run diagnostic or in a survey step. Each saves its notes and evidence even when it cannot run, and the rest of the run carries on.
 
 - When both the SDR sweep and the band survey are selected, the SDR sweep runs first. Band-survey sweeps never enter the SDR report or its baseline.
-- Each range is limited to 120 s per call. Veilbreaker learns how fast your HackRF sweeps each range and stores that in `wireless-sweep-rates.json`. Later surveys then fit their time budget more closely.
+- Each range is swept in calls of at most about 35 s and 1,000 sweeps; a call is stopped if it runs past three times its expected length (at most 120 s). Veilbreaker learns how fast your HackRF sweeps each range and stores that in `wireless-sweep-rates.json`. Later surveys then fit their time budget more closely.
 
 ## Band survey
 
@@ -114,7 +114,7 @@ What Veilbreaker does not do:
 
 ## Reports, maps and exports
 
-- **Survey maps** can colour points by:
+- **Survey maps** label each value as measured, calculated or estimated in the CSV, KML and GeoJSON exports. They can colour points by:
   - NOAA channels heard;
   - the busiest 2.4 GHz channel;
   - the busiest 902–928 MHz channel;
@@ -128,9 +128,11 @@ What Veilbreaker does not do:
   - Bluetooth counts and categories.
 
   The point-details table, the export's `comparison.csv` and visit comparisons show "Shown in the Wireless survey section" in place of the raw survey data.
-- **Device names** are kept in the run's evidence, so you can see them in the app. Reports, exports and the Bluetooth CSV leave them out. To include them in one CSV export, tick **Include device names** before pressing **Export Bluetooth CSV…**.
+- **Device names** are kept in the run's evidence, so you can see them in the app. Reports, the survey export's own files (`survey.json`, `comparison.csv`, the report), map exports, run and visit comparisons and the Bluetooth CSV leave them out. A survey export also includes each point's run evidence ZIP unchanged, and that ZIP keeps names and shortened addresses as saved. To include them in one CSV export, tick **Include device names** before pressing **Export Bluetooth CSV…**.
 
 ## Limitations
+
+- If Veilbreaker stops during a band survey, recovery keeps the band-survey sweep files as evidence but does not analyse them; repeat the survey.
 
 - HackRF levels are relative and uncalibrated. Compare points only with the same receiver, antenna, gain and placement.
 - The band survey does not decode or identify anything. The HackRF's own spurs and strong nearby signals can show as activity.

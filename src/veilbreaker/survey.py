@@ -378,7 +378,7 @@ def list_sessions(config):
 
 
 def export_session(config, path, destination=None):
-    from .survey_report import report_value, wireless_context
+    from .survey_report import redact_metrics, report_value, wireless_context
     session = read_session(config, path)
     target = Path(destination) if destination else config.reports_dir / f"{session['survey_id']}_survey.zip"
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -442,7 +442,9 @@ def export_session(config, path, destination=None):
                                               ('overlay.png','survey-map.png'),
                                               ('metadata.json','survey-map-metadata.json')):
                 shutil.copyfile(imagery['asset_dir']/source, folder/destination_name)
-        atomic_json(folder / "survey.json", session)
+        # Step metrics are the whole run metrics; Bluetooth names and addresses stay in the run evidence.
+        atomic_json(folder / "survey.json", dict(session, steps=[dict(step, metrics=redact_metrics(step.get("metrics")))
+                                                                for step in session["steps"]]))
         from .survey_spatial import export_spatial
         export_spatial(config, path, folder)
         (folder / "README.txt").write_text("Each step retains its original evidence. Point notes, operator calculations and survey imagery are annotations and do not rewrite original run evidence. Calculations are estimates from operator-entered inputs, not measured evidence. Imagery source, bounds and preparation date accompany attached map assets. Missing values are blank, never zero. Compare equivalent tests and receiver settings; differing test flags or antenna placement can change results. Recovered/partial measurements remain explicitly labeled. When a damaged mobile source was recovered, the bundle includes an exact SHA-256-verified copy of its original bytes; the damaged copy was preserved locally during recovery. Recovery is disclosed in the report and is not a new measurement.\n", encoding="utf-8")
