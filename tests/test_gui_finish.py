@@ -112,7 +112,7 @@ class InvestigateSectionTests(GuiFinishBase):
 
     def test_result_sections_follow_groups(self):
         expected = [name for _group, names in RESULT_GROUPS for name in names]
-        self.assertEqual(len(expected), 14)
+        self.assertEqual(len(expected), 16)
         self.assertEqual(self.names(), expected)
         investigate = self.window.pages.widget(1)
         self.assertFalse([t for t in investigate.findChildren(QTabWidget)])
@@ -314,7 +314,7 @@ class ConfigurationSectionTests(GuiFinishBase):
     def test_configuration_sections_flat(self):
         tabs = self.window.configuration_tabs
         expected = [name for _group, names in CONFIGURATION_GROUPS for name in names]
-        self.assertEqual(expected, ['Network', 'Cellular', 'Starlink', 'HackRF', 'Instruments', 'RF receiver', 'Readiness', 'Offline data'])
+        self.assertEqual(expected, ['Network', 'Cellular', 'Starlink', 'HackRF', 'Instruments', 'RF receiver', 'Wireless survey', 'Readiness', 'Offline data'])
         self.assertEqual([tabs.tabText(i) for i in range(tabs.count())], expected)
         self.assertEqual(self.window.pages.widget(4).findChildren(QTabWidget), [])
         self.assertFalse(hasattr(self.window, 'settings_tabs'))

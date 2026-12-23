@@ -88,6 +88,8 @@ class BandSurveyCollectorTests(unittest.TestCase):
         self.assertEqual(metrics['band_survey_noaa_heard'], 1)
         self.assertEqual(metrics['band_survey_noaa_busiest_pct'], 50.0)
         self.assertEqual(metrics['band_survey']['level_unit'], 'relative dB (uncalibrated HackRF)')
+        self.assertIs(metrics['band_survey']['noaa_reference'], False)
+        self.assertIs(metrics['band_survey']['position_known'], False)
         self.assertEqual(metrics['band_survey']['floor_percentile'], 20)
         self.assertEqual(noaa['ranges'][0]['bin_width_hz'], 5000)
         self.assertIn('Survey length: Standard (about 120 s with every profile selected); actual time is recorded per range.',
