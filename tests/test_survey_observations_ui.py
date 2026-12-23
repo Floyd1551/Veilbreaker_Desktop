@@ -40,6 +40,38 @@ class ObservationsUITests(unittest.TestCase):
                 self.assertFalse(dialog.remove_photo_button.isEnabled())
             finally:dialog.close()
 
+    def test_optional_details_save_reload_and_stay_unknown_by_default(self):
+        with tempfile.TemporaryDirectory() as folder:
+            cfg=AppConfig(data_dir=folder);path=create_survey(cfg,'Test',[{}])['survey_path']
+            dialog=ObservationsDialog(None,cfg,path)
+            try:
+                state,value=dialog.detail_controls['thickness']
+                self.assertEqual(state.currentData(),'unknown')
+                self.assertFalse(value.isEnabled())
+                state.setCurrentIndex(state.findData('estimated'))
+                self.assertTrue(value.isEnabled())
+                value.setText('About 40 cm')
+                dialog.description.setPlainText('Pillar');dialog.add()
+                stored=read_session(cfg,path)['observations'][0]['details']
+                self.assertEqual(stored['thickness'],{'state':'estimated','value':'About 40 cm'})
+                self.assertEqual(stored['moisture']['state'],'unknown')
+                self.assertEqual(state.currentData(),'unknown')
+                self.assertEqual(value.text(),'')
+                self.assertIn('Thickness: About 40 cm (estimated)',dialog.table.item(0,4).text())
+                dialog.table.selectRow(0);dialog.start_edit()
+                self.assertEqual(state.currentData(),'estimated');self.assertEqual(value.text(),'About 40 cm')
+                moisture_state,moisture=dialog.detail_controls['moisture']
+                moisture_state.setCurrentIndex(moisture_state.findData('known'));moisture.setText('Wet')
+                dialog.add()
+                row=read_session(cfg,path)['observations'][0]
+                self.assertEqual(row['revision'],1)
+                self.assertEqual(row['details']['moisture'],{'state':'known','value':'Wet'})
+                state.setCurrentIndex(state.findData('known'));dialog.description.setPlainText('Second');dialog.add()
+                self.assertIn('Thickness: enter the value',dialog.status.text())
+                dialog.resize(1280,720);dialog.show();self.app.processEvents()
+                self.assertGreaterEqual(dialog.table.viewport().height(),80)
+            finally:dialog.close()
+
     def test_add_and_remove_observation_for_selected_point(self):
         with tempfile.TemporaryDirectory() as folder:
             cfg=AppConfig(data_dir=folder);made=create_survey(cfg,'Test',[{'label':'Lobby'}]);path=made['survey_path']

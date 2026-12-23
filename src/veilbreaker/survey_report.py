@@ -5,6 +5,7 @@ import json
 import math
 import statistics
 import base64
+from .survey_observations import details_text
 
 
 def text(value):
@@ -53,10 +54,12 @@ def observations_html(session, photos=None):
         return ''
     labels={step.get('run_id'):step.get('label','Unnamed point') for step in session.get('steps',[])}
     result = ('<h2>Operator observations</h2><p>These are operator observations, not measured signal loss or proven propagation effects.</p>'+
-        table(['Observation ID','Recorded UTC','Last edited UTC','Point','Type / material','Description','Operator'],
+        table(['Observation ID','Recorded UTC','Last edited UTC','Point','Type / material','Description','Details (operator stated)','Operator'],
               [[row.get('id'),row.get('recorded_utc'),row.get('updated_utc') or 'Not edited',labels.get(row.get('run_id'),'Survey-wide' if not row.get('run_id') else 'Point unavailable'),
                 str(row.get('category','Unknown'))+' / '+str(row.get('material','Unknown')),
-                row.get('description'),row.get('author') or 'Not supplied'] for row in rows]))
+                row.get('description'),details_text(row),row.get('author') or 'Not supplied'] for row in rows])+
+        '<p>Details are operator statements marked estimated or known; anything not stated is unknown. '
+        'They describe the feature, not its radio loss.</p>')
     if photos is not None:
         for row in rows:
             if not row.get('photo'): continue

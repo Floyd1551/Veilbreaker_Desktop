@@ -11,6 +11,13 @@ MATERIALS = ('Unknown', 'Concrete', 'Reinforced concrete', 'Metal', 'Glass', 'Co
              'Interior wall', 'Foliage', 'Water', 'People / vehicles', 'Other')
 MAX_OBSERVATIONS = 1000
 MAX_EDITS = 100
+# Optional physical details. Each carries a state; nothing here is ever required or inferred.
+DETAILS = (('dimensions', 'Dimensions', 'For example 0.6 m wide × 3 m tall'),
+           ('thickness', 'Thickness', 'For example about 30 cm'),
+           ('orientation', 'Orientation', 'For example faces the point, 2 m north-east of it'),
+           ('moisture', 'Moisture', 'For example wet after rain'))
+DETAIL_STATES = ('unknown', 'estimated', 'known')
+MAX_DETAIL = 120
 
 
 def _text(value, name, limit, required=False):
@@ -26,15 +33,53 @@ def _observations(session):
     return rows
 
 
+def observation_details(row):
+    """All four details for a stored record; records written before details existed read as unknown."""
+    stored=row.get('details') if isinstance(row,dict) else None
+    stored=stored if isinstance(stored,dict) else {}
+    result={}
+    for key,_label,_hint in DETAILS:
+        entry=stored.get(key)
+        ok=isinstance(entry,dict) and entry.get('state') in DETAIL_STATES and isinstance(entry.get('value'),str)
+        result[key]=dict(state=entry['state'],value=entry['value']) if ok else dict(state='unknown',value='')
+    return result
+
+
+def details_text(row):
+    parts=[f"{label}: {entry['value']} ({entry['state']})" for (key,label,_hint),entry in
+           ((d,observation_details(row)[d[0]]) for d in DETAILS) if entry['state']!='unknown']
+    return '; '.join(parts) or 'None recorded'
+
+
+def _validated_details(details):
+    if details is None:
+        details={}
+    if not isinstance(details,dict) or set(details)-{key for key,_label,_hint in DETAILS}:
+        raise ValueError('Invalid observation details.')
+    clean={}
+    for key,label,_hint in DETAILS:
+        entry=details.get(key,{'state':'unknown','value':''})
+        if not isinstance(entry,dict) or set(entry)-{'state','value'} or entry.get('state') not in DETAIL_STATES:
+            raise ValueError(f'{label}: choose unknown, estimated or known.')
+        value=_text(entry.get('value',''),label,MAX_DETAIL)
+        if entry['state']=='unknown' and value:
+            raise ValueError(f'{label}: mark the value estimated or known, or clear it.')
+        if entry['state']!='unknown' and not value:
+            raise ValueError(f'{label}: enter the value, or mark it unknown.')
+        clean[key]=dict(state=entry['state'],value=value)
+    return clean
+
+
 def _validated_values(values):
-    if not isinstance(values,dict) or set(values)-{'run_id','category','material','description','author'}:
+    if not isinstance(values,dict) or set(values)-{'run_id','category','material','description','author','details'}:
         raise ValueError('Invalid observation fields.')
     category,material=values.get('category'),values.get('material')
     if category not in CATEGORIES or material not in MATERIALS:
         raise ValueError('Choose an observation type and material.')
     description=_text(values.get('description'), 'Description', 2000, True)
     author=_text(values.get('author',''), 'Operator', 80)
-    return dict(run_id=values.get('run_id'),category=category,material=material,description=description,author=author)
+    return dict(run_id=values.get('run_id'),category=category,material=material,description=description,author=author,
+                details=_validated_details(values.get('details')))
 
 
 def _validate_point(session,run_id):
@@ -81,6 +126,7 @@ def update_observation(config, path, observation_id, values, *, expected_revisio
         if revision != expected_revision:
             raise ValueError('Observation changed since editing began. Reload it and review the current values.')
         previous={key:row.get(key, '' if key=='author' else None) for key in clean}
+        previous['details']=observation_details(row)
         if previous == clean:
             return dict(row)
         history=row.get('history',[])

@@ -1,12 +1,13 @@
 """Manage operator observations without changing collected run evidence."""
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QFormLayout, QHeaderView,
-    QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QTableWidget,
-    QTableWidgetItem, QVBoxLayout)
+from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QFormLayout, QGridLayout, QGroupBox, QHeaderView,
+    QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QTableWidget,
+    QTableWidgetItem, QVBoxLayout, QWidget)
 
 from .survey import read_session
-from .survey_observations import CATEGORIES, MATERIALS, add_observation, remove_observation, update_observation
+from .survey_observations import (CATEGORIES, DETAILS, MATERIALS, MAX_DETAIL, add_observation, details_text,
+    observation_details, remove_observation, update_observation)
 from .survey_observation_photos import attach_photo, remove_photo, photo_context
 from .widgets import FlowLayout
 
@@ -22,13 +23,15 @@ class ObservationsDialog(QDialog):
         layout=QVBoxLayout(self)
         intro=QLabel('Record what you observe at the site. Observations are operator input; they do not measure material loss or prove a propagation effect.')
         intro.setWordWrap(True);layout.addWidget(intro)
-        self.table=QTableWidget(0,4)
-        self.table.setHorizontalHeaderLabels(['Recorded UTC','Point','Type / material','Description'])
+        self.table=QTableWidget(0,5)
+        self.table.setHorizontalHeaderLabels(['Recorded UTC','Point','Type / material','Description','Details'])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.table.setMinimumHeight(140)
         layout.addWidget(self.table,1)
+        editor=QWidget();editor_layout=QVBoxLayout(editor);editor_layout.setContentsMargins(0,0,0,0)
         form=QFormLayout()
         self.point=QComboBox();self.point.addItem('Survey-wide',None)
         session=read_session(config,path)
@@ -43,7 +46,26 @@ class ObservationsDialog(QDialog):
         self.description.setPlaceholderText('Describe what you saw and where it was relative to the point.')
         for title,control in [('Survey point',self.point),('Observation type',self.category),('Material',self.material),('Operator',self.author),('Description',self.description)]:
             form.addRow(title,control)
-        layout.addLayout(form)
+        editor_layout.addLayout(form)
+        details=QGroupBox('Optional details · leave unknown unless you checked or can estimate')
+        grid=QGridLayout(details)
+        self.detail_controls={}
+        for index,(key,label,hint) in enumerate(DETAILS):
+            state=QComboBox()
+            for name,data in (('Unknown','unknown'),('Estimated','estimated'),('Known','known')):
+                state.addItem(name,data)
+            state.setAccessibleName(label+' state')
+            state.setToolTip('Unknown: not checked. Estimated: judged by eye. Known: measured, or taken from drawings or documents.')
+            value=QLineEdit();value.setMaxLength(MAX_DETAIL);value.setPlaceholderText(hint);value.setAccessibleName(label)
+            state.currentIndexChanged.connect(lambda _index,key=key:self._detail_state_changed(key))
+            row,column=divmod(index,2)
+            grid.addWidget(QLabel(label),row,column*3);grid.addWidget(state,row,column*3+1);grid.addWidget(value,row,column*3+2)
+            grid.setColumnStretch(column*3+2,1)
+            self.detail_controls[key]=(state,value)
+        editor_layout.addWidget(details)
+        scroll=QScrollArea();scroll.setWidgetResizable(True);scroll.setFrameShape(QScrollArea.Shape.NoFrame);scroll.setWidget(editor)
+        scroll.setMaximumHeight(editor.sizeHint().height()+4)  # grows to fit the editor, then scrolls on small screens
+        layout.addWidget(scroll,4)
         actions=FlowLayout()
         self.add_button=QPushButton('Add observation');self.add_button.clicked.connect(self.add);actions.addWidget(self.add_button)
         self.edit_button=QPushButton('Edit selected');self.edit_button.clicked.connect(self.start_edit);actions.addWidget(self.edit_button)
@@ -59,18 +81,36 @@ class ObservationsDialog(QDialog):
         self.table.itemSelectionChanged.connect(self.selection_changed)
         self.refresh()
 
+    def _detail_state_changed(self,key):
+        state,value=self.detail_controls[key]
+        known=state.currentData()!='unknown'
+        value.setEnabled(known and self.editable)
+        if not known:value.clear()
+
+    def _details_values(self):
+        return {key:dict(state=state.currentData(),value=value.text()) for key,(state,value) in self.detail_controls.items()}
+
+    def _set_details(self,details):
+        for key,(state,value) in self.detail_controls.items():
+            entry=details.get(key,{'state':'unknown','value':''})
+            state.setCurrentIndex(max(0,state.findData(entry['state'])))
+            value.setText(entry['value'])
+            self._detail_state_changed(key)
+
     def refresh(self):
         session=read_session(self.config,self.path)
         self.editable=session.get('lifecycle')!='completed' and session.get('status')!='running'
         self.add_button.setEnabled(self.editable)
         for control in (self.point,self.category,self.material,self.author,self.description):control.setEnabled(self.editable)
+        for key,(state,_value) in self.detail_controls.items():
+            state.setEnabled(self.editable);self._detail_state_changed(key)
         labels={step['run_id']:step.get('label','Unnamed point') for step in session['steps']}
         rows=[row for row in session.get('observations',[]) if isinstance(row,dict) and not row.get('deleted_utc')]
         self.rows_by_id={row.get('id'):row for row in rows}
         self.table.setRowCount(len(rows))
         for i,row in enumerate(rows):
             values=[row.get('recorded_utc','Unknown'),labels.get(row.get('run_id'),'Survey-wide' if not row.get('run_id') else 'Point unavailable'),
-                    str(row.get('category','Unknown'))+' / '+str(row.get('material','Unknown')),row.get('description','')]
+                    str(row.get('category','Unknown'))+' / '+str(row.get('material','Unknown')),row.get('description',''),details_text(row)]
             for j,value in enumerate(values):
                 item=QTableWidgetItem(str(value))
                 if j==0:item.setData(Qt.ItemDataRole.UserRole,row.get('id'))
@@ -142,7 +182,8 @@ class ObservationsDialog(QDialog):
                 run=values.get('run_id')
                 point=labels.get(run,'Survey-wide' if not run else 'Point unavailable')
                 return (f"Point: {point}\nType: {values.get('category','Unknown')}\nMaterial: {values.get('material','Unknown')}\n"
-                        f"Operator: {values.get('author') or 'Not supplied'}\nDescription: {values.get('description','')}")
+                        f"Operator: {values.get('author') or 'Not supplied'}\nDescription: {values.get('description','')}\n"
+                        f"Details: {details_text(values)}")
             lines=[f"Observation {observation_id}\nOriginally recorded: {row.get('recorded_utc','Unknown')} (UTC)"]
             if not history:lines.append('No edits recorded.')
             for number,entry in enumerate(history,1):
@@ -173,27 +214,29 @@ class ObservationsDialog(QDialog):
         self.editing_id=row['id'];self.editing_revision=revision
         self.point.setCurrentIndex(point_index);self.category.setCurrentIndex(category_index);self.material.setCurrentIndex(material_index)
         self.author.setText(row.get('author',''));self.description.setPlainText(row.get('description',''))
+        self._set_details(observation_details(row))
         self.add_button.setText('Save changes');self.cancel_button.show();self.table.setEnabled(False)
         self.selection_changed()
         self.status.setText('Editing the selected observation. Save changes or cancel edit.')
 
     def cancel_edit(self):
         self.editing_id=None;self.editing_revision=None
-        self.description.clear();self.add_button.setText('Add observation');self.cancel_button.hide();self.table.setEnabled(True)
+        self.description.clear();self._set_details({});self.add_button.setText('Add observation');self.cancel_button.hide();self.table.setEnabled(True)
         self.refresh()
         self.status.setText('Edit cancelled. The saved observation is unchanged.')
 
     def add(self):
         try:
             values=dict(run_id=self.point.currentData(),category=self.category.currentText(),material=self.material.currentText(),
-                        description=self.description.toPlainText(),author=self.author.text())
+                        description=self.description.toPlainText(),author=self.author.text(),details=self._details_values())
             editing=self.editing_id is not None
             if editing:
                 update_observation(self.config,self.path,self.editing_id,values,expected_revision=self.editing_revision)
                 self.cancel_edit()
             else:
                 add_observation(self.config,self.path,values)
-            self.description.clear();self.refresh();self.status.setText('Observation changes saved.' if editing else 'Operator observation saved.')
+            self.description.clear();self._set_details({});self.refresh()
+            self.status.setText('Observation changes saved.' if editing else 'Operator observation saved.')
         except (OSError,ValueError,KeyError) as exc:self.status.setText(str(exc))
 
     def remove(self):

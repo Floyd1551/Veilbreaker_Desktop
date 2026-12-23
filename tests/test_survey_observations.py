@@ -128,4 +128,71 @@ class SurveyObservationTests(unittest.TestCase):
                 add_observation(config,path,valid)
 
 
+class ObservationDetailTests(unittest.TestCase):
+    """Optional dimensions, thickness, orientation and moisture with known/estimated/unknown states."""
+
+    def setUp(self):
+        self.folder=tempfile.TemporaryDirectory();self.addCleanup(self.folder.cleanup)
+        self.config=AppConfig(data_dir=self.folder.name)
+        self.path=create_survey(self.config,'Details',[{'label':'Lobby'}])['survey_path']
+        self.values={'run_id':None,'category':'Obstruction','material':'Concrete','description':'Pillar','author':''}
+
+    def test_details_default_to_unknown_and_are_never_required(self):
+        from veilbreaker.survey_observations import DETAILS, observation_details
+        row=add_observation(self.config,self.path,self.values)
+        self.assertEqual(set(row['details']),{key for key,_label,_hint in DETAILS})
+        self.assertTrue(all(entry=={'state':'unknown','value':''} for entry in row['details'].values()))
+        self.assertEqual(observation_details({}),row['details'])
+
+    def test_known_and_estimated_values_are_stored_with_their_state(self):
+        details={'thickness':{'state':'estimated','value':' about 40 cm '},'moisture':{'state':'known','value':'Wet after rain'}}
+        row=add_observation(self.config,self.path,dict(self.values,details=details))
+        self.assertEqual(row['details']['thickness'],{'state':'estimated','value':'about 40 cm'})
+        self.assertEqual(row['details']['moisture'],{'state':'known','value':'Wet after rain'})
+        self.assertEqual(row['details']['dimensions'],{'state':'unknown','value':''})
+
+    def test_invalid_details_are_rejected(self):
+        for details in ({'thickness':{'state':'known','value':''}},
+                        {'thickness':{'state':'measured','value':'1 m'}},
+                        {'thickness':{'state':'unknown','value':'20 cm'}},
+                        {'reinforcement':{'state':'known','value':'rebar'}},
+                        {'thickness':{'state':'known','value':'x'*121}},
+                        {'thickness':'20 cm'}, []):
+            with self.subTest(details=details), self.assertRaises(ValueError):
+                add_observation(self.config,self.path,dict(self.values,details=details))
+
+    def test_older_records_without_details_edit_without_a_spurious_revision(self):
+        from veilbreaker.survey import _session_path
+        from veilbreaker.recovery import atomic_json
+        row=add_observation(self.config,self.path,self.values)
+        path=_session_path(self.config,self.path);session=read_session(self.config,self.path)
+        del session['observations'][0]['details'];atomic_json(path,session)
+        again=update_observation(self.config,self.path,row['id'],self.values,expected_revision=0)
+        self.assertEqual(again.get('revision',0),0)
+        changed=update_observation(self.config,self.path,row['id'],dict(self.values,details={'orientation':{'state':'estimated','value':'Faces the door'}}),expected_revision=0)
+        self.assertEqual(changed['revision'],1)
+        self.assertEqual(changed['history'][0]['previous']['details']['orientation']['state'],'unknown')
+        self.assertEqual(changed['history'][0]['updated']['details']['orientation']['value'],'Faces the door')
+
+    def test_summary_text_names_the_state(self):
+        from veilbreaker.survey_observations import details_text
+        self.assertEqual(details_text({}),'None recorded')
+        row=add_observation(self.config,self.path,dict(self.values,details={'thickness':{'state':'estimated','value':'30 cm'},
+                                                                              'moisture':{'state':'known','value':'Dry'}}))
+        self.assertEqual(details_text(row),'Thickness: 30 cm (estimated); Moisture: Dry (known)')
+
+    def test_report_and_csv_carry_details_and_unknowns(self):
+        import csv, io
+        add_observation(self.config,self.path,dict(self.values,details={'thickness':{'state':'estimated','value':'30 cm'}}))
+        add_observation(self.config,self.path,dict(self.values,description='No details'))
+        with zipfile.ZipFile(export_session(self.config,self.path)) as bundle:
+            report=bundle.read('survey_report.html').decode('utf-8')
+            self.assertIn('Thickness: 30 cm (estimated)',report)
+            self.assertIn('None recorded',report)
+            rows=list(csv.DictReader(io.StringIO(bundle.read('operator-observations.csv').decode('utf-8-sig'))))
+        self.assertEqual((rows[0]['Thickness'],rows[0]['Thickness state']),('30 cm','estimated'))
+        self.assertEqual((rows[1]['Thickness'],rows[1]['Thickness state']),('','unknown'))
+        self.assertEqual(rows[0]['Moisture state'],'unknown')
+
+
 if __name__ == '__main__': unittest.main()
