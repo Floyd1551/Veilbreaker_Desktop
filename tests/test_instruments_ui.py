@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 import queue
 import tempfile
 import time
@@ -319,7 +320,7 @@ class ReviewFixPanelTests(PanelTestBase):
         opened = []
         with patch('veilbreaker.instruments_ui.QDesktopServices.openUrl', side_effect=lambda url: opened.append(url) or True):
             panel.open_folder_button.click()
-        self.assertEqual([url.toLocalFile() for url in opened], [str(captures_folder(panel.config))])
+        self.assertEqual([Path(url.toLocalFile()) for url in opened], [captures_folder(panel.config)])
 
     def test_strip_counts_valid_frames_per_second(self):
         strip = InterferenceStrip()
