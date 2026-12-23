@@ -2,6 +2,23 @@
 
 Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest entries at the top. Record what was verified, not just what was changed. The project owner has final authority over scope, architecture and releases.
 
+## 2026-12-23 — Claude: radar sensors and serial instruments (branch `claude/sleepy-maxwell-cb546k`)
+
+- Owner request: "find some way to add in radar into veilbreaker as well. I'm working on a project that utilizes 24Ghz and 60Ghz HLK-LD2450 and HLK-LD6004." Owner answers: mounting is wall or ceiling; both modules can be connected together "to search for and avoid interference"; the owner's custom array and remote worker units are later work.
+- Design `docs/superpowers/specs/2026-12-23-radar-and-instruments-design.md` (`c2d7192`, `f6be4d1`); plan `docs/superpowers/plans/2026-12-23-radar-and-instruments.md` (`1b29833`). Executed inline, task by task, with one whole-branch review at the end.
+- Commits: decoders `74470bd`; read-only transports and reader threads `788e31a`; captures, summaries, symptoms and comparison `efbc053`; Configuration › Instruments `165f281`; radar view and device card `1158e6a`; Investigate section and interference strip `16b7b2e`, `1988d71`; survey attachment, report and export `e121068`; radome and range-resolution calculators and the "mmWave presence radar" article `419be78`; docs (this entry).
+- **Rulings for Codex and the owner (shared shapes):**
+  - `AppConfig.instruments`: a list of up to four `InstrumentConfig(name, model, port, baudrate, mounting, json_command)`. Additive and lenient: unknown models are dropped on load; a missing key reads as no instruments. Models: `hlk_ld2450`, `hlk_ld6004`, `json_lines`.
+  - Investigate has a new group "Instruments" with the section "Radar and instruments"; Configuration › Connections gains "Instruments". `test_gui_finish` and `test_gui_enhancements` pinned the section lists; they were updated (still exact-list assertions).
+  - Surveys gain `session['instrument_sources']`: records `{sha256, capture_id, models, status, frame_count, run_id, attached_utc}`. Copies are stored at `instrument-evidence/<survey stem>/<sha256>.json`; exports add `instrument-capture-<sha256>.json`. Additive; older surveys read as none attached. Android is unaffected.
+  - Read-only stance: transports have no write method, serial opens exclusively for reading, a command's stdin is closed. Veilbreaker never configures a module.
+  - The LD6004 format is community-documented (swherdman/HLK-LD6004); Hi-Link's manual V1.0 (2025-09) has no protocol. Labelled so in the UI, guide, article and hardware page.
+  - Captures are self-contained JSON with raw bytes; loading re-decodes them and recomputes summaries, so an edited capture fails integrity validation. Limits: 30 min and 32 MiB per capture; 20 captures and 64 MiB per survey.
+- A defect found by the per-task gate: clicking Finalize deleted its own button during the click, which crashed a later test module (exit 139). Fixed by deferring the action (`1988d71`).
+- Layout: the section was checked offscreen at 1280×720, 1366×768 and 1920×1080, at 100% and 125%, with one and two fake-connected devices (wall and ceiling). Changes after review: short column headers with tooltips, three visible table rows, cards that sit side by side at 1366 px, thinned ring labels.
+- Gate: full isolated suite 1,276 tests, exit 0, 1 skip (the Windows-only skip). Not hardware validation: no radar module has been connected yet. Field steps are RAD-1 to RAD-12 in protocol §12 (Sign-off is now §13) and the results sheet.
+- Docs: `docs/radar-and-instruments.md` (new); hardware-support, FEATURE_MATRIX (31 calculators, 53 references, 88 records from `build_registry()`), README (also corrected its stale article count from 42 to 53), readiness tracker row 7.
+
 ## 2026-12-23 — Claude: remaining 1.0 software work (branch `claude/sleepy-maxwell-cb546k`)
 
 - Owner request: "Let's finish out the last 10% on software readiness. I'll do all the field validation following that." Scope taken from the open software items in `V1_FIELD_PLATFORM.md` (phase B first toolbox set, phase C observation details and references), FEATURE_MATRIX partial rows and licensing open item 1.

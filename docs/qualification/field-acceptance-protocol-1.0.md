@@ -161,7 +161,26 @@ These steps cover the spectrum traces, Nearby Wi-Fi, path trace and map export a
 | FC-7 | On the survey map, choose a metric and **Export map data…** as KML; open the file in Google Earth | Placemarks sit at the surveyed positions with the same colours as the map. Operator placements say "Operator placement — not a GPS fix". Descriptions list each measurement with its source |
 | FC-8 | Export the same points as CSV and load it in QGIS as delimited text (X longitude, Y latitude, EPSG:4326) | Points line up with the GeoJSON export of the same view. Empty metric cells stay empty (not zero), and negative values such as RSRP stay numeric |
 
-## 11. Sign-off
+## 12. Radar and instruments
+
+These steps cover the read-only radar support added on 2026-12-23. They are fixture-tested; these steps are their first check against real modules. Measure distances with a tape from the front face of the module. Record firmware versions if the manufacturer's tool shows them.
+
+| ID | Action | Expected |
+|---|---|---|
+| RAD-1 | Configure an LD2450 (wall) in **Configuration › Instruments**, then **Connect** in **Investigate › Radar and instruments** with the room empty | Connected; about 10 frames/s; rejected frames and discarded bytes stay at or near 0; no targets, or only ones you can explain (a fan, a mirror) |
+| RAD-2 | A person stands on the centre line at 1, 2 and 4 m, then at 2 m at +45° and −45° | Distance within about 0.2 m of the tape; angle within about 10° and on the correct side (record which sign the module uses for left and right) |
+| RAD-3 | Repeat RAD-1 and RAD-2 with an LD6004 mounted on a wall | As above; z is reported; zone states change as the person moves between zones. Note any difference from the community-documented format |
+| RAD-4 | Mount the LD6004 on the ceiling, set Mounting to Ceiling, and walk under and around it | The view is centred on the sensor; horizontal distance grows as the person walks away; z is roughly the ceiling height minus the person's height |
+| RAD-5 | Connect a module on the wrong baud rate, then with TX disconnected | Rejected frames or discarded bytes rise; after 3 s the card says "No valid frames: check wiring, power and baud rate"; nothing crashes |
+| RAD-6 | Open the port in Hi-Link's tool, then press Connect in Veilbreaker | "Serial port … is in use or unavailable"; the app stays responsive |
+| RAD-7 | Connect both modules and **Record** for 2 minutes while a person walks, then **Stop recording** | One capture with both devices listed under Recorded captures; the strip is visible; reopening the capture works |
+| RAD-8 | Record with two modules, then unplug one module's USB cable during the recording | Only that card shows an error and returns to a connectable state; the other device and the recording continue; the saved capture is complete |
+| RAD-9 | Record, then end the Veilbreaker process from Task Manager; restart and press **Finalize** on the partial capture | The partial is listed; Finalize gives a capture marked interrupted with a note about incomplete lines |
+| RAD-10 | Attach a capture to a survey point; view the report; export the survey | The report has "Attached instrument captures" with calculated summaries; the export contains `instrument-capture-<sha256>.json` and verifies |
+| RAD-11 | Edit one number in a saved capture file with a text editor, then try to attach it | Refused: "failed integrity validation" |
+| RAD-12 | Face the two radars at each other about 2 m apart, record 2 minutes; then turn one away and record again | Compare coincident seconds between the two captures and record them. A difference is an observation, not proof of interference |
+
+## 13. Sign-off
 
 The sheet ends with:
 - counts of Pass, Fail, Blocked, Not run and N/A;
