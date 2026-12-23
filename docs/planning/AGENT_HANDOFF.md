@@ -10,6 +10,7 @@ Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest
 - FEATURE_MATRIX: reference count corrected from 11 to 49 and discovery records from 40 to 78, computed with `build_registry()`. The cell-reference row notes the multi-export build.
 - New `docs/qualification/1.0-readiness-2026-12-23.md` maps the eight 1.0 completion items to evidence, remaining steps and owner. It does not tick any box.
 - Verified: full isolated gate, 1,181 tests, exit 0, 1 skip. `docs/planning/PROGRESS_CHECKLIST.md` was not edited.
+- CI run 51206928950 passed on windows-latest and ubuntu-24.04 for `2bafcc4`, including the installer lifecycle checks.
 
 ## 2026-12-22 — Claude: real Windows output, third-party notices (branch `claude/sleepy-maxwell-cb546k`)
 
