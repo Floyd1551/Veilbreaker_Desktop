@@ -109,6 +109,74 @@ class WirelessExportTests(unittest.TestCase):
                 self.assertEqual(steps[0]['metrics']['ble_device_count'], point_metrics()['ble_device_count'])
 
 
+class SharedEvidenceTests(unittest.TestCase):
+    """A survey export carries a shared copy of run evidence without Bluetooth device names."""
+
+    def export(self, metrics, tamper=False):
+        from veilbreaker.survey import export_session
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        cfg = core.AppConfig(data_dir=self.folder.name)
+        report = core.ProfessionalVeilbreakerEngine().analyze(metrics)
+        self.original = core.write_evidence_pack(cfg, 'run-1', metrics, report, [], [], None)
+        if tamper:
+            with zipfile.ZipFile(self.original, 'a') as archive:
+                archive.writestr('extra.txt', 'not in the manifest')
+        self.original_bytes = self.original.read_bytes()
+        store = core.VeilbreakerStore(cfg.db_path)
+        try:
+            store.save_run('run-1', 'Site', 'Field', metrics, report, '', None)
+        finally:
+            store.close()
+        path = cfg.root / 'surveys' / 'survey-x.json'
+        path.parent.mkdir(parents=True)
+        data = session([{'label': 'Lobby', 'status': 'complete', 'run_id': 'run-1', 'options': {}}])
+        data['schema_version'] = 1
+        path.write_text(json.dumps(data), encoding='utf-8')
+        return zipfile.ZipFile(export_session(cfg, path))
+
+    def inner(self, archive, name):
+        import io
+        return zipfile.ZipFile(io.BytesIO(archive.read(name)))
+
+    def test_named_devices_give_a_verified_shared_copy(self):
+        import hashlib
+        from veilbreaker.evidence import verify_bundle
+        with self.export(point_metrics()) as archive:
+            self.assertNotIn('run-1_evidence.zip', archive.namelist())
+            self.assertIn('run-1_evidence-shared.zip', archive.namelist())
+            shared = self.inner(archive, 'run-1_evidence-shared.zip')
+            for name in shared.namelist():
+                self.assertNotIn('Jesse phone', shared.read(name).decode('utf-8', 'replace'), name)
+            metrics = json.loads(shared.read('metrics.json'))
+            self.assertEqual(metrics['ble_scan']['devices'][0]['name'], None)
+            self.assertTrue(metrics['ble_scan']['devices'][0]['short_address'].startswith('AC:23:3F'))
+            note = shared.read('SHARED-COPY.txt').decode('utf-8')
+            self.assertIn(hashlib.sha256(self.original_bytes).hexdigest(), note)
+            manifest = json.loads(shared.read('evidence-manifest.json'))
+            self.assertEqual(manifest['metadata']['derived_from']['sha256'], hashlib.sha256(self.original_bytes).hexdigest())
+            target = Path(self.folder.name) / 'shared.zip'
+            target.write_bytes(archive.read('run-1_evidence-shared.zip'))
+            self.assertEqual(verify_bundle(target)['status'], 'verified')
+        self.assertEqual(self.original.read_bytes(), self.original_bytes)
+
+    def test_without_names_the_original_is_copied_unchanged(self):
+        metrics = point_metrics()
+        for device in metrics['ble_scan']['devices']:
+            device['name'] = None
+        with self.export(metrics) as archive:
+            self.assertEqual(archive.read('run-1_evidence.zip'), self.original_bytes)
+            self.assertNotIn('run-1_evidence-shared.zip', archive.namelist())
+
+    def test_unverifiable_evidence_with_names_is_left_out_with_a_note(self):
+        with self.export(point_metrics(), tamper=True) as archive:
+            names = archive.namelist()
+            self.assertNotIn('run-1_evidence.zip', names)
+            self.assertNotIn('run-1_evidence-shared.zip', names)
+            step = json.loads(archive.read('survey.json'))['steps'][0]
+            self.assertIn('failed verification', step['export_note'])
+
+
 class WirelessCompareTests(unittest.TestCase):
     def test_visit_comparison_has_no_names_or_addresses(self):
         from veilbreaker.survey_compare import compare_visits

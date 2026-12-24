@@ -22,7 +22,7 @@ Files declared for this work (additive edits only to shared files):
 - Found and fixed on the way: survey steps carry the whole run metrics, so the survey report's point table, the export's `comparison.csv` and visit comparisons would have shown Bluetooth names and addresses; they now say "Shown in the Wireless survey section" for those keys.
 - Library: three articles (56 in all; 91 discovery records). Guide `docs/wireless-survey.md`; protocol §13 WS-1…WS-10 (Sign-off is now §14; 86 steps); hardware-support rows.
 
-Verification: source gate 1,406 tests OK after the review fixes, 1 Windows-only skip (Linux container, 2026-12-23). Layout screenshots at 1280×720, 1366×768 and 1920×1080, 100% and 125%: no clipping. **Not qualified with real hardware** (no HackRF band survey or Bluetooth adapter run yet).
+Verification: source gate 1,409 tests OK after the review fixes and the shared evidence copy, 1 Windows-only skip (Linux container, 2026-12-23). Layout screenshots at 1280×720, 1366×768 and 1920×1080, 100% and 125%: no clipping. **Not qualified with real hardware** (no HackRF band survey or Bluetooth adapter run yet).
 
 Final whole-branch review (fresh reviewer, most capable model): verdict "with fixes". Fixed in one pass, each with a test that failed first:
 - `survey.json` in every survey export carried Bluetooth names and shortened addresses; it now carries "Shown in the Wireless survey section" for `ble_scan` and `band_survey`.
@@ -33,7 +33,7 @@ Final whole-branch review (fresh reviewer, most capable model): verdict "with fi
 - CI run 51456354427 failed in the Windows installer test (Setup exit 5): the winrt licence-text file names took installed paths past 260 characters. Copied licence names now drop the `<package>.dist-info` prefix.
 CI run 51460460924 for `26a8158` passed on windows-latest and ubuntu-24.04 (artifact Veilbreaker-Windows, SHA-256 `54206886be327c5c4eadd549026338608eac450439827ebd6b456c4614e2b5de` as GitHub records it). Its installer carries licence texts for bleak and the nine winrt packages; the longest bundled path is 129 characters.
 Install on the owner's PC: **not done**. The PC's Claude Code refused the artifact download command (it could not fully check the command); waiting for the owner's approval. The installed build is still 0.77.0rc1 from `8bf5735`.
-Open for the owner: a survey export includes each point's run evidence ZIP unchanged, and that ZIP keeps Bluetooth names (decision 3). Deferred minors are listed in the ledger summary in the owner report.
+Owner asked for best practice on run evidence inside survey exports (2026-12-24): a survey export now carries a verified shared copy without Bluetooth names (`shared_evidence.copy_for_export`); the original ZIP is unchanged and History › Export test evidence still exports it complete. Deferred minors are listed in the ledger summary in the owner report.
 
 For Codex: `survey_report.redact_metrics(metrics)` (built on `report_value`) is the redaction point for step or run metrics in any export or comparison; use it for new ones.
 

@@ -394,7 +394,10 @@ def export_session(config, path, destination=None):
                              *[json.dumps(report_value(k, step["metrics"][k]), ensure_ascii=False) if k in step["metrics"] else "" for k in keys]])
             evidence = Path(step["evidence_zip"]) if step.get("evidence_zip") else None
             if evidence and evidence.exists():
-                shutil.copyfile(evidence, folder / evidence.name)
+                from .shared_evidence import copy_for_export
+                _, export_note = copy_for_export(evidence, folder)
+                if export_note:
+                    step["export_note"] = export_note
             elif evidence:
                 step["export_note"] = "Original evidence ZIP is missing"
         (folder / "comparison.csv").write_text(stream.getvalue(), encoding="utf-8-sig")
@@ -447,7 +450,7 @@ def export_session(config, path, destination=None):
                                                                 for step in session["steps"]]))
         from .survey_spatial import export_spatial
         export_spatial(config, path, folder)
-        (folder / "README.txt").write_text("Each step retains its original evidence. Point notes, operator calculations and survey imagery are annotations and do not rewrite original run evidence. Calculations are estimates from operator-entered inputs, not measured evidence. Imagery source, bounds and preparation date accompany attached map assets. Missing values are blank, never zero. Compare equivalent tests and receiver settings; differing test flags or antenna placement can change results. Recovered/partial measurements remain explicitly labeled. When a damaged mobile source was recovered, the bundle includes an exact SHA-256-verified copy of its original bytes; the damaged copy was preserved locally during recovery. Recovery is disclosed in the report and is not a new measurement.\n", encoding="utf-8")
+        (folder / "README.txt").write_text("Each step retains its original evidence. Where a run's evidence holds Bluetooth device names, this export carries a verified shared copy (*_evidence-shared.zip) with the names removed; its SHARED-COPY.txt and manifest record the original's SHA-256, and the complete original stays in Veilbreaker. Point notes, operator calculations and survey imagery are annotations and do not rewrite original run evidence. Calculations are estimates from operator-entered inputs, not measured evidence. Imagery source, bounds and preparation date accompany attached map assets. Missing values are blank, never zero. Compare equivalent tests and receiver settings; differing test flags or antenna placement can change results. Recovered/partial measurements remain explicitly labeled. When a damaged mobile source was recovered, the bundle includes an exact SHA-256-verified copy of its original bytes; the damaged copy was preserved locally during recovery. Recovery is disclosed in the report and is not a new measurement.\n", encoding="utf-8")
         write_manifest(folder, {"survey_id": session["survey_id"], "site_id": session["site_id"], "status": session["status"]})
         with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
             for item in folder.iterdir():

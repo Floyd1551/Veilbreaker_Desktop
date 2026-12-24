@@ -128,7 +128,7 @@ What Veilbreaker does not do:
   - Bluetooth counts and categories.
 
   The point-details table, the export's `comparison.csv` and visit comparisons show "Shown in the Wireless survey section" in place of the raw survey data.
-- **Device names** are kept in the run's evidence, so you can see them in the app. Reports, the survey export's own files (`survey.json`, `comparison.csv`, the report), map exports, run and visit comparisons and the Bluetooth CSV leave them out. A survey export also includes each point's run evidence ZIP unchanged, and that ZIP keeps names and shortened addresses as saved. To include them in one CSV export, tick **Include device names** before pressing **Export Bluetooth CSV…**.
+- **Device names** are kept in the run's evidence, so you can see them in the app. Reports, the survey export's own files (`survey.json`, `comparison.csv`, the report), map exports, run and visit comparisons and the Bluetooth CSV leave them out. A survey export includes each point's run evidence. Where that evidence holds names, the export carries a shared copy (`<run>_evidence-shared.zip`) with the names removed from `metrics.json` and `report.json`, a fresh integrity manifest and a `SHARED-COPY.txt` note recording the original's SHA-256. The complete original stays in Veilbreaker; **History › Export test evidence** exports it when complete evidence is needed. An original that fails verification is left out of the survey export, with a note. To include them in one CSV export, tick **Include device names** before pressing **Export Bluetooth CSV…**.
 
 ## Limitations
 
