@@ -12,11 +12,9 @@ Every interface is receive-only or read-only. Nothing in this list transmits, in
 
 ## Queue
 
-This is the order the owner's equipment and plans suggest. The owner has a HackRF and some cellular routers, and plans a USRP B210 for a private cellular deployment.
-
-1. **Field checks with the owner's HackRF.** These cover the receiver sections, the band survey and the spectrum views, recorded on the 1.0 field acceptance worksheet.
-2. **Cellular routers.** The owner has a Cradlepoint W1850, a Sierra Wireless AirLink (reported as AV50, model to confirm; the nearest models are the RV50, RV50X and RV55) and a third router still to identify. The work reads router status through local read-only pages or SNMP, with credentials entered for each session and never stored.
-3. **USRP B210 field qualification.** Once the B210 arrives, sweep a known source with both the B210 and the HackRF and compare. While the B210 is serving the private network it cannot sweep, and readiness says so.
+1. **HackRF field checks.** These cover the receiver sections, the band survey and the spectrum views, recorded on the 1.0 field acceptance worksheet.
+2. **Cellular routers.** Cradlepoint W1850 and Sierra Wireless AirLink RV50, RV50X and RV55 first, then other brands. The work reads router status through local read-only pages or SNMP, with credentials entered for each session and never stored.
+3. **USRP B210 field qualification.** Sweep a known source with both a B210 and a HackRF and compare. While the B210 is serving the private network it cannot sweep, and readiness says so.
 4. **Location.** u-blox F9P accuracy fields, then the Windows Location API.
 5. **Spectrum analyzers.** Signal Hound, tinySA, RF Explorer and SCPI bench analyzers. These give calibrated levels, which the SDRs cannot.
 6. **KrakenSDR bearings,** for locating interference sources, not people.
@@ -27,10 +25,10 @@ This is the order the owner's equipment and plans suggest. The owner has a HackR
 
 | Family | Status | Interface | Note |
 |---|---|---|---|
-| HackRF One | Fixture-tested | hackrf_sweep (USB) | Fixture-tested, not physically qualified. The owner's receiver; field checks pending. |
+| HackRF One | Fixture-tested | hackrf_sweep (USB) | Fixture-tested, not physically qualified. Field checks pending. |
 | SoapySDR receivers: Ettus USRP B200/B210, LimeSDR, bladeRF, Airspy, SDRplay | Fixture-tested | soapy_power (USB) | Fixture-tested, not physically qualified. A radio in use by other software, such as a private network, cannot sweep. |
 | RTL-SDR dongles | Fixture-tested | rtl_power (USB) | Fixture-tested, not physically qualified. 24–1766 MHz. |
-| USRP B210 field qualification | Planned | soapy_power with driver=uhd | Needs the owner's B210: sweep a known source with the B210 and the HackRF, compare levels and record the result. |
+| USRP B210 field qualification | Planned | soapy_power with driver=uhd | Field check: sweep a known source with a B210 and a HackRF, compare levels and record the result. |
 | KrakenSDR | Planned | KrakenSDR DSP software (local network) | Reads bearings from its local software; for locating interference sources, not people. Needs a KrakenSDR and its data format. |
 | Signal Hound | Planned | Signal Hound API / Spike | Needs a unit and its sweep API; would give calibrated dBm, unlike the uncalibrated SDRs. |
 | tinySA | Planned | USB serial commands | Needs a unit to confirm the read-only scan commands and output format. |
@@ -61,9 +59,9 @@ This is the order the owner's equipment and plans suggest. The owner has a HackR
 
 | Family | Status | Interface | Note |
 |---|---|---|---|
-| Cradlepoint W1850 | Planned | NetCloud OS local status API (read-only) | Owner has one. Outdoor 5G wideband adapter. Read WAN and modem signal status with a local login entered per session and never stored. |
-| Sierra Wireless AirLink RV50 / RV50X / RV55 | Planned | ALEOS SNMP or status pages (read-only) | Owner has one, reported as AV50; confirm the model on its label. Read signal and WAN status; credentials entered per session and never stored. |
-| Cellular routers | Planned | Router local status API or SNMP (read-only) | Other brands, including the owner's third router (model to confirm). Read-only status pages or SNMP; credentials entered per session and never stored. |
+| Cradlepoint W1850 | Planned | NetCloud OS local status API (read-only) | Outdoor 5G wideband adapter. Read WAN and modem signal status with a local login entered per session and never stored. |
+| Sierra Wireless AirLink RV50 / RV50X / RV55 | Planned | ALEOS SNMP or status pages (read-only) | Check the model on the unit's label. Read signal and WAN status; credentials entered per session and never stored. |
+| Cellular routers | Planned | Router local status API or SNMP (read-only) | Other brands. Read-only status pages or SNMP; credentials entered per session and never stored. |
 
 ## Location
 
@@ -95,7 +93,7 @@ This is the order the owner's equipment and plans suggest. The owner has a HackR
 |---|---|---|---|
 | Wi-Fi scan (Windows netsh, Linux nmcli) | Fixture-tested | Operating system scan | Fixture-tested, not physically qualified. |
 | Bluetooth LE passive scan | Fixture-tested | bleak (operating system adapter) | Fixture-tested, not physically qualified. Listening only. |
-| NetAlly AirCheck/EtherScope | Planned | Exported test results | Needs sample exports from the owner's units to read results as evidence; no device control. |
+| NetAlly AirCheck/EtherScope | Planned | Exported test results | Needs sample exports to read results as evidence; no device control. |
 | Ekahau Sidekick | Planned | Ekahau survey data | Read through Ekahau project import; Veilbreaker does not drive the Sidekick directly. |
 | Monitor-mode Wi-Fi capture | Not planned | Packet capture | Captures other people's traffic; Veilbreaker reads only what the operating system scan reports. |
 

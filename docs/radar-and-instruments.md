@@ -176,7 +176,7 @@ Examples:
 - an ESP32 bridge for your own sensor array;
 - a lab instrument's logging output.
 
-This is also the intended route for the owner's custom array and remote worker units until they get a dedicated decoder.
+This is also the route for custom arrays and remote worker units until they get a dedicated decoder.
 
 ## Limits
 

@@ -28,12 +28,12 @@ _FIXTURE = "Fixture-tested, not physically qualified."
 
 CATALOG: Tuple[CatalogEntry, ...] = (
     # Spectrum receivers
-    CatalogEntry("HackRF One", "Spectrum receivers", _F, "hackrf_sweep (USB)", _FIXTURE + " The owner's receiver; field checks pending.", "hackrf"),
+    CatalogEntry("HackRF One", "Spectrum receivers", _F, "hackrf_sweep (USB)", _FIXTURE + " Field checks pending.", "hackrf"),
     CatalogEntry("SoapySDR receivers: Ettus USRP B200/B210, LimeSDR, bladeRF, Airspy, SDRplay", "Spectrum receivers", _F,
                  "soapy_power (USB)", _FIXTURE + " A radio in use by other software, such as a private network, cannot sweep.", "soapy_power"),
     CatalogEntry("RTL-SDR dongles", "Spectrum receivers", _F, "rtl_power (USB)", _FIXTURE + " 24–1766 MHz.", "rtl_power"),
     CatalogEntry("USRP B210 field qualification", "Spectrum receivers", _P, "soapy_power with driver=uhd",
-                 "Needs the owner's B210: sweep a known source with the B210 and the HackRF, compare levels and record the result."),
+                 "Field check: sweep a known source with a B210 and a HackRF, compare levels and record the result."),
     CatalogEntry("KrakenSDR", "Spectrum receivers", _P, "KrakenSDR DSP software (local network)",
                  "Reads bearings from its local software; for locating interference sources, not people. Needs a KrakenSDR and its data format."),
     CatalogEntry("Signal Hound", "Spectrum receivers", _P, "Signal Hound API / Spike",
@@ -67,11 +67,11 @@ CATALOG: Tuple[CatalogEntry, ...] = (
     CatalogEntry("External modem or router adapter (JSON)", "Cellular modems", _F, "JSON command", "Adapter-defined values.", "json"),
     # Cellular routers
     CatalogEntry("Cradlepoint W1850", "Cellular routers", _P, "NetCloud OS local status API (read-only)",
-                 "Owner has one. Outdoor 5G wideband adapter. Read WAN and modem signal status with a local login entered per session and never stored."),
+                 "Outdoor 5G wideband adapter. Read WAN and modem signal status with a local login entered per session and never stored."),
     CatalogEntry("Sierra Wireless AirLink RV50 / RV50X / RV55", "Cellular routers", _P, "ALEOS SNMP or status pages (read-only)",
-                 "Owner has one, reported as AV50; confirm the model on its label. Read signal and WAN status; credentials entered per session and never stored."),
+                 "Check the model on the unit's label. Read signal and WAN status; credentials entered per session and never stored."),
     CatalogEntry("Cellular routers", "Cellular routers", _P, "Router local status API or SNMP (read-only)",
-                 "Other brands, including the owner's third router (model to confirm). Read-only status pages or SNMP; credentials entered per session and never stored."),
+                 "Other brands. Read-only status pages or SNMP; credentials entered per session and never stored."),
     # Location
     CatalogEntry("gpsd", "Location", _F, "gpsd JSON (TCP 2947)", _FIXTURE),
     CatalogEntry("USB GPS (NMEA 0183 serial)", "Location", _F, "Serial, read only", _FIXTURE + " The port is never written."),
@@ -89,7 +89,7 @@ CATALOG: Tuple[CatalogEntry, ...] = (
     CatalogEntry("Wi-Fi scan (Windows netsh, Linux nmcli)", "Wi-Fi and Bluetooth", _F, "Operating system scan", _FIXTURE),
     CatalogEntry("Bluetooth LE passive scan", "Wi-Fi and Bluetooth", _F, "bleak (operating system adapter)", _FIXTURE + " Listening only."),
     CatalogEntry("NetAlly AirCheck/EtherScope", "Wi-Fi and Bluetooth", _P, "Exported test results",
-                 "Needs sample exports from the owner's units to read results as evidence; no device control."),
+                 "Needs sample exports to read results as evidence; no device control."),
     CatalogEntry("Ekahau Sidekick", "Wi-Fi and Bluetooth", _P, "Ekahau survey data",
                  "Read through Ekahau project import; Veilbreaker does not drive the Sidekick directly."),
     CatalogEntry("Monitor-mode Wi-Fi capture", "Wi-Fi and Bluetooth", _N, "Packet capture",

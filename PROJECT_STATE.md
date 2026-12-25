@@ -7,7 +7,7 @@ Snapshot: **2026-12-20, America/Chicago**. This document describes an inspected 
 | Item | Verified state |
 | --- | --- |
 | Repository | `https://github.com/Floyd1551/Veilbreaker_Desktop` |
-| Development folder | `C:\Users\floyd\Development Projects\Veibreaker-Desktop` — the folder spelling differs from the product/repository name |
+| Development folder | The owner's local checkout, named `Veibreaker-Desktop` (the spelling differs from the product and repository name) |
 | Active branch / local HEAD | `main`, `f4f1c68a759d44b13da1c9fc0478a7cf79b739e7` |
 | Fetched remote main | Same `f4f1c68` at audit time |
 | Audit starting revision | `9ce54e16cfed3dd9704f284e7947d674b5886929` |
