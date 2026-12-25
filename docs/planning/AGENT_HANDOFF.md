@@ -44,6 +44,13 @@ Final whole-branch review (fresh reviewer, most capable model): verdict "with fi
 - Deferred minors: the unknown-receiver note is not shown; the u-blox parser does not check the RAT; the Quectel LTE pattern also matches EC200x; the LGPL tool derives the Qt version from PySide6.
 Source gate after the fixes: 1,501 tests in 188 modules OK, 1 Windows-only skip.
 
+CI run 51742543764 for `62eab9b` passed on windows-latest and ubuntu-24.04. Install on the owner's PC (2026-12-25, standing authorisation):
+- The artifact Veilbreaker-Windows was installed silently over 0.77.0rc1. Artifact SHA-256 `a62d3e94f3c34bf513ee93bba9319817848dc61d1b9e7c07deb4c35fb9aba613`, matching GitHub's record. Installer `Veilbreaker-0.77.0rc1-Setup-x64.exe`, SHA-256 `ed0d70640b2db76071a6f022775db1d1c655232a48218b510d37b6a706418e0e`, matching its `.sha256`. Exit 0, no restart.
+- Before installing: SHA-256 of `offline-data` (107 files, 510,655,306 bytes) and the 8 owner evidence ZIPs and reports, and `history`. After: every hash matches and `history` is identical, also after the app ran.
+- `selftest` PASS. `modem drivers` lists the six vendor drivers, all "not physically qualified". `third-party-licenses/QtWebEngine/` and the written offer are present.
+- The desktop app ran offscreen for 20 s without exiting, then was stopped.
+- Not done: no capture, GPS or modem run on the PC; those are field acceptance §14. Records: `%LOCALAPPDATA%\Temp\vb-install-62eab9b\`.
+
 `android-companion/` and shared contracts are untouched. **Not qualified with real hardware.** Every new receiver, GPS and modem path is fixture-tested only.
 
 ## 2026-12-23 — Claude: wireless survey (branch `claude/sleepy-maxwell-cb546k`)
