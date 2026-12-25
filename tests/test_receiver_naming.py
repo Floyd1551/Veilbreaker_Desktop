@@ -133,3 +133,12 @@ class ReceiverNamingTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class CollectionLabelTests(unittest.TestCase):
+    def test_sweep_source_label_does_not_name_one_receiver(self):
+        from veilbreaker.display_labels import source_label
+        # The persisted source id stays 'hackrf' for every receiver; its label must be true for all of them.
+        self.assertNotIn('HackRF', source_label('hackrf'))
+        self.assertIn('SDR', source_label('hackrf'))
+        self.assertEqual(source_label('gps_serial'), 'GPS')

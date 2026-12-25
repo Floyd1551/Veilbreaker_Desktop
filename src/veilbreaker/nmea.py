@@ -54,8 +54,16 @@ def _degrees(value: str, hemisphere: str, width: int) -> Optional[float]:
     return round(-result if hemisphere in ('S', 'W') else result, 7)
 
 
+# GGA field 6. 7 (manual input) and 8 (simulation) are not measurements; 6 is dead reckoning.
+GGA_QUALITY = {1: 'gps', 2: 'dgps', 3: 'pps', 4: 'rtk_fixed', 5: 'rtk_float', 6: 'estimated', 7: 'manual', 8: 'simulated'}
+NOT_MEASURED = ('manual', 'simulated')
+# RMC field 12 (NMEA 2.3 and later): E estimated; M manual, S simulator and N not valid give no position.
+RMC_REJECT = ('M', 'S', 'N')
+
+
 def parse_sentences(lines: Iterable[str]) -> Dict[str, Any]:
     m: Dict[str, Any] = {}
+    rejected = False
     for line in lines:
         fields = _checked_fields(line if isinstance(line, str) else line.decode('ascii', 'replace'))
         if not fields:
@@ -66,6 +74,13 @@ def parse_sentences(lines: Iterable[str]) -> Dict[str, Any]:
             if not quality:
                 m.setdefault('gps_fix', False)
                 continue
+            label = GGA_QUALITY.get(quality, f'code {quality}')
+            m['gps_fix_quality'] = label
+            if label in NOT_MEASURED or quality not in GGA_QUALITY:
+                rejected = True
+                continue
+            if label == 'estimated':
+                m['gps_position_kind'] = 'estimated'
             lat, lon = _degrees(fields[2], fields[3], 2), _degrees(fields[4], fields[5], 3)
             if lat is None or lon is None:
                 continue
@@ -78,6 +93,12 @@ def parse_sentences(lines: Iterable[str]) -> Dict[str, Any]:
         elif kind == 'RMC' and len(fields) >= 9:
             if fields[2] != 'A':
                 continue
+            mode = fields[12] if len(fields) > 12 else ''
+            if mode in RMC_REJECT:
+                rejected = True
+                continue
+            if mode == 'E':
+                m['gps_position_kind'] = 'estimated'
             lat, lon = _degrees(fields[3], fields[4], 2), _degrees(fields[5], fields[6], 3)
             if lat is not None and lon is not None:
                 m.setdefault('gps_lat', lat)
@@ -94,11 +115,15 @@ def parse_sentences(lines: Iterable[str]) -> Dict[str, Any]:
                 m['gps_mode'] = mode
                 if mode == 1:
                     m['gps_fix'] = False
+    if rejected:
+        m['gps_fix'] = False
     if m:
         m['gps_source'] = 'nmea_serial'
         if not m.get('gps_fix'):
-            for key in ('gps_lat', 'gps_lon', 'gps_alt_m', 'gps_speed_mps', 'gps_track_deg'):
+            for key in ('gps_lat', 'gps_lon', 'gps_alt_m', 'gps_speed_mps', 'gps_track_deg', 'gps_position_kind'):
                 m.pop(key, None)
+        else:
+            m.setdefault('gps_position_kind', 'measured')
     return m
 
 
@@ -134,6 +159,11 @@ class NMEASerialCollector(Collector):
             except Exception:
                 pass
         metrics = parse_sentences(lines)
+        if metrics.get('gps_fix_quality') in NOT_MEASURED:
+            return metrics, [f"GPS port {self.port} reported a {metrics['gps_fix_quality']} position, not a measured fix; "
+                             'location remains unknown.']
         if 'gps_lat' not in metrics:
             return metrics, [f'GPS port {self.port} gave no position within {self.timeout_s:g} s; location remains unknown.']
+        if metrics.get('gps_position_kind') == 'estimated':
+            return metrics, [f'GPS port {self.port} reported an estimated (dead-reckoning) position, not a measured fix.']
         return metrics, []

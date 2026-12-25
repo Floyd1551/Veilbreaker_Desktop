@@ -30,7 +30,19 @@ Still open:
 - Router support needs brands and models.
 - The owner's OpenCellID exports for MCC 310 and 312–316.
 
-Verification: source gate 1,488 tests in 188 modules OK, 1 Windows-only skip (Linux container, 2026-12-25).
+Verification: source gate 1,488 tests in 188 modules OK, 1 Windows-only skip (Linux container, 2026-12-25). CI run 51740543908 for `8e4b130` passed on windows-latest and ubuntu-24.04.
+
+The screenshot check at 1280×720, 125%, showed the Hardware catalog table fitting only two families. It now shows one line per family, with the selected family's note below (`d746617`).
+
+Final whole-branch review (fresh reviewer, most capable model): verdict "with fixes". Fixed in one pass, each with a test that failed first:
+- The six vendor modem drivers set only `lte_*`/`nr_*`, so the RF findings (they read `rsrp`/`rsrq`/`sinr`/`band`) never fired for them. The drivers now share `core.apply_canonical_rf` with the RM5xx driver.
+- The NMEA reader accepted dead-reckoning, manual and simulated positions as fixes. It now keeps `gps_fix_quality`, labels dead reckoning `gps_position_kind = estimated` with a note, and records no position for manual or simulated input.
+- The GPS port is now excluded from modem discovery whatever the GPS source, compared by real path on POSIX and without case or the `\\.\` prefix on Windows.
+- A missing USB GPS no longer marks every run partial; it is optional, like gpsd.
+- A numeric `sdr.device` (an RTL-SDR index) crashed the window at startup. Text settings now load as text.
+- The sweep source read "SDR · HackRF" for every receiver; it now reads "SDR · spectrum receiver" (the receiver is in `.capture.json`). Two doc claims were corrected, and a misplaced test cleanup was restored.
+- Deferred minors: the unknown-receiver note is not shown; the u-blox parser does not check the RAT; the Quectel LTE pattern also matches EC200x; the LGPL tool derives the Qt version from PySide6.
+Source gate after the fixes: 1,501 tests in 188 modules OK, 1 Windows-only skip.
 
 `android-companion/` and shared contracts are untouched. **Not qualified with real hardware.** Every new receiver, GPS and modem path is fixture-tested only.
 

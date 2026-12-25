@@ -6,7 +6,7 @@ SOURCES = {
     'windows_wifi': 'Wi-Fi', 'wifi': 'Wi-Fi', 'system': 'Computer',
     'cellular_modem': 'Cellular modem', 'starlink': 'Starlink', 'gpsd': 'GPS',
     'active_network': 'Connectivity tests', 'iperf3': 'Throughput test',
-    'hackrf': 'SDR · HackRF', 'guided_path': 'Network path test',
+    'hackrf': 'SDR · spectrum receiver', 'gps_serial': 'GPS', 'guided_path': 'Network path test',
     'guided_pmtu': 'Packet size test', 'imported_metrics': 'Imported measurements',
     'android_usb': 'Android phone · USB', 'android_input': 'Android phone · Saved capture',
     'android_import': 'Android phone · Imported capture', 'starting': 'Preparing test',

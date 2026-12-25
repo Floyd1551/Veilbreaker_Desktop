@@ -55,6 +55,24 @@ class ReceiverTests(unittest.TestCase):
         self.assertEqual(config.sdr.receiver, 'hackrf')
         self.assertIn("'foo'", config.sdr.receiver_note)
 
+    def test_numeric_text_settings_load_as_text(self):
+        config = core.AppConfig.from_dict({'sdr': {'receiver': 'rtl_power', 'device': 1, 'serial': 1234, 'tools_dir': ''}})
+        self.assertEqual((config.sdr.device, config.sdr.serial, config.sdr.tools_dir), ('1', '1234', None))
+
+    def test_window_opens_with_a_numeric_device(self):
+        import tempfile
+        from PySide6.QtWidgets import QApplication
+        from veilbreaker.gui import MainWindow
+        QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as folder:
+            config = core.AppConfig.from_dict({'data_dir': folder, 'sdr': {'receiver': 'rtl_power', 'device': 1}})
+            config.sdr.device = 1  # as an older build or hand-edited file could leave it
+            window = MainWindow(config)
+            try:
+                self.assertEqual(window.hardware_settings.values()['sdr.device'], '1')
+            finally:
+                window.close()
+
     def test_receiver_settings_load_and_save(self):
         raw = {'sdr': {'receiver': 'soapy_power', 'device': 'driver=uhd', 'gain_db': 40, 'sample_rate_hz': 4000000}}
         config = core.AppConfig.from_dict(raw)

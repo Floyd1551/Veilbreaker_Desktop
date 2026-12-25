@@ -72,7 +72,7 @@ def register(drivers):
             m["cellular_driver"] = self.driver_id
             m["cellular_adapter_level"] = "native_vendor"
             self.vendor(responses, m)
-            return m
+            return core.apply_canonical_rf(m)
 
         def vendor(self, responses, m):
             raise NotImplementedError

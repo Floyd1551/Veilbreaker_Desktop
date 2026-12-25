@@ -47,6 +47,41 @@ class ParseTests(unittest.TestCase):
             with self.subTest(lines=lines):
                 self.assertNotIn('gps_lat', self.parse(lines))
 
+    def test_fix_quality_is_kept_and_estimated_positions_are_labelled(self):
+        m = self.parse([GGA])
+        self.assertEqual((m['gps_fix_quality'], m['gps_position_kind']), ('gps', 'measured'))
+        rtk = self.parse([sentence('GNGGA,123519,4807.038,N,01131.000,E,4,12,0.5,545.4,M,46.9,M,1.0,0001')])
+        self.assertEqual((rtk['gps_fix_quality'], rtk['gps_position_kind']), ('rtk_fixed', 'measured'))
+        dead_reckoning = self.parse([sentence('GPGGA,123519,4807.038,N,01131.000,E,6,00,,545.4,M,,M,,')])
+        self.assertEqual((dead_reckoning['gps_fix_quality'], dead_reckoning['gps_position_kind']), ('estimated', 'estimated'))
+        self.assertIn('gps_lat', dead_reckoning)
+        rmc_estimated = self.parse([sentence('GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W,E')])
+        self.assertEqual(rmc_estimated['gps_position_kind'], 'estimated')
+
+    def test_manual_and_simulated_positions_are_not_reported(self):
+        manual = sentence('GPGGA,123519,4807.038,N,01131.000,E,7,00,,545.4,M,,M,,')
+        simulated = sentence('GPGGA,123519,4807.038,N,01131.000,E,8,00,,545.4,M,,M,,')
+        rmc_sim = sentence('GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W,S')
+        rmc_manual = sentence('GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W,M')
+        rmc_invalid = sentence('GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W,N')
+        for lines, quality in (([manual], 'manual'), ([simulated], 'simulated'), ([rmc_sim], None), ([rmc_manual], None),
+                               ([rmc_invalid], None), ([simulated, rmc_sim], 'simulated')):
+            with self.subTest(lines=lines):
+                m = self.parse(lines)
+                self.assertNotIn('gps_lat', m)
+                self.assertFalse(m.get('gps_fix'))
+                if quality:
+                    self.assertEqual(m['gps_fix_quality'], quality)
+
+    def test_estimated_position_has_a_note(self):
+        from veilbreaker.nmea import NMEASerialCollector
+        with patch('serial.Serial', FakeGPS):
+            FakeGPS.lines, FakeGPS.opened, FakeGPS.open_error = [
+                sentence('GPGGA,123519,4807.038,N,01131.000,E,6,00,,545.4,M,,M,,'), RMC], [], None
+            metrics, notes = NMEASerialCollector('COM7', 9600, timeout_s=0.5).collect()
+        self.assertEqual(metrics['gps_position_kind'], 'estimated')
+        self.assertTrue(any('estimated' in note for note in notes))
+
     def test_talkers(self):
         for talker in ('GN', 'GP', 'GL'):
             with self.subTest(talker=talker):
@@ -128,6 +163,46 @@ class FactoryTests(unittest.TestCase):
         with patch.object(core, 'list_serial_ports', return_value=ports):
             collector = core.CellularModemCollector(core.CellularConfig(), exclude_ports=('COM7',))
             self.assertEqual([p.device for p in collector._candidate_ports()], ['COM9'])
+
+    def test_gps_port_is_excluded_whatever_the_source(self):
+        for source in ('auto', 'serial', 'gpsd', 'off'):
+            with self.subTest(source=source):
+                config = core.AppConfig(data_dir='unused')
+                config.gps = core.GPSConfig(source=source, port='/dev/ttyACM0')
+                self.assertEqual(core.gps_ports(config), ('/dev/ttyACM0',))
+
+    @unittest.skipIf(not hasattr(__import__('os'), 'symlink') or __import__('os').name == 'nt', 'POSIX symlinks')
+    def test_modem_discovery_skips_the_gps_port_by_its_real_path(self):
+        import os
+        with tempfile.TemporaryDirectory() as folder:
+            device = os.path.join(folder, 'ttyACM0')
+            open(device, 'w').close()
+            alias = os.path.join(folder, 'usb-u-blox_GNSS-if00')
+            os.symlink(device, alias)
+            ports = [core.SerialPortInfo(device, 'u-blox GNSS', likely_modem=True), core.SerialPortInfo('/dev/ttyUSB2', 'modem', likely_modem=True)]
+            with patch.object(core, 'list_serial_ports', return_value=ports):
+                collector = core.CellularModemCollector(core.CellularConfig(), exclude_ports=(alias,))
+                self.assertEqual([p.device for p in collector._candidate_ports()], ['/dev/ttyUSB2'])
+
+    def test_windows_port_names_compare_without_case_or_device_prefix(self):
+        ports = [core.SerialPortInfo('COM7', 'GNSS', likely_modem=True), core.SerialPortInfo('COM9', 'modem', likely_modem=True)]
+        with patch.object(core, 'list_serial_ports', return_value=ports):
+            collector = core.CellularModemCollector(core.CellularConfig(), exclude_ports=('\\\\.\\com7 ',))
+            self.assertEqual([p.device for p in collector._candidate_ports()], ['COM9'])
+
+    def test_missing_usb_gps_does_not_make_the_collection_partial(self):
+        from veilbreaker.nmea import NMEASerialCollector
+        with tempfile.TemporaryDirectory() as folder:
+            config = core.AppConfig(data_dir=folder)
+            config.gps = core.GPSConfig(source='serial', port='COM7')
+            engine = core.VeilbreakerApplication(config)
+            try:
+                with patch.object(NMEASerialCollector, 'collect', return_value=({}, ['GPS port COM7 could not be opened'])):
+                    engine.collect_passive()
+                record = next(r for r in engine.acquisition.records if r['source'] == 'gps_serial')
+                self.assertFalse(record['required'])
+            finally:
+                engine.close()
 
     def test_passive_collection_uses_the_configured_source(self):
         with tempfile.TemporaryDirectory() as folder:

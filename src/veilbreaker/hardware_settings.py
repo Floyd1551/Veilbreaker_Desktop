@@ -119,7 +119,7 @@ class HardwareSettings:
             elif isinstance(control, QSpinBox):
                 control.setValue(value)
             else:
-                control.setText(value or "")
+                control.setText("" if value is None else str(value))
 
     def values(self):
         return {key: control.currentData() if isinstance(control, QComboBox)

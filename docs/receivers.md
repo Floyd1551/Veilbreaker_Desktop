@@ -40,4 +40,4 @@ A cell that reports MCC 001 (test), MCC 999 (ITU-T E.212 internal use) or the CB
 
 - No receiver is field-qualified yet. SoapySDR and RTL-SDR support is fixture-tested only; the [field acceptance protocol](qualification/field-acceptance-protocol-1.0.md) §14 has their first real checks.
 - Gain is one number for SoapySDR and RTL-SDR. Veilbreaker does not set per-stage gain, antenna ports or clock sources on them.
-- Veilbreaker never transmits. It does not load custom FPGA images, and it does not configure the receiver beyond the sweep command's frequency, bin width, gain and sweep count.
+- Veilbreaker never transmits. It does not load custom FPGA images, and it does not configure the receiver beyond what the sweep command sets: frequency range, bin width, gain, the sweep count (HackRF and SoapySDR; `rtl_power` runs one sweep per call with `-1`) and, for SoapySDR, the sample rate (`-r`, default 2 MHz).

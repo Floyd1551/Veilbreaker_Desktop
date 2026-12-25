@@ -1278,8 +1278,21 @@ def parse_gps(raw: Any) -> "GPSConfig":
 
 
 def gps_ports(config) -> Tuple[str, ...]:
+    """A port set for GPS is a GPS whatever the source: modem discovery must never write to it."""
     gps = getattr(config, "gps", None)
-    return (gps.port,) if gps is not None and gps.port and gps.source in ("auto", "serial") else ()
+    return (gps.port,) if gps is not None and gps.port else ()
+
+
+def serial_port_key(port: Any) -> str:
+    """Compare serial ports by what they point at: real path on POSIX; case and \\\\.\\ prefix ignored on Windows."""
+    text = str(port).strip()
+    if text.startswith("/"):
+        try:
+            return os.path.realpath(text)
+        except OSError:
+            return text
+    text = text.lower()
+    return text[4:] if text.startswith("\\\\.\\") else text
 
 
 def make_gps_collector(config: "GPSConfig") -> Optional["Collector"]:
@@ -1519,6 +1532,9 @@ class AppConfig:
                          "device", "gain_db", "sample_rate_hz"):
                 if name in sdr_raw:
                     setattr(s, name, sdr_raw[name])
+            for name in ("tools_dir", "serial", "device"):
+                value = getattr(s, name)
+                setattr(s, name, (str(value).strip() or None) if value is not None else None)
             from .receivers import normalise_receiver
             s.receiver, note = normalise_receiver(sdr_raw.get("receiver", "hackrf"))
             if note:
@@ -3039,16 +3055,21 @@ class QuectelRM5xxDriver(ModemDriver):
             # Preserve a bounded raw representation: vendor formats vary by RAT and firmware.
             m["neighbor_cells_raw"] = raw_neigh[:32]
 
-        # Canonical RF: LTE anchor for NSA, NR serving carrier for SA.
-        if m.get("technology") == "5G SA" and m.get("nr_rsrp") is not None:
-            m["rsrp"], m["rsrq"], m["sinr"] = m.get("nr_rsrp"), m.get("nr_rsrq"), m.get("nr_sinr")
-            if m.get("nr_band"): m["band"] = m["nr_band"]
-        elif m.get("lte_rsrp") is not None:
-            m["rsrp"], m["rsrq"], m["sinr"] = m.get("lte_rsrp"), m.get("lte_rsrq"), m.get("lte_sinr")
-            if m.get("lte_band"): m["band"] = m["lte_band"]
-        elif m.get("nr_rsrp") is not None:
-            m["rsrp"], m["rsrq"], m["sinr"] = m.get("nr_rsrp"), m.get("nr_rsrq"), m.get("nr_sinr")
-        return m
+        return apply_canonical_rf(m)
+
+
+def apply_canonical_rf(m: Dict[str, Any]) -> Dict[str, Any]:
+    """Set rsrp/rsrq/sinr/band, which the RF findings read: LTE anchor for NSA, NR serving carrier for SA."""
+    if m.get("technology") == "5G SA" and m.get("nr_rsrp") is not None:
+        m["rsrp"], m["rsrq"], m["sinr"] = m.get("nr_rsrp"), m.get("nr_rsrq"), m.get("nr_sinr")
+        if m.get("nr_band"): m["band"] = m["nr_band"]
+    elif m.get("lte_rsrp") is not None:
+        m["rsrp"], m["rsrq"], m["sinr"] = m.get("lte_rsrp"), m.get("lte_rsrq"), m.get("lte_sinr")
+        if m.get("lte_band"): m["band"] = m["lte_band"]
+    elif m.get("nr_rsrp") is not None:
+        m["rsrp"], m["rsrq"], m["sinr"] = m.get("nr_rsrp"), m.get("nr_rsrq"), m.get("nr_sinr")
+        if m.get("nr_band"): m["band"] = m["nr_band"]
+    return m
 
 
 MODEM_DRIVERS: Dict[str, ModemDriver] = {
@@ -3091,12 +3112,12 @@ class CellularModemCollector(Collector):
     def __init__(self, config: CellularConfig, exclude_ports: Sequence[str] = ()):
         self.config = config
         # Ports held by other read-only devices (a USB GPS); never probed with AT commands.
-        self.exclude_ports = {str(p).lower() for p in exclude_ports if p}
+        self.exclude_ports = {serial_port_key(p) for p in exclude_ports if p}
 
     def _candidate_ports(self) -> List[SerialPortInfo]:
         if self.config.port and self.config.port.lower() != "auto":
             return [SerialPortInfo(self.config.port, "configured port", likely_modem=True, source="config")]
-        ports = [p for p in list_serial_ports(include_unlikely=True) if p.device.lower() not in self.exclude_ports]
+        ports = [p for p in list_serial_ports(include_unlikely=True) if serial_port_key(p.device) not in self.exclude_ports]
         likely = [p for p in ports if p.likely_modem]
         if likely:
             return likely
@@ -4956,7 +4977,8 @@ class VeilbreakerApplication:
         if include_starlink or self.config.starlink.enabled:
             collectors.append(StarlinkCollector(self.config.starlink))
         for collector in collectors:
-            required = not isinstance(collector, (GPSDCollector, LinuxWiFiCollector, WindowsWiFiCollector))
+            required = not (isinstance(collector, (GPSDCollector, LinuxWiFiCollector, WindowsWiFiCollector))
+                            or collector.name == "gps_serial")
             complete = None
             expected = ()
             if isinstance(collector, CellularModemCollector):
