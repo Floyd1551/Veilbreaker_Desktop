@@ -1,7 +1,7 @@
 """Validation for everyday network target settings."""
 import ipaddress
 import re
-from .core import AppConfig, INSTRUMENT_MODELS, InstrumentConfig
+from .core import AppConfig, INSTRUMENT_MODELS, InstrumentConfig, MODEM_DRIVERS
 
 
 def target(value, name, optional=False):
@@ -40,7 +40,7 @@ def apply_hardware_settings(raw, values):
     if any(ord(char) < 32 for char in cfg.cellular.port):
         raise ValueError("Serial port must not contain control characters")
     for section, name, choices in (
-        ("cellular", "driver", {"auto", "generic_3gpp", "sierra_em9", "quectel_rm5xx"}),
+        ("cellular", "driver", {"auto", *MODEM_DRIVERS}),
         ("cellular", "backend", {"auto", "serial", "json"}),
         ("starlink", "backend", {"auto", "python", "grpcurl"}),
     ):

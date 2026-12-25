@@ -1,0 +1,6 @@
+# Fibocom FM350 V2.10 §11.1.15: built from the syntax (the manual has no example). LTE service cell then NR service cell.
+AT+GTCCINFO?
++GTCCINFO:
+1,4,310,260,8A2E,1A2B3C4,66786,115,66,100,30,45,50,26
+1,9,310,260,8A2E,9A8B7C6D5,650000,119,77,100,85,45,61,65
+OK

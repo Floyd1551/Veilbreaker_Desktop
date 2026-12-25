@@ -1,0 +1,4 @@
+# Telit LE910Cx Rev.18 §3.4.38: built from the manual per-field examples (no full line in the manual). IMSI left empty.
+AT#RFSTS
+#RFSTS: "262 25",1850,-99,-76,-7,40A5,230,,128,19,0000007,"","Telekom.de",3,3,140
+OK
