@@ -77,13 +77,19 @@ def export_rows(model, feature_ids):
     return rows
 
 
+def _number(value):
+    # 15 significant digits: coordinates keep their recorded precision (format 'g' kept 6,
+    # moving points about 40 m) and whole values stay whole ("-95", not "-95.0").
+    return format(value, '.15g')
+
+
 def _cell(value):
     if value is None:
         return ''
     if isinstance(value, bool):
         return _safe(str(value))
     if isinstance(value, (int, float)):
-        return format(value, 'g')
+        return _number(value)
     return _safe(value)
 
 
@@ -120,7 +126,7 @@ def kml_color(hex_rgb):
 
 
 def _text(value):
-    text = '' if value is None else (format(value, 'g') if isinstance(value, float) else str(value))
+    text = '' if value is None else (_number(value) if isinstance(value, float) else str(value))
     return XML_INVALID.sub('', text)
 
 

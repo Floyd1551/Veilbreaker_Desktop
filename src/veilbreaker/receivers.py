@@ -28,6 +28,24 @@ _LIMITS = {
     "rtl_power": ("rtl_test", "rtl_power", 24, 1766, (1_000, 2_800_000), (0, 50)),
 }
 
+# SoapyHackRF's overall gain switches the HackRF RF amplifier on above LNA max/2 + VGA max/2
+# (20 + 31 dB). Veilbreaker keeps the amplifier off: a HackRF gets per-element gains with
+# AMP=0, and with no device named the overall gain stays at or below this limit.
+HACKRF_SOAPY_AMP_THRESHOLD_DB = 51
+
+
+def _soapy_names_hackrf(device) -> bool:
+    return bool(re.search(r"(?:^|,)\s*driver\s*=\s*hackrf\b", str(device or ""), re.I))
+
+
+def hackrf_element_gains(total_db: int) -> str:
+    """Split an overall gain into HackRF LNA (0-40, 8 dB steps) and VGA (0-62, 2 dB steps), amplifier off."""
+    total = max(0, int(total_db))
+    lna = min(40, (total // 2) // 8 * 8)
+    vga = min(62, (total - lna) // 2 * 2)
+    return f"AMP=0,LNA={lna},VGA={vga}"
+
+
 SHARED_RADIO_NOTE = ("A radio in use by other software (for example a private network) cannot sweep; "
                      "stop that software first.")
 
@@ -112,12 +130,19 @@ class SweepToolCollector(HackRFCollector):
         low, high = self.gain_limits
         if not low <= int(self.config.gain_db) <= high:
             raise ValueError(f"{self.sweep_tool} gain must be {low}..{high} dB")
+        if (self.receiver == "soapy_power" and not str(self.config.device or "").strip()
+                and int(self.config.gain_db) > HACKRF_SOAPY_AMP_THRESHOLD_DB):
+            raise ValueError(f"With no SoapySDR device set, gain above {HACKRF_SOAPY_AMP_THRESHOLD_DB} dB would switch on "
+                             "a HackRF's RF amplifier if one is the first device. Set the device (for example "
+                             f"driver=uhd) or use {HACKRF_SOAPY_AMP_THRESHOLD_DB} dB or less.")
 
     def argv(self, executable: str, r: SDRRange, out: Path) -> List[str]:
         span = f"{r.min_mhz:g}M:{r.max_mhz:g}M"
         if self.receiver == "soapy_power":
+            gain = (["-G", hackrf_element_gains(self.config.gain_db)] if _soapy_names_hackrf(self.config.device)
+                    else ["-g", str(int(self.config.gain_db))])
             argv = [executable, "-f", span, "-B", str(int(self.config.bin_width_hz)),
-                    "-u", str(max(1, int(self.config.sweeps))), "-g", str(int(self.config.gain_db)),
+                    "-u", str(max(1, int(self.config.sweeps)))] + gain + [
                     "-r", str(int(self.config.sample_rate_hz)), "-F", "rtl_power", "-O", str(out), "-q"]
             if self.config.device:
                 argv += ["-d", str(self.config.device)]
