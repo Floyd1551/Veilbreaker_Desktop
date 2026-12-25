@@ -32,6 +32,7 @@ Task 8b (after the owner named the holder):
 - **Help › About Veilbreaker** shows the version, the copyright line, the receive-only statement and where the third-party notices are.
 - Not changed on purpose: `app.setOrganizationName("Outpost Relay")`. Qt stores the map-pack catalog under `%LOCALAPPDATA%\Outpost Relay\Veilbreaker\map-catalog.json` (present on the owner's PC); renaming would orphan it. A test pins this. Moving it needs a migration, which is for the 1.0.0 consistency review.
 - Gate: 1,511 tests OK, 1 Windows-only skip.
+- CI run 51835831502 for `9343d63` passed on Windows and Linux. Installed silently on the owner's PC: artifact SHA-256 `3b0d64f4ade52193e3ed22b33b79fa48338fd97e41110a89739c16cf6d44d549`, installer `ab4a9c954412716bd1e4444fbe21efbe2b653cae8d9715f922b47aa9f18a6022` (matches its `.sha256`), exit 0. Offline data (107 files) and the 8 owner files match their pre-install hashes, `history` is identical, `selftest` PASS, `LICENSE.txt` installed, and the map catalog under `Outpost Relay\Veilbreaker` is still in place. Records: `%LOCALAPPDATA%\Temp\vb-install-9343d63\`.
 
 Routers (owner, 2026-12-25): a Cradlepoint W1850, a Sierra Wireless AirLink reported as "AV50" and a third still to identify. No AirLink AV50 is published; the nearest are the RV50, RV50X and RV55, so the catalog lists "Sierra Wireless AirLink RV50 / RV50X / RV55" with the model to confirm. The catalog has 44 families: 22 fixture-tested, 19 planned, 3 not planned.
 
