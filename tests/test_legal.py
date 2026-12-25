@@ -50,16 +50,12 @@ class SourceArchiveTests(unittest.TestCase):
 
     def test_archives_and_manifest(self):
         fetched = []
-
-        def fetch(url, destination):
-            fetched.append(url)
-            Path(destination).write_bytes(url.encode())
-
+        fetch = self.publisher(fetched)
         with tempfile.TemporaryDirectory() as folder:
             manifest = self.tool.archive(Path(folder), fetch=fetch, versions={'Qt': '6.11.2', 'GEOS': '3.13.1', 'libiconv': '1.18'})
             written = json.loads((Path(folder) / 'manifest.json').read_text(encoding='utf-8'))
             self.assertEqual(written, manifest)
-            self.assertEqual(len(fetched), len(manifest['archives']))
+            self.assertEqual(len([url for url in fetched if not url.endswith('.sha256')]), len(manifest['archives']))
             for entry in manifest['archives']:
                 path = Path(folder) / entry['file']
                 self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), entry['sha256'])
@@ -67,6 +63,55 @@ class SourceArchiveTests(unittest.TestCase):
             names = {entry['component'] for entry in manifest['archives']}
             self.assertTrue({'Qt for Python (PySide6, Shiboken)', 'Qt', 'GEOS', 'libiconv'} <= names)
             self.assertTrue(any('6.11.2' in entry['url'] for entry in manifest['archives']))
+
+    @staticmethod
+    def publisher(fetched, wrong=()):
+        """A fake download site: each archive's body is its URL; <archive>.sha256 holds its digest."""
+        def fetch(url, destination):
+            fetched.append(url)
+            if url.endswith('.sha256'):
+                archive = url[:-len('.sha256')]
+                digest = hashlib.sha256(archive.encode()).hexdigest() if archive not in wrong else '0' * 64
+                Path(destination).write_text(f'{digest}  {archive.rsplit("/", 1)[-1]}\n', encoding='utf-8')
+            else:
+                Path(destination).write_bytes(url.encode())
+        return fetch
+
+    def test_qt_and_pyside_versions_are_separate(self):
+        rows = {component: url for component, version, url in
+                (row[:3] for row in self.tool.sources({'Qt': '6.8.0', 'PySide6': '6.8.0.2'}))}
+        self.assertEqual(rows['Qt'], 'https://download.qt.io/official_releases/qt/6.8/6.8.0/single/qt-everywhere-src-6.8.0.tar.xz')
+        # A PySide-only patch release keeps the base version in the archive name (download.qt.io listing).
+        self.assertEqual(rows['Qt for Python (PySide6, Shiboken)'],
+                         'https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-6.8.0.2-src/'
+                         'pyside-setup-everywhere-src-6.8.0.tar.xz')
+
+    def test_published_checksums_are_checked(self):
+        versions = {'Qt': '6.11.2', 'PySide6': '6.11.2', 'GEOS': '3.13.1', 'libiconv': '1.18'}
+        with tempfile.TemporaryDirectory() as folder:
+            manifest = self.tool.archive(Path(folder), fetch=self.publisher([]), versions=versions)
+            entries = {entry['component']: entry for entry in manifest['archives']}
+            for component in ('Qt', 'Qt for Python (PySide6, Shiboken)'):
+                with self.subTest(component=component):
+                    self.assertEqual(entries[component]['checked_against'], entries[component]['url'] + '.sha256')
+            for component in ('GEOS', 'libiconv'):
+                with self.subTest(component=component):
+                    self.assertIsNone(entries[component]['checked_against'])
+                    self.assertTrue(entries[component]['check_note'])
+            self.assertIn('.sig', entries['libiconv']['check_note'])
+        qt_url = next(url for component, _, url, *rest in self.tool.sources(versions) if component == 'Qt')
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(ValueError, 'does not match'):
+                self.tool.archive(Path(folder), fetch=self.publisher([], wrong={qt_url}), versions=versions)
+
+    def test_default_versions_come_from_the_installed_runtime(self):
+        import importlib.metadata as md
+        from unittest.mock import patch
+        from PySide6.QtCore import qVersion
+        seen = {}
+        with patch.object(self.tool, 'archive', lambda folder, versions: seen.update(versions) or {'archives': []}):
+            self.tool.main(['unused', '--geos', '3.13.1'])
+        self.assertEqual((seen['Qt'], seen['PySide6']), (qVersion(), md.version('PySide6')))
 
     def test_refuses_a_folder_inside_the_repository(self):
         with self.assertRaisesRegex(ValueError, 'outside the repository'):

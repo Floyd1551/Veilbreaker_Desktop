@@ -19,7 +19,7 @@ No driver here has been run against a physical modem. Every row is **fixture-tes
 
 **Source:** *EC2x&EC9x&EG2x-G&EM05 Series AT Commands Manual* V2.0, 2021-02-24, §6.17. Read from a mirror of the Quectel PDF, https://bluerobotics.com/wp-content/uploads/2025/05/Quectel_AT_Commands_Manual_V2.0.pdf. The V2.2 manual on Quectel's own site needs a login.
 
-**Models matched:** Quectel EC2x, EC9x, EG2x and EM05 (for example EG25-G and EC25). Quectel RM/RG 5G models stay on `quectel_rm5xx`.
+**Models matched:** Quectel EC2x, EC9x, EG2x and EM05 (for example EG25-G and EC25). Quectel RM/RG 5G models stay on `quectel_rm5xx`. The EC200/EG200 series (EC200A, EC200U, EC200T, EG200N) has its own AT manual, not cited here, so it stays on the generic 3GPP driver.
 
 **Syntax:**
 ```
@@ -155,6 +155,8 @@ No driver here has been run against a physical modem. Every row is **fixture-tes
 These were read at cdn.sparkfun.com.
 
 **Read-only limit.** The detailed report comes only in reporting mode 2, which is set with `AT+UCGED=2`. That command changes modem state, so Veilbreaker never sends it. If `AT+UCGED?` answers in another mode, the driver reports that the mode is not 2 and leaves the values unknown.
+
+**Radio access technology.** Line 2 starts with `<rat>`. All three manuals give the same list: 2 2G, 3 3G, 4 4G, 5 unknown, 6 LTE Cat M1, 7 NB-IoT (LARA-R6 §7.15; read from the SparkFun copies, 2026-12-25). The LTE layout below is used for 4, 6 and 7 only. For 2, 3 and 5 the driver reports the technology and leaves the values unknown; 2G and 3G have other layouts that Veilbreaker does not read.
 
 **SARA-R5 and LARA-R6.**
 - Line 2: `<rat>,<svc>,<MCC>,<MNC>`.

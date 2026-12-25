@@ -69,9 +69,13 @@ def apply_hardware_settings(raw, values):
         cfg.gps.source, cfg.gps.port, cfg.gps.baud = values["gps.source"], port or None, baud
     from .receivers import RECEIVER_TYPES
     receiver = values.get("sdr.receiver", cfg.sdr.receiver)
-    if receiver not in RECEIVER_TYPES:
-        raise ValueError("Unknown spectrum receiver type")
-    cfg.sdr.receiver = receiver
+    unknown = getattr(cfg.sdr, "receiver_unknown", None)
+    if not (unknown and receiver == unknown):
+        if receiver not in RECEIVER_TYPES:
+            raise ValueError("Unknown spectrum receiver type")
+        cfg.sdr.receiver = receiver
+        for name in ("receiver_unknown", "receiver_note"):
+            cfg.sdr.__dict__.pop(name, None)
     for name in ("tools_dir", "serial", "device"):
         if f"sdr.{name}" not in values:
             continue

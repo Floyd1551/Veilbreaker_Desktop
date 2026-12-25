@@ -110,10 +110,14 @@ class HardwareSettings:
         for key, control in self.fields.items():
             section, name = key.split(".")
             value = getattr(getattr(config, section), name)
+            label = str(value)
+            if key == "sdr.receiver" and getattr(config.sdr, "receiver_unknown", None):
+                value = config.sdr.receiver_unknown
+                label = f"Unknown type {value!r} (using HackRF)"
             if isinstance(control, QComboBox):
                 index = control.findData(value)
                 if index < 0:
-                    control.addItem(str(value), value)
+                    control.addItem(label, value)
                     index = control.count() - 1
                 control.setCurrentIndex(index)
             elif isinstance(control, QSpinBox):

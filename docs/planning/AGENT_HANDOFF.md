@@ -2,6 +2,20 @@
 
 Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest entries at the top. Record what was verified, not just what was changed. The project owner has final authority over scope, architecture and releases.
 
+## 2026-12-25 — Claude: deferred review defects fixed (branch `claude/sleepy-maxwell-cb546k`)
+
+The four minors deferred by the hardware-breadth review, each fixed with a test that failed first:
+- **Unknown receiver type.** An unrecognised `sdr.receiver` (for example from a newer build) still runs as HackRF, but is now shown in Configuration › Spectrum receivers as "Unknown type 'foo' (using HackRF)" and written back unchanged. Choosing a receiver replaces it. Tests in `test_receivers`.
+- **u-blox `<rat>`.** All three manuals (SARA-R4, SARA-R5, LARA-R6) list 2 2G, 3 3G, 4 4G, 5 unknown, 6 LTE Cat M1, 7 NB-IoT. The LTE layout is read only for 4, 6 and 7; for the others the driver names the technology and leaves values unknown. Recorded in the modem formats doc.
+- **Quectel EC200/EG200.** No longer matched to the EC2x QENG driver (they have their own, uncited manual); they use generic 3GPP.
+- **LGPL source archives.** The Qt version comes from the Qt runtime (`qVersion`), the Qt for Python version from PySide6, so a PySide-only patch release builds correct URLs (the download.qt.io listing shows `PySide6-6.8.0.2-src/pyside-setup-everywhere-src-6.8.0.tar.xz`). Qt and Qt for Python archives are checked against the `.sha256` published beside them; a mismatch stops the run. GEOS (no checksum published) and libiconv (GPG signature only) are recorded as not checked.
+
+Also: the readiness tracker's test count and critical path are brought up to date (licensing decided; the agreement's attorney review remains).
+
+Gate: 1,518 tests OK, 1 Windows-only skip.
+
+Not available yet: OpenCellID exports for MCC 310 and 312–316 are not staged on the PC (only 311), so the release build with full cell data waits for them.
+
 ## 2026-12-25 — Claude: hardware breadth, generic receiver naming, licensing groundwork (branch `claude/sleepy-maxwell-cb546k`)
 
 These are the owner's answers to the 1.0 roadmap on 2026-12-25, recorded as decisions:
