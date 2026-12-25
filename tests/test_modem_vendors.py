@@ -40,6 +40,33 @@ class VendorDriverTests(unittest.TestCase):
                               'lte_rssi': -54.5, 'lte_sinr': 15.0, 'nr_pci': 644, 'nr_band': 'n78', 'nrarfcn': 627264,
                               'nr_rsrp': -96.0, 'nr_rsrq': -12.0, 'nr_sinr': 9.5})
 
+    def test_vendor_values_feed_the_canonical_signal_keys(self):
+        """The RF findings read rsrp/rsrq/sinr/band; every vendor driver must set them from its serving cell."""
+        cases = {('quectel_lte', 'Quectel EG25-G'): ('lte', -93.0),
+                 ('simcom', 'SIMCOM SIM8262A'): ('lte', -85.0)}
+        for (fixture, model), (rat, rsrp) in cases.items():
+            with self.subTest(fixture=fixture):
+                _, m = self.parse(fixture, model)
+                self.assertEqual(m['rsrp'], rsrp)
+                self.assertEqual(m['rsrq'], m[f'{rat}_rsrq'])
+                self.assertEqual(m['sinr'], m[f'{rat}_sinr'])
+                self.assertEqual(m['band'], m[f'{rat}_band'])
+        for fixture, model in (('telit', 'Telit LE910C4-NF'), ('cinterion', 'Cinterion PLS62-W'), ('ublox_r4', 'u-blox SARA-R410M-02B')):
+            with self.subTest(fixture=fixture):
+                _, m = self.parse(fixture, model)
+                self.assertIsNotNone(m.get('lte_rsrp'))
+                self.assertEqual(m.get('rsrp'), m['lte_rsrp'])
+
+    def test_weak_vendor_signal_raises_the_rf_finding(self):
+        text = (FIXTURES / 'quectel_lte.txt').read_text(encoding='utf-8').replace(',-93,', ',-121,', 1)
+        lines = [line for line in text.splitlines() if not line.startswith('# ')]
+        driver = core.detect_modem_driver('Quectel EG25-G')
+        m = driver.parse({lines[0]: '\r\n'.join(lines) + '\r\n', 'ATI': 'Quectel EG25-G\r\nOK\r\n'})
+        self.assertEqual(m['lte_rsrp'], -121.0)
+        findings, evidence = [], []
+        core.VeilbreakerLogicEngine()._cellular_rf(m, findings, evidence)
+        self.assertIn('CELL-RF-001', {f.finding_id for f in findings})
+
     def test_simcom_7600_stays_generic(self):
         self.assertEqual(core.detect_modem_driver('SIMCOM SIM7600G-H').driver_id, 'generic_3gpp')
 
