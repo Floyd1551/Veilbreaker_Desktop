@@ -58,6 +58,17 @@ def checkpoint_writer(path, config, run_id):
     return save
 
 
+def mark_checkpoint_complete(path):
+    """Record that the run was saved, so recovery never rebuilds it. Recovery also checks
+    the history database, so a failure here leaves the run safe."""
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+        state["state"] = "complete"
+        atomic_json(path, state)
+    except (OSError, ValueError):
+        pass
+
+
 def recover_runs(config):
     from . import core
     recovered, skipped = [], []
@@ -67,7 +78,7 @@ def recover_runs(config):
             try:
                 state = json.loads(checkpoint.read_text(encoding="utf-8"))
                 run_id = checkpoint.parent.name
-                if state.get("state") != "running" or app.store.get_run(run_id):
+                if state.get("state") != "running" or app.store.run_recorded(run_id):
                     continue
                 if state.get("schema_version") != 1 or state.get("run_id") != run_id:
                     raise ValueError("Unsupported or mismatched checkpoint")

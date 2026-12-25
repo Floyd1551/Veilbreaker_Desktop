@@ -217,7 +217,7 @@ def ping_hop(address):
     from . import core
     address = str(ipaddress.ip_address(address))
     if not core.command_exists('ping'):
-        return core.PingResult(False, raw='ping command not installed'), None
+        return core.PingResult(False, raw='ping command not installed', measured=False), None
     system = platform.system().lower()
     if system == 'windows':
         argv = ['ping', '-n', str(PING_COUNT), '-w', str(PING_WAIT_S * 1000), address]

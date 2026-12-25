@@ -227,6 +227,22 @@ def _i(v: Any) -> Optional[int]:
         return None
 
 
+_YES = {"1", "true", "yes", "y", "up", "ok", "ready", "on"}
+_NO = {"0", "false", "no", "n", "down", "fail", "failed", "not ready", "off"}
+
+
+def _yes_no(value):
+    """True/False for an explicit answer; None when the value is missing or not a yes/no."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)) and value in (0, 1):
+        return bool(value)
+    if isinstance(value, str):
+        text = value.strip().lower()
+        return True if text in _YES else False if text in _NO else None
+    return None
+
+
 class MetricNormalizer:
     FLOATS = {"path_trace_destination_loss_pct",
         "band_survey_noaa_busiest_pct", "band_survey_ism433_busiest_pct", "band_survey_ism915_busiest_pct",
@@ -267,11 +283,13 @@ class MetricNormalizer:
                 out[k] = _i(out[k])
         for k in self.BOOLS:
             if k in out:
-                v = out[k]
-                if isinstance(v, str):
-                    out[k] = v.strip().lower() in {"1", "true", "yes", "up", "ok", "ready"}
+                # Only an explicit answer is a value; null, blank or "unknown" stays unknown
+                # (removed) so it is never reported as a measured "no".
+                value = _yes_no(out[k])
+                if value is None:
+                    out.pop(k)
                 else:
-                    out[k] = bool(v)
+                    out[k] = value
 
         if out.get("technology") is not None:
             tech = str(out["technology"]).upper().replace("_", " ").strip()
@@ -1699,6 +1717,10 @@ class VeilbreakerStore:
 
     def get_run(self, run_id: str) -> Optional[sqlite3.Row]:
         return self.db.execute("SELECT * FROM active_runs WHERE run_id=?", (run_id,)).fetchone()
+
+    def run_recorded(self, run_id: str) -> bool:
+        """True when the run is saved, including a run that is in Trash."""
+        return self.db.execute("SELECT 1 FROM runs WHERE run_id=?", (run_id,)).fetchone() is not None
 
     def list_runs(self, site_id: Optional[str] = None, limit: int = 20) -> List[sqlite3.Row]:
         if site_id:
@@ -3551,6 +3573,9 @@ class PingResult:
     max_ms: Optional[float] = None
     jitter_ms: Optional[float] = None
     raw: str = ""
+    # False when ping could not run or its output could not be read: nothing was measured,
+    # so reachability is unknown rather than "unreachable".
+    measured: bool = True
 
 
 def _parse_ping_output(text: str, system: Optional[str] = None, returncode: int = 0) -> PingResult:
@@ -3592,21 +3617,28 @@ def _parse_ping_output(text: str, system: Optional[str] = None, returncode: int 
         if len(times) >= 2:
             deltas = [abs(times[i] - times[i-1]) for i in range(1, len(times))]
             jit = statistics.mean(deltas)
-        return PingResult(echo_replies > 0, tx, rx, loss, mn, avg, mx, jit, text.strip())
+        # ping.exe exits 0 or 1 when it ran; any other code (124 timeout with no reply,
+        # 126 cannot run, 127 missing) with no summary and no reply measured nothing.
+        measured = bool(stats) or echo_replies > 0 or returncode in (0, 1)
+        return PingResult(echo_replies > 0, tx, rx, loss, mn, avg, mx, jit, text.strip(), measured)
 
-    stats = re.search(r"(\d+) packets transmitted, (\d+) received,.*?(\d+(?:\.\d+)?)% packet loss", text)
+    # iputils: "5 packets transmitted, 5 received, ..."; BusyBox: "5 packets received".
+    stats = re.search(r"(\d+) packets transmitted, (\d+) (?:packets )?received,.*?(\d+(?:\.\d+)?)% packet loss", text)
     if stats:
         tx, rx, loss = int(stats.group(1)), int(stats.group(2)), float(stats.group(3))
-    timing = re.search(r"(?:rtt|round-trip) min/avg/max/(?:mdev|stddev) = ([\d.]+)/([\d.]+)/([\d.]+)/([\d.]+)", text)
+    timing = re.search(r"(?:rtt|round-trip) min/avg/max(?:/(?:mdev|stddev))? = ([\d.]+)/([\d.]+)/([\d.]+)(?:/([\d.]+))?", text)
     if timing:
-        mn, avg, mx, jit = map(float, timing.groups())
-    return PingResult(bool(rx > 0 and returncode in (0, 1)), tx, rx, loss, mn, avg, mx, jit, text.strip())
+        mn, avg, mx = map(float, timing.groups()[:3])
+        jit = float(timing.group(4)) if timing.group(4) else None
+    # Without the summary line ping did not run, was refused (no raw socket) or was cut off.
+    return PingResult(bool(rx > 0 and returncode in (0, 1)), tx, rx, loss, mn, avg, mx, jit, text.strip(),
+                      bool(stats))
 
 
 def ping_host(target: str, count: int = 5, timeout_s: float = 8.0, payload_size: Optional[int] = None,
               do_not_fragment: bool = False) -> PingResult:
     if not command_exists("ping"):
-        return PingResult(False, raw="ping command not installed")
+        return PingResult(False, raw="ping command not installed", measured=False)
 
     system = platform.system().lower()
     if system == "windows":
@@ -3629,6 +3661,11 @@ def ping_host(target: str, count: int = 5, timeout_s: float = 8.0, payload_size:
     return _parse_ping_output(text, system=system, returncode=res.returncode)
 
 
+def _ping_not_run_note(label: str, p: PingResult) -> str:
+    detail = next((line.strip() for line in p.raw.splitlines() if line.strip()), "no output")
+    return f"{label} ping could not run, so reachability is unknown: {detail[:160]}"
+
+
 class ActiveNetworkCollector(Collector):
     name = "active_network"
 
@@ -3642,7 +3679,10 @@ class ActiveNetworkCollector(Collector):
         gateway = self.seed.get("gateway_ip")
         if gateway:
             p = ping_host(str(gateway), count=5)
-            m["gateway_reachable"] = p.reachable
+            if p.measured:
+                m["gateway_reachable"] = p.reachable
+            else:
+                notes.append(_ping_not_run_note("Gateway", p))
             if p.avg_ms is not None:
                 m["gateway_latency_ms"] = p.avg_ms
             if p.loss_pct is not None:
@@ -3650,7 +3690,10 @@ class ActiveNetworkCollector(Collector):
         target = self.config.public_ping_target
         if target:
             p = ping_host(str(target), count=8, timeout_s=12)
-            m["internet_reachable"] = p.reachable
+            if p.measured:
+                m["internet_reachable"] = p.reachable
+            else:
+                notes.append(_ping_not_run_note("Internet", p))
             if p.avg_ms is not None:
                 m["latency_ms"] = p.avg_ms
             if p.loss_pct is not None:
@@ -3982,6 +4025,9 @@ class ActiveTestExecutor:
                 continue
             seen.add(target)
             p = ping_host(target, count=8, timeout_s=12)
+            if not p.measured:
+                notes.append(_ping_not_run_note(f"Path stage {label}", p))
+                continue
             out[f"stage_{label}_reachable"] = p.reachable
             if p.avg_ms is not None:
                 out[f"stage_{label}_latency_ms"] = p.avg_ms
@@ -5033,7 +5079,7 @@ class VeilbreakerApplication:
         run_id = run_id or (_dt.datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:6])
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", run_id):
             raise ValueError("Invalid run identifier")
-        if self.store.get_run(run_id):
+        if self.store.run_recorded(run_id):
             raise ValueError("Run identifier already exists")
         artifact_dir = self.config.artifacts_dir / run_id
         artifact_dir.mkdir(parents=True, exist_ok=True)
@@ -5194,6 +5240,8 @@ class VeilbreakerApplication:
         evidence_zip = write_evidence_pack(self.config, run_id, metrics, report, notes, sweep_summaries, collection)
         self.store.save_run(run_id, self.config.site_id, self.config.scenario, metrics, report,
                             artifact_dir=str(artifact_dir), note=note)
+        from .recovery import mark_checkpoint_complete
+        mark_checkpoint_complete(artifact_dir / "recovery.json")
         return RunResult(run_id, metrics, report, notes, evidence_zip, sweep_summaries, collection)
 
     def analyze_file(self, path: str) -> RunResult:
