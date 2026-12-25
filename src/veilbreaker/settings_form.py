@@ -56,6 +56,17 @@ def apply_hardware_settings(raw, values):
     if type(port) is not int or not 1 <= port <= 65535:
         raise ValueError("Starlink port must be between 1 and 65535")
     cfg.starlink.port = port
+    from .core import GPS_SOURCES
+    if "gps.source" in values:
+        if values["gps.source"] not in GPS_SOURCES:
+            raise ValueError("Unknown GPS location source")
+        port = (values.get("gps.port") or "").strip()
+        if any(ord(char) < 32 for char in port):
+            raise ValueError("GPS port must not contain control characters")
+        baud = values.get("gps.baud", cfg.gps.baud)
+        if type(baud) is not int or not 1200 <= baud <= 921600:
+            raise ValueError("Unknown GPS baud rate")
+        cfg.gps.source, cfg.gps.port, cfg.gps.baud = values["gps.source"], port or None, baud
     from .receivers import RECEIVER_TYPES
     receiver = values.get("sdr.receiver", cfg.sdr.receiver)
     if receiver not in RECEIVER_TYPES:

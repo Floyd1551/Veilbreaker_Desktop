@@ -43,6 +43,13 @@ class HardwareSettings:
             ], "Receive presets, gains and sweep controls are in Configuration › RF receiver. A radio in use by other software "
                "(for example a private network) cannot sweep; stop that software first. Diagnostic sweep ranges and power settings "
                "remain in Advanced JSON. Saving does not change them."),
+            ("GPS", "Location source for runs and surveys. Read only: Veilbreaker never writes to a GPS port.", [
+                ("gps.source", "Location source", "choice", [("Automatic (gpsd, else serial)", "auto"), ("gpsd", "gpsd"),
+                                                           ("USB GPS (NMEA serial)", "serial"), ("Off", "off")]),
+                ("gps.port", "GPS serial port", "text", "COM7 or /dev/ttyACM0; blank: none"),
+                ("gps.baud", "Baud rate", "choice", [(str(rate), rate) for rate in (4800, 9600, 19200, 38400, 57600, 115200)]),
+            ], "Most USB GPS receivers send NMEA at 9600 or 4800 baud. Modem discovery never probes the GPS port. "
+               "Without a fix the location stays unknown."),
         ]
         for title, introduction, fields, hint in specs:
             panel = QWidget()

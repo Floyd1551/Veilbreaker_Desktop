@@ -126,7 +126,7 @@ WORKSPACES = ("Overview", "Investigate", "Evidence", "Surveys", "Configuration",
 # Configuration sections, grouped. Navigate by name with MainWindow.show_configuration.
 RECEIVER_TOOLS = ("hackrf_info", "hackrf_sweep", "soapy_power", "rtl_test", "rtl_power")
 CONFIGURATION_GROUPS = (
-    ("Connections", ("Network", "Cellular", "Starlink", "Spectrum receivers", "Instruments")),
+    ("Connections", ("Network", "Cellular", "Starlink", "Spectrum receivers", "GPS", "Instruments")),
     ("Receiver", ("RF receiver", "Wireless survey")),
     ("Field readiness", ("Readiness", "Offline data")),
 )

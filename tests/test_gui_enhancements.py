@@ -150,7 +150,7 @@ class WorkspaceTests(unittest.TestCase):
     def test_configuration_sections_and_readiness_navigation(self):
         tabs = self.window.configuration_tabs
         names = [tabs.tabText(i) for i in range(tabs.count())]
-        self.assertEqual(names, ['Network', 'Cellular', 'Starlink', 'Spectrum receivers', 'Instruments', 'RF receiver', 'Wireless survey', 'Readiness', 'Offline data'])
+        self.assertEqual(names, ['Network', 'Cellular', 'Starlink', 'Spectrum receivers', 'GPS', 'Instruments', 'RF receiver', 'Wireless survey', 'Readiness', 'Offline data'])
         self.assertTrue(tabs.widget(0).isAncestorOf(self.window.network_fields['public_ping_target']))
         self.assertTrue(tabs.widget(names.index('RF receiver')).isAncestorOf(self.window.rf_preset))
         self.assertTrue(tabs.widget(names.index('Readiness')).isAncestorOf(self.window.readiness_table))
