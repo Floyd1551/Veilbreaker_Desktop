@@ -81,6 +81,18 @@ class CatalogSectionTests(unittest.TestCase):
             finally:
                 window.close()
 
+    def test_selected_row_shows_its_note_on_one_line_rows(self):
+        from veilbreaker.hardware_catalog_ui import HardwareCatalogPanel
+        panel = HardwareCatalogPanel()
+        panel.category.setCurrentIndex(panel.category.findText('Spectrum receivers'))
+        families = [panel.table.item(r, 0).text() for r in range(panel.table.rowCount())]
+        row = families.index('KrakenSDR')
+        panel.table.selectRow(row)
+        self.assertIn('not people', panel.detail.text())
+        self.assertIn('KrakenSDR', panel.detail.text())
+        self.assertNotIn('Note', [panel.table.horizontalHeaderItem(c).text() for c in range(panel.table.columnCount())])
+        self.assertFalse(panel.table.wordWrap())
+
     def test_command_palette_finds_the_catalog(self):
         from veilbreaker.gui import MainWindow
         from veilbreaker.command_palette import CommandPalette
