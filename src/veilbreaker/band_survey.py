@@ -36,8 +36,8 @@ ZIGBEE_NOTE_PCT = 25.0
 
 
 def _default_factory(config, artifact_dir):
-    from .core import HackRFCollector
-    return HackRFCollector(config, artifact_dir)
+    from .receivers import make_receiver
+    return make_receiver(config, artifact_dir)
 
 
 def default_rate(span_mhz):
@@ -83,6 +83,10 @@ class BandSurveyCollector:
         """Sweep one range within its time budget. Returns (range records, CSV paths)."""
         from .core import SDRRange
         key = f'{low}-{high}@{profile.bin_width_hz}'
+        receiver = getattr(self.sdr_config, 'receiver', 'hackrf')
+        if receiver != 'hackrf':
+            # Each receiver sweeps at its own rate; HackRF keys stay unprefixed for older stores.
+            key = f'{receiver}:{key}'
         calls = max(1, math.ceil(budget / MAX_CALL_S))
         call_budget = budget / calls
         records, paths = [], []
