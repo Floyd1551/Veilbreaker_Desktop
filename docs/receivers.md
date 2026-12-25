@@ -39,5 +39,6 @@ A cell that reports MCC 001 (test), MCC 999 (ITU-T E.212 internal use) or the CB
 ## Limits
 
 - No receiver is field-qualified yet. SoapySDR and RTL-SDR support is fixture-tested only; the [field acceptance protocol](qualification/field-acceptance-protocol-1.0.md) §14 has their first real checks.
-- Gain is one number for SoapySDR and RTL-SDR. Veilbreaker does not set per-stage gain, antenna ports or clock sources on them.
+- Gain is one number for SoapySDR and RTL-SDR. Veilbreaker does not set antenna ports or clock sources on them.
+- A HackRF used through SoapySDR keeps its RF amplifier off. SoapySDR's single gain would switch the amplifier on above 51 dB, so when the device string names `driver=hackrf`, Veilbreaker splits the gain into LNA and VGA steps with `AMP=0` (`soapy_power -G`). With no device string set, the first device could be a HackRF, so the gain is limited to 51 dB; set the device (for example `driver=uhd`) to use more.
 - Veilbreaker never transmits. It does not load custom FPGA images, and it does not configure the receiver beyond what the sweep command sets: frequency range, bin width, gain, the sweep count (HackRF and SoapySDR; `rtl_power` runs one sweep per call with `-1`) and, for SoapySDR, the sample rate (`-r`, default 2 MHz).

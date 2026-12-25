@@ -302,5 +302,68 @@ class MapExportsKeepFullCoordinates(unittest.TestCase):
         self.assertIn('-122.4194155,37.7749295,0', map_export.to_kml(rows, 'rsrp', self.model))
 
 
+
+class InstallsShipOnlyUserDocs(unittest.TestCase):
+    """B-9: a build ships the user guides, not planning, handoff or agent material."""
+
+    def test_curated_docs_only(self):
+        import sys
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        sys.path.insert(0, str(root / 'tools'))
+        import build_release
+        with tempfile.TemporaryDirectory() as folder:
+            bundle = Path(folder)
+            build_release.copy_user_docs(root, bundle)
+            shipped = sorted(p.relative_to(bundle / 'docs').as_posix() for p in (bundle / 'docs').rglob('*') if p.is_file())
+            self.assertIn('receivers.md', shipped)
+            self.assertIn('hardware-support.md', shipped)
+            for path in shipped:
+                with self.subTest(path=path):
+                    self.assertFalse(path.startswith(('handoff/', 'planning/', 'superpowers/')))
+                    text = (bundle / 'docs' / path).read_text(encoding='utf-8')
+                    for word in ('floyd', 'Codex', 'Claude', "owner's", 'C:\\Users'):
+                        self.assertNotIn(word, text)
+
+    def test_owner_paths_are_not_in_repository_docs(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        for path in [root / 'PROJECT_STATE.md', root / 'docs' / 'VERIFICATION.md', root / 'docs' / 'handoff' / 'LOCAL_ENVIRONMENT.md']:
+            with self.subTest(path=path.name):
+                self.assertNotIn('Users\\floyd', path.read_text(encoding='utf-8'))
+
+
+
+class PersonalUseRelease(unittest.TestCase):
+    """B-10 and owner decisions D-1, D-2: no licence page for the personal-use release; a contact address."""
+
+    def root(self):
+        from pathlib import Path
+        return Path(__file__).resolve().parents[1]
+
+    def test_setup_shows_no_draft_licence_page(self):
+        iss = (self.root() / 'installer' / 'Veilbreaker.iss').read_text(encoding='utf-8')
+        self.assertNotIn('LicenseFile=', iss)
+        self.assertIn('AppContact=Floyd1551@gmail.com', iss)
+        self.assertTrue((self.root() / 'installer' / 'LICENSE-AGREEMENT.txt').is_file(), 'kept for the later release')
+
+    def test_written_offer_and_package_name_a_contact(self):
+        import sys
+        sys.path.insert(0, str(self.root() / 'tools'))
+        import third_party_notices
+        offer = ' '.join(third_party_notices.WRITTEN_OFFER)
+        self.assertIn('Jesse C. Floyd', offer)
+        self.assertIn('Floyd1551@gmail.com', offer)
+        self.assertIn('Maintainer: Jesse C. Floyd <Floyd1551@gmail.com>',
+                      (self.root() / 'tools' / 'build_linux.py').read_text(encoding='utf-8'))
+
+    def test_about_box_says_radio_receive_only_and_network_tests_send_traffic(self):
+        from veilbreaker import legal
+        text = ' '.join(legal.about_text().split())
+        self.assertIn('does not transmit radio signals', text)
+        self.assertIn('Network tests send traffic only when you choose them', text)
+        self.assertIn(legal.CONTACT_EMAIL, text)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -2,6 +2,31 @@
 
 Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest entries at the top. Record what was verified, not just what was changed. The project owner has final authority over scope, architecture and releases.
 
+## 2026-12-25 — Claude: pre-1.0 review and wave 1 blocker fixes (branch `claude/sleepy-maxwell-cb546k`)
+
+**The review.** Five read-only reviewers covered the GUI, surveys and data, the core engine and CLI, hardware readers and calculators, and docs, build and installer. The findings are in [the 1.0 review](../qualification/1.0-review-2026-12-25.md), in four fix waves, and each blocker was reproduced before fixing.
+
+**Owner decisions, 2026-12-25:**
+- **D-1:** personal-use release, so setup shows no licence page. `installer/LICENSE-AGREEMENT.txt` stays for the later release, after attorney review.
+- **D-2:** the owner chose a contact address (`legal.CONTACT_EMAIL`). It is used in the LGPL written offer, the `.deb` maintainer field, the Inno `AppContact` and the About box.
+- **D-3:** Veilbreaker Mobile is to be updated to match the desktop work. The owner assigned this, so `android-companion/` changes are now authorised.
+- **D-4:** "live" means merging to main, and the repository stays private.
+- **D-5:** the owner will stage OpenCellID MCC 310 and 312–316.
+
+**Wave 1, all ten blockers fixed.** Each fix has a test in `tests/test_release_blockers.py` that failed first:
+- **B-1:** unknown yes/no metrics stay unknown, so they no longer produce invented critical findings.
+- **B-2:** when ping cannot run, reachability is unknown and a note says why. BusyBox ping output is now read.
+- **B-3:** recovery skips any run recorded in history, including one in Trash, and a saved run marks its checkpoint complete.
+- **B-4:** IMEI and serial lines in `ATI` are kept out of the identity text and raw evidence, unless identifiers are collected.
+- **B-5:** Sierra `GSTATUS` states are read whole, and CEREG decides when it is present.
+- **B-6:** a HackRF under SoapySDR gets `-G AMP=0,LNA=..,VGA=..`. With no device named, gain is capped at 51 dB.
+- **B-7:** u-blox ports count as modems only when the description names a cellular part. GPS, NMEA, diagnostic and instrument ports are never probed.
+- **B-8:** CSV and KML exports keep coordinates at 15 significant digits.
+- **B-9:** builds ship a curated list of user guides (`USER_DOCS` in `tools/build_release.py`), not the whole docs tree. The owner's home path is gone from the repository docs. Hardware catalog notes are now neutral, and the owner's own equipment is in `docs/planning/OWNER_HARDWARE.md`, which is not shipped (this also covers I-20).
+- **B-10:** no licence page in setup. The `.iss` fallback version is now an `#error` (R-7). The About box and agreement say "receive-only for radio", and that network tests send traffic only when chosen (I-19).
+
+Next: wave 2 (core, survey and hardware correctness), wave 3 (GUI and layout at true 125%), wave 4 (README, root docs, release tooling), then the Veilbreaker Mobile update, version 1.0.0, CI, install and merge.
+
 ## 2026-12-25 — Claude: deferred review defects fixed (branch `claude/sleepy-maxwell-cb546k`)
 
 The four minors deferred by the hardware-breadth review, each fixed with a test that failed first:

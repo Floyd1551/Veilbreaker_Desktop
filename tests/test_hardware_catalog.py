@@ -48,7 +48,9 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(routers['Cradlepoint W1850'].status, 'Planned')
         sierra = routers['Sierra Wireless AirLink RV50 / RV50X / RV55']
         self.assertEqual(sierra.status, 'Planned')
-        self.assertIn('AV50', sierra.note)
+        self.assertNotIn('owner', sierra.note.lower())
+        planning = (Path(__file__).resolve().parents[1] / 'docs' / 'planning' / 'OWNER_HARDWARE.md').read_text(encoding='utf-8')
+        self.assertIn('AV50', planning)
         for entry in routers.values():
             with self.subTest(family=entry.family):
                 self.assertIn('read-only', entry.interface)

@@ -12,7 +12,7 @@ This assignment adds [AGENTS.md](../../AGENTS.md) as the agent-neutral entry poi
 
 ## Safe user-level Codex configuration
 
-The following allowlisted fields were inspected from `C:\Users\floyd\.codex\config.toml`; the file itself is not copied into the repository.
+The following allowlisted fields were inspected from `%USERPROFILE%\.codex\config.toml`; the file itself is not copied into the repository.
 
 | Setting | Observed value / meaning |
 | --- | --- |
@@ -55,7 +55,7 @@ Runtime-discovered skills/connectors can differ from these static settings. They
 
 ## Reproducible environment versus machine conveniences
 
-- Workspace: `C:\Users\floyd\Development Projects\Veibreaker-Desktop`; user timezone America/Chicago.
+- Workspace: `<development folder>`; user timezone America/Chicago.
 - Python environment is local `.venv`; the inspected environment is Python 3.13 with the pins in [pyproject.toml](../../pyproject.toml). Python >=3.11 is the declared supported source floor.
 - Android tools were available in `~/.cache/veilbreaker-android-build` (JDK 17.0.16+8, Gradle 8.9, SDK 35/build-tools 35.0.0). This is a local convenience, not a checked-in toolchain.
 - ADB is external. The owner previously supplied a Downloads/platform-tools path; its historical presence does not make it a portable or current default.

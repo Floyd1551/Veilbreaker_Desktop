@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "0.29.0rc1"
+  #error Pass the release version: ISCC /DAppVersion=<version> (build-installer.ps1 does this)
 #endif
 [Setup]
 AppId={{E143EBCB-CF84-4D13-A183-1C91B9D3B76D}
@@ -7,7 +7,9 @@ AppName=Veilbreaker
 AppVersion={#AppVersion}
 AppPublisher=Jesse C. Floyd
 AppCopyright=Copyright (C) 2026 Jesse C. Floyd. All rights reserved.
-LicenseFile=..\installer\LICENSE-AGREEMENT.txt
+AppContact=Floyd1551@gmail.com
+; Personal-use release: no licence page. installer\LICENSE-AGREEMENT.txt is kept for the
+; release to other users, after attorney review (owner decision, 2026-12-25).
 DefaultDirName={localappdata}\Programs\Veilbreaker
 DefaultGroupName=Veilbreaker
 DisableProgramGroupPage=yes

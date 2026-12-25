@@ -23,9 +23,10 @@ Copyright © 2026 Jesse C. Floyd. All rights reserved.
    4.0 and is provided as a separate data file under that licence. Measurements,
    reports and evidence you create with the Software belong to you.
 
-5. Receive-only use. The Software is receive-only. It does not transmit, intercept
-   communications or change device configuration. You are responsible for using it
-   lawfully, including any radio, privacy and property-access rules that apply to you.
+5. Receive-only use. The Software is receive-only for radio. It does not transmit radio
+   signals, intercept communications or change device configuration. Its network tests
+   send traffic only when you choose them. You are responsible for using it lawfully,
+   including any radio, privacy and property-access rules that apply to you.
 
 6. No warranty. The Software is provided "as is", without warranty of any kind.
    Its findings are diagnostic aids, not certified measurements; check them before

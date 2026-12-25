@@ -26,12 +26,12 @@ QT_WEBENGINE_TEXTS = TEXTS / 'qtwebengine'  # Qt's licensing page for the bundle
 WRITTEN_OFFER = [
     'Written offer for LGPL source code',
     '----------------------------------',
-    'This offer is valid for three years from the date you received this copy of Veilbreaker. Its',
-    'distributor will give anyone who asks the complete corresponding source code of the LGPL-licensed',
+    'This offer is valid for three years from the date you received this copy of Veilbreaker. Jesse C.',
+    'Floyd will give anyone who asks the complete corresponding source code of the LGPL-licensed',
     'components it includes - Qt, Qt for Python (PySide6, Shiboken), GEOS and libiconv - in the',
     'versions listed in this file, for no more than the cost of physically performing the',
-    'distribution. The same sources are published at the URLs above. Ask the distributor from which',
-    'you received this copy.',
+    'distribution. The same sources are published at the URLs above. To ask, write to',
+    'Floyd1551@gmail.com and name the Veilbreaker version you received.',
 ]
 
 # Component -> (declared upstream licence as SPDX, project home).

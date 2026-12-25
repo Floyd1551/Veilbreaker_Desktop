@@ -50,6 +50,29 @@ def source_test_environment(environ=None, windows=None):
     return env
 
 
+# The guides an installed copy carries. Planning, handoff, agent and audit material stays in
+# the repository: it is internal and can name people, machines and private decisions.
+USER_DOCS = (
+    "android-companion-install.md", "band-reference.md", "cell-references-and-terrain.md",
+    "existing-diagnostics-in-surveys.md", "field-areas.md", "field-planning-tools.md", "field-workflows.md",
+    "gps.md", "hardware-roadmap.md", "hardware-support.md", "manual-survey-placement.md",
+    "offline-deployment-data.md", "offline-maps.md", "radar-and-instruments.md", "receivers.md",
+    "regional-data-packs.md", "rf-field-calculators.md", "survey-calculations.md", "survey-cell-groups.md",
+    "survey-observations.md", "wireless-survey.md",
+    "qualification/field-acceptance-protocol-1.0.md", "qualification/modem-at-formats-2026-12-25.md",
+)
+
+
+def copy_user_docs(root: Path, bundle: Path) -> None:
+    for name in USER_DOCS:
+        source = root / "docs" / name
+        if not source.is_file():
+            raise RuntimeError(f"User guide missing from docs: {name}")
+        target = bundle / "docs" / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+
+
 def run_source_tests(test_root):
     """Isolate modules so Qt state cannot leak between independent suites."""
     discover = ("import sys, unittest; "
@@ -136,7 +159,7 @@ def main():
         raise RuntimeError("Third-party notices are incomplete")
     shutil.copy2(ROOT / "README.md", bundle / "README.md")
     shutil.copy2(ROOT / "LICENSE", bundle / "LICENSE.txt")
-    shutil.copytree(ROOT / "docs", bundle / "docs", dirs_exist_ok=True)
+    copy_user_docs(ROOT, bundle)
     offline_manifest = None
     map_file = ROOT / "map-packs/CONUS-overview-20261019.pmtiles"
     map_sidecar = ROOT / "map-packs/CONUS-overview-20261019.json"

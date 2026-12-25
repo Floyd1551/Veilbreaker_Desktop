@@ -190,11 +190,12 @@ class LicenceFileTests(unittest.TestCase):
         self.assertIn('Jesse C. Floyd', agreement)
         self.assertIn('Nothing in this agreement limits your rights under the licences of the third-party components', agreement)
         iss = (ROOT / 'installer' / 'Veilbreaker.iss').read_text(encoding='utf-8')
-        self.assertIn(r'LicenseFile=..\installer\LICENSE-AGREEMENT.txt', iss)
+        # Personal-use release (owner decision 2026-12-25): no licence page until attorney review.
+        self.assertNotIn('LicenseFile=', iss)
         self.assertIn('AppPublisher=Jesse C. Floyd', iss)
         self.assertIn('AppCopyright=Copyright (C) 2026 Jesse C. Floyd', iss)
         self.assertTrue(iss.isascii(), 'Inno Setup reads a script without a BOM as ANSI')
-        self.assertIn('Maintainer: Jesse C. Floyd', (ROOT / 'tools' / 'build_linux.py').read_text(encoding='utf-8'))
+        self.assertIn('Maintainer: Jesse C. Floyd <', (ROOT / 'tools' / 'build_linux.py').read_text(encoding='utf-8'))
 
     def test_qt_storage_name_is_unchanged(self):
         # Qt keeps the map-pack catalog under %LOCALAPPDATA%\\Outpost Relay\\Veilbreaker; renaming it orphans the catalog.
