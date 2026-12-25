@@ -171,6 +171,22 @@ Copy this file for each run and name the copy after the sheet ID (for example `F
 | WS-9 | | | | |
 | WS-10 | | | | |
 
+### 14. Receivers, GPS and private networks
+
+| ID | Result | Observed (what happened, with values and their labels) | Evidence file(s) | Issue |
+|---|---|---|---|---|
+| RX-1 | | | | |
+| RX-2 | | | | |
+| RX-3 | | | | |
+| RX-4 | | | | |
+| RX-5 | | | | |
+| RX-6 | | | | |
+| GP-1 | | | | |
+| GP-2 | | | | |
+| GP-3 | | | | |
+| GP-4 | | | | |
+| PN-1 | | | | |
+
 ## Sign-off
 
 | Item | Value |

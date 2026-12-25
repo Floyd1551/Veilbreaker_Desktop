@@ -149,7 +149,7 @@ class SatelliteSdrContentTests(ContentCase):
         self.assert_fragments({
             'sdr-basics-sample-rate-gain-and-overload': ('sample rate', 'DC', 'overload', 'LNA', 'VGA'),
             'hackrf-one-receive-use': ('1 MHz to 6 GHz', '20 Msps', '8-bit', 'half-duplex', '−5 dBm',
-                                       'recheck before operational use', 'veilbreaker://configuration/HackRF',
+                                       'recheck before operational use', 'veilbreaker://configuration/Spectrum%20receivers',
                                        'receive only'),
             'reading-a-spectrum-display': ('median', 'maximum', 'noise floor', 'veilbreaker://result/Spectrum'),
             'troubleshooting-sdr-not-found': ('udev', 'Zadig', 'WinUSB', 'veilbreaker://configuration/Readiness'),

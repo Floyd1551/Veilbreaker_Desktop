@@ -17,7 +17,7 @@ Version 1, 2026-12-22. This is the planned test. Record what actually happened i
 - **Label every value as measured, calculated, estimated, inferred, operator-confirmed or unknown,** the way the application does. Never fill a field with an assumed value. Leave it blank and write "unknown".
 - **No transmission.** No step transmits, intercepts, bypasses or interferes. The HackRF is used receive-only. If a step seems to need more, stop and record it as Blocked.
 - **Keep the evidence.** Name files `<sheet-id>_<step-id>_<short-description>.<ext>`. Keep screenshots, exported reports and evidence ZIPs with the sheet. Store the sheet and its evidence together, and record their SHA-256 values at the end.
-- **Order.** Run sections 1–2 first. Sections 3–9 assume a working install. Section 10 can run after any section.
+- **Order.** Run sections 1–2 first. Sections 3–9 assume a working install. Section 10 can run after any section. Section 14 needs only the equipment you have.
 
 ## 0. Identify the run
 
@@ -197,7 +197,25 @@ These steps cover the receive-only band survey and the passive Bluetooth scan ad
 | WS-9 | Run Nearby Bluetooth on a machine with Bluetooth off or no adapter | A not-available note with the reason; the rest of the run completes |
 | WS-10 | Run Quick, Standard and Thorough with every profile selected; note the wall-clock time of each, then run Standard again | Times near 30, 120 and 300 s plus start-up; the second Standard run asks for sweep counts from the measured rates (`wireless-sweep-rates.json`) and its time is closer to 120 s. No range exceeds 120 s |
 
-## 14. Sign-off
+## 14. Receivers, GPS and private networks
+
+These steps cover the receivers, USB GPS and private-network labels added on 2026-12-25. They are fixture-tested; these steps are their first check against real hardware. Use only the equipment you have and mark the rest N/A. The owner has a HackRF now and plans a USRP B210. Receive only, throughout.
+
+| ID | Action | Expected |
+|---|---|---|
+| RX-1 | HackRF selected: **Configuration › RF receiver › Discover receivers**, then a 2400–2500 MHz capture | The board and its serial are listed; the trace appears; the capture's `.capture.json` names `hackrf` and the `hackrf_sweep` command |
+| RX-2 | Select SoapySDR with a B210 (or another SoapySDR device), Device `driver=uhd`; Discover receivers | `soapy_power --detect` lists the device. Readiness shows the note that a radio in use by other software cannot sweep |
+| RX-3 | SoapySDR: the same 2400–2500 MHz capture as RX-1, same antenna and place, gain 30 dB | A trace in relative dB; `.capture.json` names `soapy_power` and the command. Record the strongest peak in both captures; levels are not expected to match (both uncalibrated) |
+| RX-4 | While the B210 serves a private network (or other software holds it), start a SoapySDR capture | The capture fails with the tool's error and the rest of the run completes; nothing is sent to the radio beyond the sweep command |
+| RX-5 | Select RTL-SDR with a dongle; Discover receivers; capture 900–930 MHz | `rtl_test -t` output is shown; the trace appears. A range outside 24–1766 MHz is refused before the tool runs |
+| RX-6 | Select a receiver whose tools are not installed, then run a Band survey | "Band survey not run: the <receiver> host tools (<tools>) were not found. …"; the rest of the run completes |
+| GP-1 | **Configuration › GPS**: source `serial`, the USB GPS port and baud; run outdoors with a clear sky | Position, fix quality, satellites and HDOP from the receiver, labelled with source `gps_serial`. Compare with a known position and record the difference |
+| GP-2 | Repeat GP-1 indoors, or with the antenna covered, until the receiver loses its fix | No position is recorded and no older position is reused; the note reads "GPS port … gave no position within 3 s; location remains unknown." |
+| GP-3 | With the GPS on its port and a cellular modem attached, run with modem auto-discovery | The modem is found; the GPS port is not probed (no AT commands in the GPS's output) |
+| GP-4 | Unplug the GPS during a run | "GPS port … could not be opened" or "read failed", with the system's error and "location remains unknown"; the rest of the run completes |
+| PN-1 | With a phone or modem on a private network (MCC 001, 999 or 315-010), match the capture against the cell references | The cell is labelled "private or test network" and is not reported as "no reference match"; the cellular report's MCC / MNC row carries the label |
+
+## 15. Sign-off
 
 The sheet ends with:
 - counts of Pass, Fail, Blocked, Not run and N/A;

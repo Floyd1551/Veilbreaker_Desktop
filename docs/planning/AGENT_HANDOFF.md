@@ -2,6 +2,38 @@
 
 Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest entries at the top. Record what was verified, not just what was changed. The project owner has final authority over scope, architecture and releases.
 
+## 2026-12-25 — Claude: hardware breadth, generic receiver naming, licensing groundwork (branch `claude/sleepy-maxwell-cb546k`)
+
+These are the owner's answers to the 1.0 roadmap on 2026-12-25, recorded as decisions:
+- **Version:** stays 0.77.0rc1 until the software reaches 100% of the planned development cycle; then it becomes 1.0.0.
+- **Merge:** into main at 1.0.0. A review of every file and document for consistency follows, so that the repository becomes the source of truth.
+- **Testing:** the owner tests as equipment and time allow. They have a HackRF and some cellular routers, and will get a USRP B210 for a private cellular deployment.
+- **Licensing:** proprietary, "All rights reserved". LGPL sources go out by archive plus a written offer. OpenCellID data ships as a separate CC BY-SA file with attribution. Qt WebEngine/Chromium notices ship. The licence agreement needs attorney review. The copyright holder's name is still open: the owner, or Outpost Relay (the publisher name already used in the installer).
+- **Signing:** unsigned for personal use; Microsoft Artifact Signing once others install it.
+- **Codex** has not been engaged since the work moved to Claude. No Codex handoff is pending.
+
+Design: `docs/superpowers/specs/2026-12-25-hardware-breadth-design.md`. Plan: `docs/superpowers/plans/2026-12-25-hardware-breadth.md`.
+
+Commits `403cd08`..HEAD:
+- `403cd08`: findings show readable severity; empty Wi-Fi band and wireless profile pickers are hidden.
+- `5376786`: receiver types `soapy_power` (SoapySDR: B200/B210, LimeSDR, bladeRF, Airspy, SDRplay) and `rtl_power` (RTL-SDR) beside HackRF. Everything goes through `make_receiver`. `.capture.json` records the receiver, tool and command.
+- `9d9f629`: HackRF-only screens are renamed for the role. **Configuration › Spectrum receivers** holds receiver, tools folder, HackRF serial and device; the button reads **Discover receivers**. The band survey and readiness use generic text, and levels read "relative dB (uncalibrated receiver)".
+- `34a8344`: private and test PLMNs (001, 999, 315-010) are labelled and are not matched against public references.
+- `9ab6161`: USB GPS over NMEA 0183 serial (read-only), in a new **Configuration › GPS**. The GPS port is excluded from modem auto-discovery.
+- `9ba47ab`: six vendor modem drivers (Quectel LTE, SIMCom SIM82xx/83xx, Telit LE910Cx, Fibocom FM350, Cinterion PLS62/ELS62, u-blox SARA-R4/R5/LARA-R6), parsed against examples from the vendors' manuals. Sources are in `docs/qualification/modem-at-formats-2026-12-25.md`.
+- `075933f`: **Configuration › Hardware catalog** and `docs/hardware-roadmap.md`. It has 42 families: 22 fixture-tested, 17 planned (each with what it needs), 3 not planned (each with the reason), and none field-qualified. A test keeps the code and the document in step.
+- `a89b19b`: licensing groundwork. THIRD-PARTY-NOTICES has an LGPL written offer and bundles Qt's 6.11 WebEngine licensing page, checksummed. `tools/archive_lgpl_sources.py` writes source archives outside the repository.
+- Docs: `docs/receivers.md` and `docs/gps.md`. Protocol §14 RX-1…RX-6, GP-1…GP-4, PN-1 (97 steps; Sign-off is now §15). Hardware-support rows, FEATURE_MATRIX, README and the readiness tracker are updated. Two SDR library articles linked to the removed "HackRF" section; the gate caught it and they now link to Spectrum receivers.
+
+Still open:
+- Task 8b needs the copyright holder: `LICENSE`, the licence agreement (DRAFT for attorney review) with the installer's `LicenseFile`, the About box and report copyright lines.
+- Router support needs brands and models.
+- The owner's OpenCellID exports for MCC 310 and 312–316.
+
+Verification: source gate 1,488 tests in 188 modules OK, 1 Windows-only skip (Linux container, 2026-12-25).
+
+`android-companion/` and shared contracts are untouched. **Not qualified with real hardware.** Every new receiver, GPS and modem path is fixture-tested only.
+
 ## 2026-12-23 — Claude: wireless survey (branch `claude/sleepy-maxwell-cb546k`)
 
 Owner request: survey the other wireless technologies at a site (band activity, NOAA Weather Radio, passive Bluetooth LE). Receive-only; not a tool for following people. Design: `docs/superpowers/specs/2026-12-23-wireless-survey-design.md` (approved). Plan: `docs/superpowers/plans/2026-12-23-wireless-survey.md`.

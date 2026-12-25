@@ -38,7 +38,7 @@ ARTICLES = (
 <p>Discovery runs <code>hackrf_info</code>, which records serial, board ID, firmware and host-tool version. Captures run <code>hackrf_sweep</code>. Veilbreaker saves the raw CSV, the command, the settings and the tool log with each capture.</p>
 <h3>Settings Veilbreaker exposes</h3>
 <table border="1" cellpadding="6"><tr><th>Where</th><th>Setting</th><th>Values</th></tr>
-<tr><td><a href="veilbreaker://configuration/HackRF">Configuration › HackRF</a></td><td>Host tools folder; Receiver serial</td><td>Leave the folder blank to discover installed tools. Leave the serial blank to use the available receiver.</td></tr>
+<tr><td><a href="veilbreaker://configuration/Spectrum%20receivers">Configuration › Spectrum receivers</a></td><td>Receiver; Host tools folder; HackRF serial; Device</td><td>Choose HackRF, SoapySDR or RTL-SDR. Leave the folder blank to discover installed tools. Leave the serial and device blank to use the first available receiver.</td></tr>
 <tr><td><a href="veilbreaker://configuration/RF%20receiver">Configuration › RF receiver</a></td><td>Receive band; Sweep count; Requested bin width; LNA gain; VGA gain</td><td>2.4 GHz (2400–2500 MHz), Sub-1 GHz (600–1000 MHz) or 5 GHz (5150–5850 MHz). 1–20 sweeps (default 3). 100, 250, 500 or 1000 kHz bins (default 1000). LNA 0–40 dB in 8 dB steps (default 16). VGA 0–62 dB in 2 dB steps (default 20). The RF amplifier and antenna power stay off.</td></tr>
 <tr><td>Settings › Advanced configuration (JSON)</td><td>Ranges and power settings for diagnostic sweeps</td><td>Default ranges are 600–1000, 1700–2700, 3300–4200 and 5150–5850 MHz, with 1 MHz bins, 1 sweep and the amplifier and antenna power off. Ranges must be whole MHz within 1–6000; bin width must be 2445 Hz–5 MHz.</td></tr></table>
 <p>Use <b>Discover receivers</b> and <b>Capture selected preset</b> in Configuration › RF receiver, or select <b>SDR sweep</b> in Investigate. CLI: <code>veilbreaker sdr info</code> and <code>veilbreaker sdr sweep --range LABEL:MIN:MAX --bin-width HZ --sweeps N</code>. View results in <a href="veilbreaker://result/Spectrum">Spectrum</a> and <a href="veilbreaker://result/SDR%20report">SDR report</a>.</p>
@@ -78,7 +78,7 @@ ARTICLES = (
 <li>Confirm that the operating system sees the device: <code>lsusb</code> on Linux, Device Manager on Windows.</li>
 <li>Linux: check USB permissions. Install the HackRF udev rule (53-hackrf.rules in the HackRF host software), reload the rules and replug the device.</li>
 <li>Windows: check the driver. The HackRF must be bound to a libusb-accessible driver such as WinUSB. Zadig can install WinUSB for a selected device.</li>
-<li>Clear <b>Receiver serial</b> in Configuration › HackRF if it names a different board.</li>
+<li>Clear <b>HackRF serial</b> in Configuration › Spectrum receivers if it names a different board.</li>
 <li>Run <code>hackrf_info</code> outside Veilbreaker to separate an app problem from a device problem.</li>
 </ol>
 <h3>What it means</h3>
@@ -94,7 +94,7 @@ ARTICLES = (
 <ul>
 <li>In Investigate, select <b>SDR sweep</b>, then in <a href="veilbreaker://configuration/Readiness">Configuration › Readiness</a> press <b>Check selected diagnostic prerequisites</b>. It checks for the tools without opening the device.</li>
 <li><b>Check readiness</b> (CLI <code>veilbreaker doctor</code>) also runs <code>hackrf_info</code> and reports "HackRF detected". On Windows it adds a USB driver note.</li>
-<li><a href="veilbreaker://configuration/HackRF">Configuration › HackRF</a>: Host tools folder and Receiver serial, then <b>Save connection settings</b>. The environment variable <code>VEILBREAKER_HACKRF_DIR</code> also sets the tools folder.</li>
+<li><a href="veilbreaker://configuration/Spectrum%20receivers">Configuration › Spectrum receivers</a>: Host tools folder and HackRF serial, then <b>Save connection settings</b>. The environment variable <code>VEILBREAKER_HACKRF_DIR</code> also sets the tools folder.</li>
 <li>Configuration › RF receiver › <b>Discover receivers</b>; CLI <code>veilbreaker sdr info</code>.</li>
 <li>Investigate › <a href="veilbreaker://result/Collection%20notes">Collection notes</a> shows the tool's error lines. Use <b>Retry after reconnect</b> after replugging.</li>
 </ul>
