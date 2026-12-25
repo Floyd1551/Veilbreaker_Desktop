@@ -14,6 +14,8 @@ Also: the readiness tracker's test count and critical path are brought up to dat
 
 Gate: 1,518 tests OK, 1 Windows-only skip.
 
+CI run 51840976842 for `958e586` passed on Windows and Linux. Installed silently on the owner's PC: artifact SHA-256 `f165871239a7389329801f2b203264ad4fdbf336377717cbe810d9b978d55a1e`, installer `63e8b5815e1b49d41a60d10d56837afd30d339e4e1b55706498a33de340d208e` (matches its `.sha256`), exit 0. Offline data (107 files) and the 8 owner files match, `history` is identical, `selftest` PASS, map catalog in place. Records: `%LOCALAPPDATA%\Temp\vb-install-958e586\`.
+
 Not available yet: OpenCellID exports for MCC 310 and 312–316 are not staged on the PC (only 311), so the release build with full cell data waits for them.
 
 ## 2026-12-25 — Claude: hardware breadth, generic receiver naming, licensing groundwork (branch `claude/sleepy-maxwell-cb546k`)
