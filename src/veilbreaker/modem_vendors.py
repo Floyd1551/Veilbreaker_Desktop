@@ -28,7 +28,8 @@ MATRIX_ROWS = [
 ]
 
 _PATTERNS = {
-    "quectel_lte": r"\b(?:ec2\d|eg2\d|ec9\d|eg9\d|em05)",
+    # The digit lookahead keeps the EC200/EG200 series (a separate AT manual) on the generic driver.
+    "quectel_lte": r"\b(?:ec2\d|eg2\d|ec9\d|eg9\d|em05)(?!\d)",
     "simcom": r"\bsim8[23]\d\d",
     "telit": r"\ble910c",
     "fibocom": r"\bfm350",
@@ -218,6 +219,14 @@ def register(drivers):
             if len(rows) < 2:
                 return
             ident, cell = rows
+            # <rat> per all three manuals: 2 2G, 3 3G, 4 4G, 5 unknown, 6 LTE Cat M1, 7 NB-IoT.
+            # Only 4, 6 and 7 use the LTE layout read below.
+            rat = ident[0] if ident else ""
+            if rat not in ("4", "6", "7"):
+                name = {"2": "2G", "3": "3G", "5": "unknown"}.get(rat, f"unrecognised ({rat or 'missing'})")
+                m["ublox_note"] = (f"u-blox UCGED reports radio access technology {name}; Veilbreaker reads only the "
+                                   "LTE layout (4G, LTE Cat M1, NB-IoT). Values remain unknown.")
+                return
             if "sara-r4" in model:
                 if len(ident) < 3 or len(cell) < 9:
                     return

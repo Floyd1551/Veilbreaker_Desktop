@@ -126,6 +126,33 @@ class VendorDriverTests(unittest.TestCase):
         self.assertNotIn('lte_rsrp', m)
         self.assertIn('mode 0', m['ublox_note'])
 
+    def test_quectel_ec200_series_is_not_matched_to_the_ec2x_manual(self):
+        # EC200A/U/T/N have their own AT manual; the EC2x QENG layout is not cited for them.
+        for model in ('Quectel EC200U-CN', 'Quectel EC200A-AU', 'Quectel EC200T-EU', 'Quectel EG200N'):
+            with self.subTest(model=model):
+                self.assertNotEqual(core.detect_modem_driver(model).driver_id, 'quectel_lte')
+        for model in ('Quectel EC20', 'Quectel EC21-A', 'Quectel EC25-AF', 'Quectel EG25-G', 'Quectel EG95-NA', 'Quectel EM05-G'):
+            with self.subTest(model=model):
+                self.assertEqual(core.detect_modem_driver(model).driver_id, 'quectel_lte')
+
+    def test_ublox_non_lte_rat_is_reported_not_read_as_lte(self):
+        # UCGED <rat> (all three manuals): 2 2G, 3 3G, 4 4G, 5 unknown, 6 LTE Cat M1, 7 NB-IoT.
+        # Only 4, 6 and 7 use the LTE line-3 layout.
+        for fixture, model, ident in (('ublox_r5', 'u-blox LARA-R6401', '{rat},0,001,01'),
+                                      ('ublox_r4', 'u-blox SARA-R410M-02B', '{rat},310,410')):
+            for rat, word in (('2', '2G'), ('3', '3G'), ('5', 'unknown')):
+                with self.subTest(model=model, rat=rat):
+                    r = responses(fixture, model)
+                    first = ident.format(rat='6')
+                    r['AT+UCGED?'] = r['AT+UCGED?'].replace('\n' + first, '\n' + ident.format(rat=rat))
+                    m = core.detect_modem_driver(model).parse(r)
+                    for key in ('lte_rsrp', 'lte_rsrq', 'lte_sinr', 'lte_earfcn', 'mcc'):
+                        self.assertNotIn(key, m)
+                    self.assertIn(word, m['ublox_note'])
+        r = responses('ublox_r4', 'u-blox SARA-R410M-02B')
+        r['AT+UCGED?'] = r['AT+UCGED?'].replace('\n6,310,410', '\n7,310,410')
+        self.assertEqual(core.detect_modem_driver('u-blox SARA-R410M-02B').parse(r)['lte_rsrp'], -86.0)
+
     def test_unparseable_lines_add_no_vendor_values(self):
         for fixture, model, command in (('quectel_lte', 'Quectel EG25-G', 'AT+QENG="servingcell"'),
                                         ('simcom', 'SIMCOM SIM8262A', 'AT+CPSI?'), ('telit', 'Telit LE910C1-NF', 'AT#RFSTS'),

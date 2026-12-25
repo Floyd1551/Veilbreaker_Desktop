@@ -1538,7 +1538,10 @@ class AppConfig:
             from .receivers import normalise_receiver
             s.receiver, note = normalise_receiver(sdr_raw.get("receiver", "hackrf"))
             if note:
-                s.receiver_note = note  # not a dataclass field, so never saved
+                # Neither is a dataclass field. The unknown value is written back unchanged
+                # (it may come from a newer build) until the operator chooses a receiver.
+                s.receiver_note = note
+                s.receiver_unknown = str(sdr_raw.get("receiver"))
             ranges = []
             for item in sdr_raw.get("ranges", []) or []:
                 if isinstance(item, Mapping):
@@ -1552,7 +1555,11 @@ class AppConfig:
         return c
 
     def to_dict(self) -> Dict[str, Any]:
-        return asdict(self)
+        data = asdict(self)
+        unknown = getattr(self.sdr, "receiver_unknown", None)
+        if unknown and self.sdr.receiver == "hackrf":
+            data["sdr"]["receiver"] = unknown
+        return data
 
 
 def default_config_path() -> Path:

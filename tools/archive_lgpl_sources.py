@@ -6,13 +6,19 @@ repository: the archives are large and are not source for Veilbreaker itself.
 
     python tools/archive_lgpl_sources.py <folder outside the repository> --geos 3.13.1
 
-Qt and Qt for Python versions default to the installed PySide6; libiconv defaults to the
-version whose licence text is recorded in tools/third_party/native/manifest.json.
+Qt defaults to the Qt version the installed PySide6 runs (qVersion), and Qt for Python to the
+installed PySide6; they differ after a PySide-only patch release such as 6.8.0.2. libiconv
+defaults to the version whose licence text is recorded in tools/third_party/native/manifest.json.
+
+Qt and Qt for Python archives are checked against the SHA-256 that download.qt.io publishes
+beside each file; a mismatch stops the run. GEOS publishes no checksum and GNU signs libiconv
+with GPG (.sig), so the manifest records that those were not checked.
 """
 import argparse
 import hashlib
 import importlib.metadata as md
 import json
+import re
 import shutil
 import sys
 import urllib.request
@@ -23,18 +29,28 @@ LIBICONV_DEFAULT = '1.18'
 
 
 def sources(versions):
-    """(component, version, URL) for every LGPL source archive."""
+    """(component, version, URL, checksum URL or None, note) for every LGPL source archive."""
     rows = []
     qt = versions.get('Qt')
+    pyside = versions.get('PySide6') or qt
+    if pyside:
+        # The source folder is named for the PySide release; the archive inside keeps the
+        # base Qt version (PySide6-6.8.0.2-src/pyside-setup-everywhere-src-6.8.0.tar.xz).
+        base = '.'.join(pyside.split('.')[:3])
+        url = (f'https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-{pyside}-src/'
+               f'pyside-setup-everywhere-src-{base}.tar.xz')
+        rows.append(('Qt for Python (PySide6, Shiboken)', pyside, url, url + '.sha256', None))
     if qt:
         series = '.'.join(qt.split('.')[:2])
-        rows.append(('Qt for Python (PySide6, Shiboken)', qt,
-                     f'https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-{qt}-src/pyside-setup-everywhere-src-{qt}.tar.xz'))
-        rows.append(('Qt', qt, f'https://download.qt.io/official_releases/qt/{series}/{qt}/single/qt-everywhere-src-{qt}.tar.xz'))
+        url = f'https://download.qt.io/official_releases/qt/{series}/{qt}/single/qt-everywhere-src-{qt}.tar.xz'
+        rows.append(('Qt', qt, url, url + '.sha256', None))
     if versions.get('GEOS'):
-        rows.append(('GEOS', versions['GEOS'], f"https://download.osgeo.org/geos/geos-{versions['GEOS']}.tar.bz2"))
+        rows.append(('GEOS', versions['GEOS'], f"https://download.osgeo.org/geos/geos-{versions['GEOS']}.tar.bz2", None,
+                     'download.osgeo.org publishes no checksum for this archive; not checked.'))
     if versions.get('libiconv'):
-        rows.append(('libiconv', versions['libiconv'], f"https://ftp.gnu.org/pub/gnu/libiconv/libiconv-{versions['libiconv']}.tar.gz"))
+        url = f"https://ftp.gnu.org/pub/gnu/libiconv/libiconv-{versions['libiconv']}.tar.gz"
+        rows.append(('libiconv', versions['libiconv'], url, None,
+                     f'GNU publishes a GPG signature ({url}.sig), not a checksum; not checked here.'))
     return rows
 
 
@@ -57,10 +73,17 @@ def archive(folder, fetch=_download, versions=None):
         raise ValueError(f'Choose a folder outside the repository ({ROOT}); the archives are not Veilbreaker source.')
     folder.mkdir(parents=True, exist_ok=True)
     entries = []
-    for component, version, url in sources(versions or {}):
+    for component, version, url, checksum_url, note in sources(versions or {}):
         name = url.rsplit('/', 1)[-1]
         fetch(url, folder / name)
-        entries.append({'component': component, 'version': version, 'url': url, 'file': name, 'sha256': _sha256(folder / name)})
+        digest = _sha256(folder / name)
+        if checksum_url:
+            fetch(checksum_url, folder / (name + '.sha256'))
+            found = re.search(r'\b[0-9a-fA-F]{64}\b', (folder / (name + '.sha256')).read_text(encoding='utf-8', errors='replace'))
+            if not found or found.group(0).lower() != digest:
+                raise ValueError(f'{name} does not match the SHA-256 published at {checksum_url}; the download is not usable.')
+        entries.append({'component': component, 'version': version, 'url': url, 'file': name, 'sha256': digest,
+                        'checked_against': checksum_url, 'check_note': note})
     manifest = {'purpose': 'LGPL corresponding source for the written offer in THIRD-PARTY-NOTICES.txt', 'archives': entries}
     (folder / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
     return manifest
@@ -69,12 +92,18 @@ def archive(folder, fetch=_download, versions=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('folder')
-    parser.add_argument('--qt', default=None, help='Qt / PySide6 version (default: installed PySide6)')
+    parser.add_argument('--qt', default=None, help='Qt version (default: the Qt the installed PySide6 runs)')
+    parser.add_argument('--pyside', default=None, help='Qt for Python version (default: installed PySide6)')
     parser.add_argument('--geos', required=True, help='GEOS version bundled by the release wheels')
     parser.add_argument('--libiconv', default=LIBICONV_DEFAULT)
     args = parser.parse_args(argv)
-    qt = args.qt or md.version('PySide6')
-    manifest = archive(Path(args.folder), versions={'Qt': qt, 'GEOS': args.geos, 'libiconv': args.libiconv})
+    if args.qt:
+        qt = args.qt
+    else:
+        from PySide6.QtCore import qVersion
+        qt = qVersion()
+    versions = {'Qt': qt, 'PySide6': args.pyside or md.version('PySide6'), 'GEOS': args.geos, 'libiconv': args.libiconv}
+    manifest = archive(Path(args.folder), versions=versions)
     for entry in manifest['archives']:
         print(f"{entry['file']}  {entry['sha256']}")
     return 0

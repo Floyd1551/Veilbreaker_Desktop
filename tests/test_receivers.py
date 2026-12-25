@@ -55,6 +55,37 @@ class ReceiverTests(unittest.TestCase):
         self.assertEqual(config.sdr.receiver, 'hackrf')
         self.assertIn("'foo'", config.sdr.receiver_note)
 
+    def test_unknown_receiver_value_survives_a_save(self):
+        config = core.AppConfig.from_dict({'sdr': {'receiver': 'foo'}})
+        self.assertEqual(config.to_dict()['sdr']['receiver'], 'foo')
+        self.assertEqual(core.AppConfig.from_dict(config.to_dict()).sdr.receiver, 'hackrf')
+
+    def test_settings_keep_unknown_receiver_until_one_is_chosen(self):
+        from veilbreaker.settings_form import apply_hardware_settings
+        import tempfile
+        from PySide6.QtWidgets import QApplication
+        from veilbreaker.gui import MainWindow
+        QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as folder:
+            config = core.AppConfig.from_dict({'data_dir': folder, 'sdr': {'receiver': 'foo'}})
+            window = MainWindow(config)
+            try:
+                combo = window.hardware_settings.fields['sdr.receiver']
+                self.assertIn("'foo'", combo.currentText())
+                self.assertIn('HackRF', combo.currentText())
+                values = window.hardware_settings.values()
+            finally:
+                window.close()
+        self.assertEqual(values['sdr.receiver'], 'foo')
+        kept = apply_hardware_settings(config.to_dict(), values)
+        self.assertEqual((kept.sdr.receiver, kept.to_dict()['sdr']['receiver']), ('hackrf', 'foo'))
+        for choice in ('hackrf', 'rtl_power'):
+            with self.subTest(choice=choice):
+                chosen = apply_hardware_settings(config.to_dict(), dict(values, **{'sdr.receiver': choice}))
+                self.assertEqual((chosen.sdr.receiver, chosen.to_dict()['sdr']['receiver']), (choice, choice))
+        with self.assertRaises(ValueError):
+            apply_hardware_settings(config.to_dict(), dict(values, **{'sdr.receiver': 'bar'}))
+
     def test_numeric_text_settings_load_as_text(self):
         config = core.AppConfig.from_dict({'sdr': {'receiver': 'rtl_power', 'device': 1, 'serial': 1234, 'tools_dir': ''}})
         self.assertEqual((config.sdr.device, config.sdr.serial, config.sdr.tools_dir), ('1', '1234', None))
