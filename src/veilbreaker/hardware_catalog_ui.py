@@ -1,10 +1,13 @@
 """Configuration › Hardware catalog: what Veilbreaker reads today and what is queued."""
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QHeaderView, QLabel, QTableWidget, QTableWidgetItem,
                                QVBoxLayout, QWidget)
 
+from html import escape
+
 from .hardware_catalog import CATEGORIES, STATUSES, catalog_rows
 
-COLUMNS = ('Family', 'Category', 'Status', 'Interface', 'Note')
+COLUMNS = ('Family', 'Category', 'Status', 'Interface')
 
 
 class HardwareCatalogPanel(QWidget):
@@ -36,27 +39,48 @@ class HardwareCatalogPanel(QWidget):
         self.table = QTableWidget(0, len(COLUMNS))
         self.table.setHorizontalHeaderLabels(COLUMNS)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.table.setWordWrap(True)
+        self.table.setWordWrap(False)
+        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self.table.verticalHeader().setVisible(False)
         header = self.table.horizontalHeader()
-        for column in range(len(COLUMNS) - 1):
-            header.setSectionResizeMode(column, QHeaderView.ResizeMode.Interactive)
-        header.setStretchLastSection(True)
-        self.table.setColumnWidth(0, 260)
-        self.table.setColumnWidth(1, 150)
-        self.table.setColumnWidth(2, 110)
-        self.table.setColumnWidth(3, 200)
+        header.setStretchLastSection(False)
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        for column in (1, 2):
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(3, QHeaderView.ResizeMode.Interactive)
+        self.table.setColumnWidth(3, 220)
+        self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.table.setTextElideMode(Qt.TextElideMode.ElideRight)
         self.table.setAccessibleName('Hardware catalog')
+        self.table.setMinimumHeight(160)
+        self.table.itemSelectionChanged.connect(self.show_detail)
         layout.addWidget(self.table, 1)
+        self.detail = QLabel('')
+        self.detail.setWordWrap(True)
+        self.detail.setAccessibleName('Selected hardware family')
+        layout.addWidget(self.detail)
         self.show_rows()
 
     def show_rows(self, _category=None):
-        rows = catalog_rows(self.category.currentText())
-        self.table.setRowCount(len(rows))
-        for index, entry in enumerate(rows):
-            for column, value in enumerate((entry.family, entry.category, entry.status, entry.interface, entry.note)):
+        self.rows = catalog_rows(self.category.currentText())
+        self.table.setRowCount(len(self.rows))
+        for index, entry in enumerate(self.rows):
+            for column, value in enumerate((entry.family, entry.category, entry.status, entry.interface)):
                 item = QTableWidgetItem(value)
-                item.setToolTip(value)
+                item.setToolTip(f'{entry.family}: {entry.note}')
                 self.table.setItem(index, column, item)
-        self.table.resizeRowsToContents()
+        rows = self.rows
+        if rows:
+            self.table.selectRow(0)
+        self.show_detail()
         tally = {status: sum(1 for e in rows if e.status == status) for status in STATUSES}
         self.counts.setText(' · '.join(f'{status}: {count}' for status, count in tally.items()))
+
+    def show_detail(self):
+        selected = self.table.selectionModel().selectedRows() if self.table.selectionModel() else []
+        if not selected or selected[0].row() >= len(self.rows):
+            self.detail.setText('Select a family to see what it needs.')
+            return
+        entry = self.rows[selected[0].row()]
+        self.detail.setText(f'<b>{escape(entry.family)}</b> · {escape(entry.status)} · {escape(entry.interface)}<br>{escape(entry.note)}')
