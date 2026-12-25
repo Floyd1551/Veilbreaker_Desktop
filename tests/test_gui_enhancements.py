@@ -111,7 +111,7 @@ class WorkspaceTests(unittest.TestCase):
         self.window.show_readiness_badges({'selected': ['sdr'], 'rows': [
             {'item': 'hackrf_info', 'state': 'Available'},
             {'item': 'hackrf_sweep', 'state': 'Missing'},
-            {'item': 'HackRF connection', 'state': 'Untested'},
+            {'item': 'Receiver connection', 'state': 'Untested'},
         ]})
         self.assertEqual(self.window.collector_badges['sdr'].text(), 'Prerequisite missing')
         self.assertEqual(self.window.collector_badges['cellular'].text(), 'Not checked')
@@ -150,7 +150,7 @@ class WorkspaceTests(unittest.TestCase):
     def test_configuration_sections_and_readiness_navigation(self):
         tabs = self.window.configuration_tabs
         names = [tabs.tabText(i) for i in range(tabs.count())]
-        self.assertEqual(names, ['Network', 'Cellular', 'Starlink', 'HackRF', 'Instruments', 'RF receiver', 'Wireless survey', 'Readiness', 'Offline data'])
+        self.assertEqual(names, ['Network', 'Cellular', 'Starlink', 'Spectrum receivers', 'Instruments', 'RF receiver', 'Wireless survey', 'Readiness', 'Offline data'])
         self.assertTrue(tabs.widget(0).isAncestorOf(self.window.network_fields['public_ping_target']))
         self.assertTrue(tabs.widget(names.index('RF receiver')).isAncestorOf(self.window.rf_preset))
         self.assertTrue(tabs.widget(names.index('Readiness')).isAncestorOf(self.window.readiness_table))

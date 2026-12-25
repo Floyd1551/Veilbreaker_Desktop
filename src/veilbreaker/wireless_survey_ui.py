@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog
 
 from .wireless_profiles import DURATIONS, PROFILES
 
-BAND_EMPTY = 'No band survey in this run. Select Band survey in the run options; it needs a HackRF.'
+BAND_EMPTY = 'No band survey in this run. Select Band survey in the run options; it needs a spectrum receiver.'
 LAND_MOBILE = ('Band-level numbers only. Activity on individual channels in these bands is not shown: they carry '
                'police, fire and other public-safety radio.')
 NO_REFERENCE = 'Import a NOAA transmitter list in Configuration › Offline data to list candidate transmitters.'
@@ -386,7 +386,7 @@ class WirelessSurveySettings(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         layout = QVBoxLayout(self)
-        layout.addWidget(_label('Band survey: receive-only HackRF sweeps of the profiles ticked below. Nearby Bluetooth: '
+        layout.addWidget(_label('Band survey: receive-only spectrum receiver sweeps of the profiles ticked below. Nearby Bluetooth: '
                                 'passive listening only. Both run when selected under Run diagnostic or in a survey step.', True))
         grid = QGridLayout()
         self.checks = {}

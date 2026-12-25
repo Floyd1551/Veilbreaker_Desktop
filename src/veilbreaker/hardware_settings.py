@@ -16,6 +16,8 @@ BACKEND_EXPLANATIONS = {
 }
 
 
+from .receivers import RECEIVER_TYPES
+
 class HardwareSettings:
     def __init__(self, tabs, config):
         self.fields = {}
@@ -31,10 +33,16 @@ class HardwareSettings:
                 ("starlink.port", "Management port", "port", None),
                 ("starlink.backend", "Collection backend", "choice", [("Automatic", "auto"), ("External grpcurl", "grpcurl"), ("Python integration", "python")]),
             ], "Frozen packages use separately installed grpcurl. Location collection stays at its existing setting in Advanced JSON."),
-            ("HackRF", "Choose the receiver and local host tools used for receive-only SDR acquisition.", [
+            ("Spectrum receivers", "Choose the receiver type and the local host tools used for receive-only spectrum sweeps. "
+             "HackRF uses hackrf_sweep; SoapySDR (Ettus USRP B200/B210, LimeSDR, bladeRF, Airspy, SDRplay) uses soapy_power; "
+             "RTL-SDR dongles use rtl_power.", [
+                ("sdr.receiver", "Receiver", "choice", [(title, key) for key, title in RECEIVER_TYPES.items()]),
                 ("sdr.tools_dir", "Host tools folder", "text", "Blank: discover installed tools"),
-                ("sdr.serial", "Receiver serial", "text", "Blank: use the available receiver"),
-            ], "Receive presets, gains and sweep controls are in Configuration. Diagnostic sweep ranges and power settings remain in Advanced JSON. Saving does not change them."),
+                ("sdr.serial", "HackRF serial", "text", "Blank: use the available HackRF"),
+                ("sdr.device", "Device", "text", "SoapySDR device string (driver=uhd) or RTL-SDR index; blank: first device"),
+            ], "Receive presets, gains and sweep controls are in Configuration › RF receiver. A radio in use by other software "
+               "(for example a private network) cannot sweep; stop that software first. Diagnostic sweep ranges and power settings "
+               "remain in Advanced JSON. Saving does not change them."),
         ]
         for title, introduction, fields, hint in specs:
             panel = QWidget()

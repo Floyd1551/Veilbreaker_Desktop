@@ -3614,6 +3614,8 @@ def _make_receiver(config: "SDRConfig", artifact_dir: Path) -> "HackRFCollector"
 
 
 class HackRFCollector:
+    tool_names = ("hackrf_info", "hackrf_sweep")
+    receiver_title = "HackRF"
     """HackRF Pro integration using official HackRF host tools.
 
     Veilbreaker intentionally uses only receive/discovery operations here.
@@ -4656,7 +4658,7 @@ class ProfessionalVeilbreakerEngine(VeilbreakerLogicEngine):
         if cases:
             out.append(f"Closest confirmed historical case match: {cases[0]['similarity']:.0%} similarity.")
         if m.get("sdr_present"):
-            out.append("HackRF receive-only spectrum evidence is included; sweep power values are treated comparatively, not as calibrated absolute field-strength measurements.")
+            out.append("Receive-only spectrum evidence is included; sweep power values are treated comparatively, not as calibrated absolute field-strength measurements.")
         if str(m.get("satellite_provider") or "").lower() == "starlink":
             backend = m.get("starlink_backend") or "management probe"
             state = m.get("starlink_state") or "unknown"
@@ -5141,13 +5143,14 @@ def doctor(config: AppConfig) -> Tuple[int, str]:
     else:
         ck("Native network collector", False, f"{platform.system()} is not a primary supported platform")
     ck("iperf3 (optional throughput)", command_exists("iperf3"), shutil.which("iperf3") or "not found")
-    hackrf = _make_receiver(config.sdr, config.artifacts_dir / "doctor")
-    ck("hackrf_info (optional SDR)", bool(hackrf.tool_path("hackrf_info")), hackrf.tool_path("hackrf_info") or "not found")
-    ck("hackrf_sweep (optional SDR)", bool(hackrf.tool_path("hackrf_sweep")), hackrf.tool_path("hackrf_sweep") or "not found")
+    receiver = _make_receiver(config.sdr, config.artifacts_dir / "doctor")
+    for tool in dict.fromkeys(receiver.tool_names):
+        ck(f"{tool} (optional SDR)", bool(receiver.tool_path(tool)), receiver.tool_path(tool) or "not found")
 
-    if hackrf.tool_path("hackrf_info"):
-        info, notes = hackrf.info()
-        ck("HackRF detected", bool(info.get("sdr_present")), info.get("sdr_serial") or "; ".join(notes) or "no device")
+    if receiver.tool_path(receiver.tool_names[0]):
+        info, notes = receiver.info()
+        detail = info.get("sdr_serial") or "; ".join(info.get("sdr_devices") or []) or "; ".join(notes) or "no device"
+        ck(f"{receiver.receiver_title} detected", bool(info.get("sdr_present")), detail)
 
     ck("pyserial (optional/recommended modem I/O)", _pyserial_available(), "installed" if _pyserial_available() else ("not installed; Linux POSIX fallback available" if system == "linux" else "install with: py -m pip install pyserial"))
     if system == "linux":

@@ -1,8 +1,8 @@
-"""Band survey: receive-only HackRF sweeps of the selected band profiles.
+"""Band survey: receive-only spectrum receiver sweeps of the selected band profiles.
 
-Each profile range is swept with ``hackrf_sweep`` through the existing
-``HackRFCollector.sweep_range`` (receive only: amplifier and antenna power come
-from the operator's receiver settings, off by default). The saved CSVs are the
+Each profile range is swept with the selected receiver's tool (``hackrf_sweep``,
+``soapy_power`` or ``rtl_power``) through ``sweep_range`` (receive only: HackRF
+amplifier and antenna power come from the operator's settings, off by default). The saved CSVs are the
 evidence; the summary here is calculated from them.
 
 These sweeps are kept apart from the diagnostic SDR sweep: they never reach
@@ -28,10 +28,11 @@ RATE_FILE = 'wireless-sweep-rates.json'
 # and at most 1,000 sweeps (busy % to 0.1%; keeps the parsed capture small).
 MAX_CALL_S = 35.0
 MAX_SWEEPS_PER_CALL = 1000
-NO_HACKRF = 'Band survey not run: no HackRF detected. Connect one and check Configuration › RF receiver.'
-NO_TOOLS = ('Band survey not run: the HackRF host tools (hackrf_info, hackrf_sweep) were not found. '
-            'Set their folder in Configuration › RF receiver.')
-LEVEL_UNIT = 'relative dB (uncalibrated HackRF)'
+NO_RECEIVER = ('Band survey not run: no spectrum receiver detected. Connect one and check '
+               'Configuration › Spectrum receivers.')
+NO_TOOLS = ('Band survey not run: the {title} host tools ({tools}) were not found. '
+            'Set their folder in Configuration › Spectrum receivers.')
+LEVEL_UNIT = 'relative dB (uncalibrated receiver)'
 ZIGBEE_NOTE_PCT = 25.0
 
 
@@ -170,10 +171,15 @@ class BandSurveyCollector:
         return notes
 
     def collect(self):
-        info, info_notes = self.factory(self.sdr_config, self.artifact_dir).info()
+        receiver = self.factory(self.sdr_config, self.artifact_dir)
+        info, info_notes = receiver.info()
         if not info.get('sdr_present'):
-            missing = any('not installed' in str(note) for note in info_notes)
-            return {}, [NO_TOOLS if missing else NO_HACKRF]
+            if any('not installed' in str(note) for note in info_notes):
+                from .core import HackRFCollector
+                title = getattr(receiver, 'receiver_title', HackRFCollector.receiver_title)
+                tools = ', '.join(dict.fromkeys(getattr(receiver, 'tool_names', HackRFCollector.tool_names)))
+                return {}, [NO_TOOLS.format(title=title, tools=tools)]
+            return {}, [NO_RECEIVER]
         keys = [key for key in PROFILES if key in self.wireless.profiles] or list(PROFILES)
         duration = self.wireless.duration if self.wireless.duration in DURATIONS else 'standard'
         budgets = budget_seconds(keys, duration)

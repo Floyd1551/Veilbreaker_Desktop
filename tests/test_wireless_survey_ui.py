@@ -41,7 +41,7 @@ def survey_result(csv_path, reference=True, position=True):
              'candidates': [{'call_sign': 'KEC61', 'site': 'Huntsville', 'distance_km': 18.3, 'bearing_deg': 90, 'power_w': 1000.0}]
              if r['busy_pct'] and reference and position else []} for r in noaa_rows()]
     return {'schema': 1, 'duration': 'standard', 'threshold_db': 10.0, 'floor_percentile': 20,
-            'level_unit': 'relative dB (uncalibrated HackRF)', 'noaa_reference': reference, 'position_known': position,
+            'level_unit': 'relative dB (uncalibrated receiver)', 'noaa_reference': reference, 'position_known': position,
             'notes': ['Survey length: Standard (about 120 s with every profile selected); actual time is recorded per range.'],
             'profiles': [
                 {'key': 'noaa', 'title': PROFILES['noaa'].title, 'status': 'complete', 'error': None, 'band_level_only': False,
@@ -85,7 +85,7 @@ class BandActivityPanelTests(unittest.TestCase):
     def test_empty(self):
         self.panel.show_survey(None, None)
         self.assertEqual(self.panel.headline.text(),
-                         'No band survey in this run. Select Band survey in the run options; it needs a HackRF.')
+                         'No band survey in this run. Select Band survey in the run options; it needs a spectrum receiver.')
         self.assertEqual(self.panel.profile.count(), 0)
 
     def test_lists_profiles_and_noaa(self):

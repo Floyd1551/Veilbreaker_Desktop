@@ -11,12 +11,16 @@ PRESETS = {"2.4 GHz (2400–2500 MHz)": ("wifi24", 2400, 2500),
 BIN_WIDTHS = (100_000, 250_000, 500_000, 1_000_000)
 
 
-def apply_preset(config, preset, sweeps=3, bin_width_hz=1_000_000, lna_gain_db=16, vga_gain_db=20):
+def apply_preset(config, preset, sweeps=3, bin_width_hz=1_000_000, lna_gain_db=16, vga_gain_db=20, gain_db=None):
     from .core import SDRRange
     if preset not in PRESETS or type(sweeps) is not int or not 1 <= sweeps <= 20:
         raise ValueError("Choose a known preset and 1–20 sweeps")
     if bin_width_hz not in BIN_WIDTHS or lna_gain_db not in range(0, 41, 8) or vga_gain_db not in range(0, 63, 2):
         raise ValueError("Invalid preset bin width or receiver gain")
+    if gain_db is not None:
+        if type(gain_db) is not int or not 0 <= gain_db <= 76:
+            raise ValueError("Receiver gain must be 0–76 dB")
+        config.sdr.gain_db = gain_db
     config.sdr.ranges = [SDRRange(*PRESETS[preset])]
     config.sdr.sweeps, config.sdr.bin_width_hz = sweeps, bin_width_hz
     config.sdr.lna_gain_db, config.sdr.vga_gain_db = lna_gain_db, vga_gain_db

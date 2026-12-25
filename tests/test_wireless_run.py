@@ -135,7 +135,7 @@ class WirelessReadinessTests(unittest.TestCase):
 
     def test_band_survey_rows(self):
         rows = self.rows({'band_survey': True}, 'Linux')
-        for item in ('hackrf_info', 'hackrf_sweep', 'Band profiles', 'HackRF connection'):
+        for item in ('hackrf_info', 'hackrf_sweep', 'Band profiles', 'Receiver connection'):
             self.assertIn(item, rows)
         self.assertIn('NOAA Weather Radio', rows['Band profiles']['detail'])
 

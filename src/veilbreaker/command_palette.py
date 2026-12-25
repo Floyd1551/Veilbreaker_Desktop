@@ -5,15 +5,16 @@ from PySide6.QtWidgets import QDialog, QLineEdit, QListWidget, QListWidgetItem, 
 from .tool_registry import search_registry
 
 # Connection sections keep their "… connection settings" titles in search results.
-CONNECTION_SECTIONS = ('Network', 'Cellular', 'Starlink', 'HackRF')
+CONNECTION_SECTIONS = ('Network', 'Cellular', 'Starlink', 'Spectrum receivers')
 
 
 CONFIGURATION_KEYWORDS = {
     'Network': 'targets iperf iperf3 throughput server ping dns',
     'Cellular': 'serial modem port baud adapter',
     'Starlink': 'dish endpoint satellite grpcurl',
-    'HackRF': 'hackrf sdr device serial executable sweep path',
-    'RF receiver': 'hackrf sdr discover sweep preset capture gain bin width',
+    'Spectrum receivers': ('hackrf sdr device serial executable sweep path receiver soapy soapysdr soapy_power uhd usrp '
+                           'b200 b210 ettus limesdr bladerf airspy sdrplay rtl-sdr rtl_sdr rtl_power rtl_test spectrum'),
+    'RF receiver': 'hackrf sdr discover receivers sweep preset capture gain bin width',
     'Readiness': 'diagnostic prerequisites doctor serial ports drivers self-test',
     'Offline data': 'regional terrain structure tower packs',
 }

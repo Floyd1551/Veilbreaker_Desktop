@@ -41,7 +41,7 @@ ARTICLES = (
 <tr><td><a href="veilbreaker://configuration/HackRF">Configuration › HackRF</a></td><td>Host tools folder; Receiver serial</td><td>Leave the folder blank to discover installed tools. Leave the serial blank to use the available receiver.</td></tr>
 <tr><td><a href="veilbreaker://configuration/RF%20receiver">Configuration › RF receiver</a></td><td>Receive band; Sweep count; Requested bin width; LNA gain; VGA gain</td><td>2.4 GHz (2400–2500 MHz), Sub-1 GHz (600–1000 MHz) or 5 GHz (5150–5850 MHz). 1–20 sweeps (default 3). 100, 250, 500 or 1000 kHz bins (default 1000). LNA 0–40 dB in 8 dB steps (default 16). VGA 0–62 dB in 2 dB steps (default 20). The RF amplifier and antenna power stay off.</td></tr>
 <tr><td>Settings › Advanced configuration (JSON)</td><td>Ranges and power settings for diagnostic sweeps</td><td>Default ranges are 600–1000, 1700–2700, 3300–4200 and 5150–5850 MHz, with 1 MHz bins, 1 sweep and the amplifier and antenna power off. Ranges must be whole MHz within 1–6000; bin width must be 2445 Hz–5 MHz.</td></tr></table>
-<p>Use <b>Discover HackRF</b> and <b>Capture selected preset</b> in Configuration › RF receiver, or select <b>SDR sweep</b> in Investigate. CLI: <code>veilbreaker sdr info</code> and <code>veilbreaker sdr sweep --range LABEL:MIN:MAX --bin-width HZ --sweeps N</code>. View results in <a href="veilbreaker://result/Spectrum">Spectrum</a> and <a href="veilbreaker://result/SDR%20report">SDR report</a>.</p>
+<p>Use <b>Discover receivers</b> and <b>Capture selected preset</b> in Configuration › RF receiver, or select <b>SDR sweep</b> in Investigate. CLI: <code>veilbreaker sdr info</code> and <code>veilbreaker sdr sweep --range LABEL:MIN:MAX --bin-width HZ --sweeps N</code>. View results in <a href="veilbreaker://result/Spectrum">Spectrum</a> and <a href="veilbreaker://result/SDR%20report">SDR report</a>.</p>
 <p><b>Limitations:</b> HackRF levels in Veilbreaker are relative dB, not calibrated dBm. A sweep cannot identify a protocol or transmitter, and it does not prove interference. Physical qualification so far covers bounded 2400–2500 MHz captures on one device. Some host-tool versions report board or firmware names as unknown; Veilbreaker records this as a note.</p>
 <p><b>Sources:</b> <a href="https://hackrf.readthedocs.io/en/latest/hackrf_one.html">Great Scott Gadgets, HackRF One documentation</a>; <a href="https://hackrf.readthedocs.io/en/latest/faq.html">Great Scott Gadgets, HackRF FAQ (maximum RX input)</a>; <a href="https://github.com/greatscottgadgets/hackrf">HackRF host software (hackrf_info, hackrf_sweep)</a>.</p>''',
             related_tools=('receiver_sensitivity', 'noise', 'power_dbm'),
@@ -69,7 +69,7 @@ ARTICLES = (
     Article('troubleshooting-sdr-not-found', 'Troubleshooting: SDR not found', GROUP, '2026-12-21', '''<h2>SDR not found</h2>
 <p><b>Reviewed 2026-12-21.</b> A guide for when Veilbreaker cannot find, open or sweep a HackRF.</p>
 <h3>Symptom</h3>
-<p><b>Discover HackRF</b> reports no board. Readiness shows <code>hackrf_info</code> or <code>hackrf_sweep</code> as Missing. Collection notes report "No HackRF boards found", a permissions error, a timeout, or a sweep that "Couldn't transfer any data".</p>
+<p><b>Discover receivers</b> reports no board. Readiness shows <code>hackrf_info</code> or <code>hackrf_sweep</code> as Missing. Collection notes report "No HackRF boards found", a permissions error, a timeout, or a sweep that "Couldn't transfer any data".</p>
 <h3>Checks</h3>
 <ol>
 <li>Check that the host tools are installed. Readiness must show <code>hackrf_info</code> and <code>hackrf_sweep</code> as Available.</li>
@@ -95,7 +95,7 @@ ARTICLES = (
 <li>In Investigate, select <b>SDR sweep</b>, then in <a href="veilbreaker://configuration/Readiness">Configuration › Readiness</a> press <b>Check selected diagnostic prerequisites</b>. It checks for the tools without opening the device.</li>
 <li><b>Check readiness</b> (CLI <code>veilbreaker doctor</code>) also runs <code>hackrf_info</code> and reports "HackRF detected". On Windows it adds a USB driver note.</li>
 <li><a href="veilbreaker://configuration/HackRF">Configuration › HackRF</a>: Host tools folder and Receiver serial, then <b>Save connection settings</b>. The environment variable <code>VEILBREAKER_HACKRF_DIR</code> also sets the tools folder.</li>
-<li>Configuration › RF receiver › <b>Discover HackRF</b>; CLI <code>veilbreaker sdr info</code>.</li>
+<li>Configuration › RF receiver › <b>Discover receivers</b>; CLI <code>veilbreaker sdr info</code>.</li>
 <li>Investigate › <a href="veilbreaker://result/Collection%20notes">Collection notes</a> shows the tool's error lines. Use <b>Retry after reconnect</b> after replugging.</li>
 </ul>
 <h3>Escalate</h3>
