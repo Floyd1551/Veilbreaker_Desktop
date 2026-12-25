@@ -3,6 +3,7 @@ import html
 import json
 import statistics
 from .android_capture import validate_capture, SIGNALS
+from .plmn import private_network_label
 
 LABELS = {'rsrp':'RSRP', 'rsrq':'RSRQ', 'rssi':'RSSI', 'rssnr':'LTE RSSNR (reported)',
           'ss_rsrp':'NR SS-RSRP', 'ss_rsrq':'NR SS-RSRQ', 'ss_sinr':'NR SS-SINR',
@@ -129,7 +130,8 @@ def report_html(report, fragment=False):
         ident = cell['identity']
         rows = [('Network / carrier',cell['carrier']), ('SIM provider',cell['sim_carrier']), ('Subscription',cell['subscription']),
                 ('Radio / band',cell['band'] if cell['band'] != MISSING else cell['radio']+' / '+MISSING),
-                ('MCC / MNC',str(ident.get('mcc') or MISSING)+' / '+str(ident.get('mnc') or MISSING)),
+                ('MCC / MNC',str(ident.get('mcc') or MISSING)+' / '+str(ident.get('mnc') or MISSING)
+                 +(' — '+private_network_label(ident.get('mcc'),ident.get('mnc')) if private_network_label(ident.get('mcc'),ident.get('mnc')) else '')),
                 ('Cell ID',ident.get('cell_id')), ('PCI',ident.get('pci')), ('TAC',ident.get('tac')),
                 ('EARFCN' if cell['radio']=='LTE' else 'NR-ARFCN',ident.get('earfcn' if cell['radio']=='LTE' else 'nrarfcn')),
                 ('Registered role',', '.join(cell['roles'])), ('Samples',len(cell['samples'])),

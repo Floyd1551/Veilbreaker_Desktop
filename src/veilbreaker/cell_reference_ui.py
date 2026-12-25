@@ -161,7 +161,7 @@ class CellReferenceDialog(JobDialog):
             if len(self.choices)>=200:break
         self.table.setRowCount(len(self.choices))
         for i,(run,row,c) in enumerate(self.choices):
-            values=[row['observation_id'],f"{row['radio']} / {row.get('carrier') or 'Not exposed'}",row['status'],f"{c['lat']}, {c['lon']}" if c else 'Unresolved',round(c['distance_m'],1) if c and c.get('distance_m') is not None else 'Unknown',round(c['bearing_deg'],1) if c and c.get('bearing_deg') is not None else 'Unknown',c.get('verification','Estimated') if c else 'No candidate']
+            values=[row['observation_id'],f"{row['radio']} / {row.get('carrier') or 'Not exposed'}",row['status']+(f" — {row['private_network']}" if row.get('private_network') else ''),f"{c['lat']}, {c['lon']}" if c else 'Unresolved',round(c['distance_m'],1) if c and c.get('distance_m') is not None else 'Unknown',round(c['bearing_deg'],1) if c and c.get('bearing_deg') is not None else 'Unknown',c.get('verification','Estimated') if c else 'No candidate']
             for j,value in enumerate(values):self.table.setItem(i,j,QTableWidgetItem(str(value)))
         self.select_candidate()
     def selected(self):
