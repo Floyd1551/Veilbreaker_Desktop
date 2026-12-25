@@ -31,6 +31,12 @@ class GuiTests(unittest.TestCase):
         self.app.processEvents()
         self.temp.cleanup()
 
+    def test_findings_show_readable_severity(self):
+        self.window.show_demo()
+        shown = {self.window.findings.item(r, 0).text() for r in range(self.window.findings.rowCount())}
+        self.assertTrue(shown)
+        self.assertTrue(shown <= {'Critical', 'Warning', 'Notice', 'Info'}, shown)
+
     def wait_job(self):
         deadline = time.monotonic() + 30
         while self.window.process is not None and time.monotonic() < deadline:

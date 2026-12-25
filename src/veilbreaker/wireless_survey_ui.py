@@ -154,7 +154,7 @@ class BandActivityPanel(QWidget):
         self.notes = _label('', True)
         layout.addWidget(self.notes)
         row = QHBoxLayout()
-        profile_label = QLabel('Profile')
+        self.profile_label = profile_label = QLabel('Profile')
         self.profile = QComboBox()
         self.profile.setAccessibleName('Band profile shown')
         profile_label.setBuddy(self.profile)
@@ -196,6 +196,8 @@ class BandActivityPanel(QWidget):
             suffix = '' if record.get('status') == 'complete' else ' (failed)'
             self.profile.addItem(f"{record.get('title', record.get('key'))}{suffix}", record.get('key'))
         self.profile.blockSignals(False)
+        for widget in (self.profile_label, self.profile):
+            widget.setVisible(self.profile.count() > 0)
         if not self.result:
             self.headline.setText(BAND_EMPTY)
             self.notes.setText('')

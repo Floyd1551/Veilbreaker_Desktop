@@ -28,6 +28,13 @@ class WiFiScanUiTests(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
+    def test_band_picker_hidden_without_a_scan(self):
+        panel = WiFiScanPanel()
+        panel.show_scan(None)
+        self.assertTrue(panel.band.isHidden())
+        panel.show_scan(scan_from('netsh-win11.txt'))
+        self.assertFalse(panel.band.isHidden())
+
     def test_panel_empty_state(self):
         panel = WiFiScanPanel()
         panel.show_scan(None)
