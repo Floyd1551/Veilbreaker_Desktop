@@ -93,4 +93,5 @@ def report_html(model):
             parts.append('<p>No intersecting packs were verified.</p>')
         for warning in integrity.get('warnings',[]):parts.append('<p>'+text(warning)+'</p>')
     parts.append('</body></html>')
-    return '\n'.join(parts)
+    from .legal import finish_html
+    return finish_html('\n'.join(parts))

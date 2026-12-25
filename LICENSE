@@ -1,0 +1,15 @@
+Veilbreaker Desktop
+Copyright © 2026 Jesse C. Floyd. All rights reserved.
+
+This software and its documentation are proprietary. No licence is granted to copy,
+modify, distribute, sublicense or sell them, in whole or in part, except under a written
+licence agreement with the copyright holder or as permitted by law.
+
+Third-party components included with Veilbreaker are licensed under their own terms.
+Those terms are listed in THIRD-PARTY-NOTICES.txt and the third-party-licenses folder
+of each release, and this notice does not limit them. In particular, the GNU LGPL
+components (Qt, Qt for Python, GEOS and libiconv) may be replaced, and their source
+code obtained, as THIRD-PARTY-NOTICES.txt describes.
+
+Cell reference data from OpenCellID (opencellid.org) is licensed CC BY-SA 4.0 and is
+distributed as a separate data file under that licence, not under this one.

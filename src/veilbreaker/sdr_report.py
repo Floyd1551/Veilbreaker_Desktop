@@ -188,4 +188,5 @@ def report_html(report, interactive=False, technical=True):
         parts.append('<h2>Run metadata</h2><pre>' + esc(json.dumps(report['metadata'], indent=2, ensure_ascii=False)) + '</pre>')
         parts.append('<h2>Reference sources</h2>' + ''.join('<p class="muted">' + esc(source) + '</p>' for source in sorted({b['source'] for b in report['band_plan']['bands']})))
     parts.append('</body></html>')
-    return ''.join(parts)
+    from .legal import finish_html
+    return finish_html(''.join(parts))

@@ -11,3 +11,4 @@ src/veilbreaker/assets/maps/** -text
 src/veilbreaker/assets/maps/qwebchannel.js whitespace=cr-at-eol
 
 src/veilbreaker/assets/maps/app.js whitespace=cr-at-eol
+installer/LICENSE-AGREEMENT.txt text eol=crlf

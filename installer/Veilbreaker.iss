@@ -5,7 +5,9 @@
 AppId={{E143EBCB-CF84-4D13-A183-1C91B9D3B76D}
 AppName=Veilbreaker
 AppVersion={#AppVersion}
-AppPublisher=Outpost Relay
+AppPublisher=Jesse C. Floyd
+AppCopyright=Copyright (C) 2026 Jesse C. Floyd. All rights reserved.
+LicenseFile=..\installer\LICENSE-AGREEMENT.txt
 DefaultDirName={localappdata}\Programs\Veilbreaker
 DefaultGroupName=Veilbreaker
 DisableProgramGroupPage=yes

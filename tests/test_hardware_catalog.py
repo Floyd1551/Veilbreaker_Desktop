@@ -43,6 +43,16 @@ class CatalogTests(unittest.TestCase):
         kraken = next(e for e in self.catalog.CATALOG if e.family == 'KrakenSDR')
         self.assertIn('not people', kraken.note)
 
+    def test_owner_routers_are_queued(self):
+        routers = {e.family: e for e in self.catalog.catalog_rows('Cellular routers')}
+        self.assertEqual(routers['Cradlepoint W1850'].status, 'Planned')
+        sierra = routers['Sierra Wireless AirLink RV50 / RV50X / RV55']
+        self.assertEqual(sierra.status, 'Planned')
+        self.assertIn('AV50', sierra.note)
+        for entry in routers.values():
+            with self.subTest(family=entry.family):
+                self.assertIn('read-only', entry.interface)
+
     def test_category_filter(self):
         rows = self.catalog.catalog_rows('Location')
         self.assertTrue(rows)

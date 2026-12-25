@@ -157,4 +157,5 @@ def report_html(report, fragment=False):
     if report['omitted']: parts.append('<p>Display limited to 32 cell identities; complete observations remain in raw evidence.</p>')
     if len(report['cells'])>8: parts.append('<p>Trend graphs limited to the first eight cell identities; tables cover all displayed cells.</p>')
     if not fragment: parts.append('</body></html>')
-    return ''.join(parts)
+    from .legal import finish_html
+    return finish_html(''.join(parts)) if not fragment else ''.join(parts)
