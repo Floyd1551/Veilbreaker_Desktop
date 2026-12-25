@@ -17,6 +17,7 @@ BACKEND_EXPLANATIONS = {
 
 
 from .receivers import RECEIVER_TYPES
+from .modem_vendors import TITLES
 
 class HardwareSettings:
     def __init__(self, tabs, config):
@@ -25,7 +26,8 @@ class HardwareSettings:
         specs = [
             ("Cellular", "Read-only modem connection. Choose Cellular in Investigate to collect. Automatic discovery only probes likely modem ports.", [
                 ("cellular.port", "Serial port", "text", "auto, COM5 or /dev/ttyUSB2"),
-                ("cellular.driver", "Modem driver", "choice", [("Automatic", "auto"), ("Generic 3GPP", "generic_3gpp"), ("Sierra EM9", "sierra_em9"), ("Quectel RM5xx / RG5xx", "quectel_rm5xx")]),
+                ("cellular.driver", "Modem driver", "choice", [("Automatic", "auto"), ("Generic 3GPP", "generic_3gpp"), ("Sierra EM9", "sierra_em9"), ("Quectel RM5xx / RG5xx", "quectel_rm5xx"),
+                 *((TITLES[key], key) for key in TITLES)]),
                 ("cellular.backend", "Collection backend", "choice", [("Automatic", "auto"), ("Serial AT", "serial"), ("External JSON adapter", "json")]),
             ], "Blank serial port uses automatic discovery. Adapter commands, baud rate, raw responses and device identifiers remain in Advanced JSON."),
             ("Starlink", "Read telemetry from the terminal management endpoint. Choose Starlink in Investigate to collect.", [

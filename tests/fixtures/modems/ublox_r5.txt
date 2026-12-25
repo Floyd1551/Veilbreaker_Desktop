@@ -1,0 +1,6 @@
+# u-blox SARA-R5 UBX-19047455 R06 §7.16 example (rejoined from a table column).
+AT+UCGED?
++UCGED: 2
+6,0,001,01
+2525,5,25,50,2b67,69f6bc7,111,00000000,ffff,ff,67,19,0.00,255,255,255,67,11,255,0,255,255,0,0
+OK

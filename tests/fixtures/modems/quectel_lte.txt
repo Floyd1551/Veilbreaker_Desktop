@@ -1,0 +1,4 @@
+# Quectel EC2x/EG2x manual V2.0 §6.17 example (rejoined from a wrapped line).
+AT+QENG="servingcell"
++QENG: "servingcell","NOCONN","LTE","TDD",460,00,82E8C80,87,38400,39,5,5,550A,-93,-13,-59,-4,46
+OK

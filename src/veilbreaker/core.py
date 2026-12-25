@@ -1182,7 +1182,7 @@ class CellularConfig:
       json   - external command that emits one JSON object
 
     driver:
-      auto, sierra_em9, quectel_rm5xx, generic_3gpp
+      auto, sierra_em9, quectel_rm5xx, quectel_lte, simcom, telit, fibocom, cinterion, ublox, generic_3gpp
 
     Auto-discovery deliberately probes only ports identified as likely WWAN/modem
     ports unless scan_all_ports is explicitly enabled.  Veilbreaker never changes
@@ -3056,6 +3056,13 @@ MODEM_DRIVERS: Dict[str, ModemDriver] = {
     "quectel_rm5xx": QuectelRM5xxDriver(),
     "generic_3gpp": ModemDriver(),
 }
+from .modem_vendors import register as _register_vendor_drivers  # noqa: E402  (after ModemDriver and helpers)
+_register_vendor_drivers(MODEM_DRIVERS)
+
+
+def _vendor_matrix_rows() -> List[Dict[str, Any]]:
+    from .modem_vendors import MATRIX_ROWS
+    return MATRIX_ROWS
 
 
 def detect_modem_driver(identity: str, forced: str = "auto") -> ModemDriver:
@@ -3064,9 +3071,9 @@ def detect_modem_driver(identity: str, forced: str = "auto") -> ModemDriver:
         if forced not in MODEM_DRIVERS:
             raise ValueError(f"Unknown modem driver {forced!r}; choose from {', '.join(MODEM_DRIVERS)}")
         return MODEM_DRIVERS[forced]
-    for key in ("sierra_em9", "quectel_rm5xx"):
-        if MODEM_DRIVERS[key].matches(identity):
-            return MODEM_DRIVERS[key]
+    for key, driver in MODEM_DRIVERS.items():
+        if key != "generic_3gpp" and driver.matches(identity):
+            return driver
     return MODEM_DRIVERS["generic_3gpp"]
 
 
@@ -3185,6 +3192,7 @@ class CellularModemCollector(Collector):
         rows = [
             {"family": "Sierra/Semtech EM9190/EM9191/EM7690/EM929x", "driver": "sierra_em9", "depth": "native/deep", "transport": "AT serial"},
             {"family": "Quectel RM520N + compatible RM/RG 5G (QENG)", "driver": "quectel_rm5xx", "depth": "native/deep", "transport": "AT serial"},
+            *({**row, "depth": "native (from vendor manual)", "transport": "AT serial"} for row in _vendor_matrix_rows()),
             {"family": "SIMCom (standards-compliant AT)", "driver": "generic_3gpp", "depth": "baseline", "transport": "AT serial"},
             {"family": "Telit (standards-compliant AT)", "driver": "generic_3gpp", "depth": "baseline", "transport": "AT serial"},
             {"family": "Fibocom (standards-compliant AT)", "driver": "generic_3gpp", "depth": "baseline", "transport": "AT serial"},
@@ -5402,7 +5410,7 @@ Approximate round trip times in milli-seconds:
         failures.append(f"quectel RM5xx parser: {qm}")
     if detect_modem_driver("Quectel RM520N-GL").driver_id != "quectel_rm5xx":
         failures.append("quectel driver detection")
-    if detect_modem_driver("SIMCom SIM8262A").driver_id != "generic_3gpp":
+    if detect_modem_driver("SIMCom SIM7600G-H").driver_id != "generic_3gpp":
         failures.append("generic driver fallback")
 
     if failures:
