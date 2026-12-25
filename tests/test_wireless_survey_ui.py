@@ -76,6 +76,10 @@ class BandActivityPanelTests(unittest.TestCase):
         self.folder = Path(tmp.name)
         self.csv = write_csv(self.folder)
         self.panel = BandActivityPanel()
+
+    def test_profile_picker_hidden_without_a_survey(self):
+        self.panel.show_survey(None, None)
+        self.assertTrue(self.panel.profile.isHidden())
         self.addCleanup(self.panel.deleteLater)
 
     def test_empty(self):

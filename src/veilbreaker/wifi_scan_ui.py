@@ -90,7 +90,7 @@ class WiFiScanPanel(QWidget):
         layout.addWidget(self.headline)
         layout.addWidget(self.next_step)
         row = QHBoxLayout()
-        band_label = QLabel('Band')
+        self.band_label = band_label = QLabel('Band')
         self.band = QComboBox()
         self.band.setAccessibleName('Band shown in the channel chart')
         band_label.setBuddy(self.band)
@@ -110,6 +110,10 @@ class WiFiScanPanel(QWidget):
         self.table.setMinimumHeight(180)
         layout.addWidget(self.table, 1)
 
+    def _band_picker_visible(self):
+        for widget in (self.band_label, self.band):
+            widget.setVisible(self.band.count() > 0)
+
     def show_scan(self, scan):
         self.scan = scan if isinstance(scan, dict) else None
         self.table.setSortingEnabled(False)
@@ -117,6 +121,7 @@ class WiFiScanPanel(QWidget):
         self.band.blockSignals(True)
         self.band.clear()
         self.band.blockSignals(False)
+        self._band_picker_visible()
         if not self.scan:
             self.headline.setText(EMPTY)
             self.next_step.setText('')
@@ -145,6 +150,7 @@ class WiFiScanPanel(QWidget):
                 bands.append(entry['band'])
         self.band.blockSignals(True)
         self.band.addItems(bands)
+        self._band_picker_visible()
         connected = self.scan.get('connected')
         if connected and connected[0] in bands:
             self.band.setCurrentText(connected[0])

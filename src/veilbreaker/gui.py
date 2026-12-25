@@ -1427,7 +1427,8 @@ class MainWindow(QMainWindow):
         self.summary.setPlainText("\n\n".join(readable_text(line) for line in report["summary"]) + "\n\n" + core.SCORE_NOTICE)
         fill(self.hypotheses, [[h["title"], f"{h['confidence']:.0%}", h["status"],
                                "\n".join(f"{e['direction']}: {e['statement']}" for e in h["evidence"])] for h in report["hypotheses"]])
-        fill(self.findings, [[f["severity"], f["title"], f["observation"], f["recommendation"]] for f in report["findings"]])
+        from .display_labels import severity_label
+        fill(self.findings, [[severity_label(f["severity"]), f["title"], f["observation"], f["recommendation"]] for f in report["findings"]])
         fill(self.next_tests, [[t["priority"], t["title"], t["purpose"], t["action"]] for t in report["next_tests"]])
         self.next_tests.clearSelection()
         self.next_tests.setCurrentCell(-1, -1)

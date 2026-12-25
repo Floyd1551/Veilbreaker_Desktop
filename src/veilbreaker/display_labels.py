@@ -20,6 +20,11 @@ def source_label(value):
     return SOURCES.get(value, str(value).replace('_', ' ').capitalize())
 
 
+def severity_label(value):
+    """'Critical' for Severity.CRITICAL or 'critical'; str() of the enum would show 'Severity.CRITICAL'."""
+    return str(getattr(value, 'value', value)).replace('_', ' ').capitalize()
+
+
 def status_label(value):
     return STATES.get(value, str(value).replace('_', ' ').capitalize())
 
