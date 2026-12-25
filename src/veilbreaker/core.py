@@ -1246,6 +1246,58 @@ class SDRConfig:
     sample_rate_hz: int = 2_000_000
 
 
+GPS_SOURCES = ("auto", "gpsd", "serial", "off")
+
+
+@dataclass
+class GPSConfig:
+    # auto: gpsd when it answers, else the NMEA serial port when one is set.
+    source: str = "auto"
+    # USB GPS serial port for NMEA (COM7, /dev/ttyACM0); read only, never written.
+    port: Optional[str] = None
+    baud: int = 9600
+    gpsd_host: str = "127.0.0.1"
+    gpsd_port: int = 2947
+
+
+def parse_gps(raw: Any) -> "GPSConfig":
+    gps = GPSConfig()
+    if not isinstance(raw, Mapping):
+        return gps
+    source = str(raw.get("source", "auto")).strip().lower()
+    gps.source = source if source in GPS_SOURCES else "auto"
+    port = raw.get("port")
+    gps.port = str(port).strip() or None if port not in (None, "") else None
+    for name, low, high in (("baud", 1200, 921600), ("gpsd_port", 1, 65535)):
+        value = raw.get(name)
+        if type(value) is int and low <= value <= high:
+            setattr(gps, name, value)
+    if isinstance(raw.get("gpsd_host"), str) and raw["gpsd_host"].strip():
+        gps.gpsd_host = raw["gpsd_host"].strip()
+    return gps
+
+
+def gps_ports(config) -> Tuple[str, ...]:
+    gps = getattr(config, "gps", None)
+    return (gps.port,) if gps is not None and gps.port and gps.source in ("auto", "serial") else ()
+
+
+def make_gps_collector(config: "GPSConfig") -> Optional["Collector"]:
+    """The location source for passive collection, or None when switched off or unset."""
+    source = getattr(config, "source", "auto")
+    if source == "off":
+        return None
+    gpsd = GPSDCollector(config.gpsd_host, config.gpsd_port)
+    if source == "gpsd":
+        return gpsd
+    if source == "serial" or (source == "auto" and config.port and not gpsd.available()):
+        if not config.port:
+            return None
+        from .nmea import NMEASerialCollector
+        return NMEASerialCollector(config.port, config.baud)
+    return gpsd
+
+
 INSTRUMENT_MODELS = ("hlk_ld2450", "hlk_ld6004", "json_lines")
 MAX_INSTRUMENTS = 4
 
@@ -1342,6 +1394,7 @@ class AppConfig:
     satellite: AdapterConfig = field(default_factory=AdapterConfig)
     starlink: StarlinkConfig = field(default_factory=StarlinkConfig)
     sdr: SDRConfig = field(default_factory=SDRConfig)
+    gps: GPSConfig = field(default_factory=GPSConfig)
     instruments: List[InstrumentConfig] = field(default_factory=list)
     wireless: WirelessSurveyConfig = field(default_factory=WirelessSurveyConfig)
     iperf3_server: Optional[str] = None
@@ -1477,6 +1530,7 @@ class AppConfig:
             if ranges:
                 s.ranges = ranges
             c.sdr = s
+        c.gps = parse_gps(raw.get("gps"))
         c.instruments = parse_instruments(raw.get("instruments"))
         c.wireless = parse_wireless(raw.get("wireless"))
         return c
@@ -3027,13 +3081,15 @@ class CellularModemCollector(Collector):
     """Read-only cross-platform cellular collector with driver auto-detection."""
     name = "cellular_modem"
 
-    def __init__(self, config: CellularConfig):
+    def __init__(self, config: CellularConfig, exclude_ports: Sequence[str] = ()):
         self.config = config
+        # Ports held by other read-only devices (a USB GPS); never probed with AT commands.
+        self.exclude_ports = {str(p).lower() for p in exclude_ports if p}
 
     def _candidate_ports(self) -> List[SerialPortInfo]:
         if self.config.port and self.config.port.lower() != "auto":
             return [SerialPortInfo(self.config.port, "configured port", likely_modem=True, source="config")]
-        ports = list_serial_ports(include_unlikely=True)
+        ports = [p for p in list_serial_ports(include_unlikely=True) if p.device.lower() not in self.exclude_ports]
         likely = [p for p in ports if p.likely_modem]
         if likely:
             return likely
@@ -4881,9 +4937,12 @@ class VeilbreakerApplication:
     def collect_passive(self, include_starlink: bool = False, include_cellular: bool = False) -> Tuple[Dict[str, Any], List[str]]:
         metrics: Dict[str, Any] = {}
         notes: List[str] = []
-        collectors: List[Collector] = [SystemCollector(), make_network_collector(), make_wifi_collector(), GPSDCollector()]
+        collectors: List[Collector] = [SystemCollector(), make_network_collector(), make_wifi_collector()]
+        gps = make_gps_collector(self.config.gps)
+        if gps is not None:
+            collectors.append(gps)
         if include_cellular or self.config.cellular.enabled:
-            collectors.append(CellularModemCollector(self.config.cellular))
+            collectors.append(CellularModemCollector(self.config.cellular, exclude_ports=gps_ports(self.config)))
         if self.config.satellite.command:
             collectors.append(JSONCommandAdapter("satellite", self.config.satellite, prefix="satellite_"))
         if include_starlink or self.config.starlink.enabled:
@@ -5158,7 +5217,7 @@ def doctor(config: AppConfig) -> Tuple[int, str]:
     modem_ports = list_serial_ports(include_unlikely=False)
     ck("Likely cellular modem port(s) (optional)", bool(modem_ports), ", ".join(p.device for p in modem_ports[:6]) if modem_ports else "none auto-identified")
     if config.cellular.enabled:
-        probe, probe_notes = CellularModemCollector(config.cellular).probe()
+        probe, probe_notes = CellularModemCollector(config.cellular, exclude_ports=gps_ports(config)).probe()
         ck("Cellular modem AT probe", bool(probe), (f"{probe.get('model') or probe.get('identity')} via {probe.get('port')} [{probe.get('driver')}]" if probe else "; ".join(probe_notes[:3])))
     else:
         ck("Cellular modem enabled (optional)", False, "disabled by config; use --cellular or 'modem status' for one-shot collection")
@@ -5559,7 +5618,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.command == "platform-info":
         metrics: Dict[str, Any] = {}
         notes: List[str] = []
-        for collector in (SystemCollector(), make_network_collector(), make_wifi_collector(), GPSDCollector()):
+        for collector in (SystemCollector(), make_network_collector(), make_wifi_collector(), make_gps_collector(cfg.gps)):
+            if collector is None:
+                continue
             try:
                 part, n = collector.collect()
                 metrics.update(part)
@@ -5603,7 +5664,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if getattr(args, "port", None): mc.port = args.port
         if getattr(args, "driver", None): mc.driver = args.driver
         if getattr(args, "scan_all_ports", False): mc.scan_all_ports = True
-        collector = CellularModemCollector(mc)
+        collector = CellularModemCollector(mc, exclude_ports=gps_ports(cfg))
         if args.modem_command == "probe":
             info, notes = collector.probe()
             obj = {"modem": info, "notes": notes, "read_only": True}
