@@ -130,5 +130,177 @@ class FinishedRunsAreNotRecovered(unittest.TestCase):
             library.restore_entry(cfg, entry)
 
 
+
+EM9191_ATI = ('ATI\r\nManufacturer: Sierra Wireless, Incorporated\r\nModel: EM9191\r\nRevision: 02.08.01.00\r\n'
+              'IMEI: 353533101234567\r\nIMEI SV: 12\r\nFSN: 4L1234567890A1\r\n+GCAP: +CGSM\r\n\r\nOK\r\n')
+SIMCOM_ATI = 'ATI\r\nManufacturer: SIMCOM INCORPORATED\r\nModel: SIMCOM_SIM8262A-M2\r\nRevision: 2.0\r\nIMEI: 861234567890123\r\n\r\nOK\r\n'
+
+
+class ModemIdentifiersStayOut(unittest.TestCase):
+    """B-4: the ATI reply never carries IMEI or serial numbers into stored identity."""
+
+    def test_identifier_lines_are_dropped_from_identity(self):
+        for ati in (EM9191_ATI, SIMCOM_ATI):
+            identity = core.parse_generic_3gpp({'ATI': ati})['modem_identity']
+            with self.subTest(identity=identity):
+                for secret in ('IMEI', 'FSN', '353533101234567', '861234567890123', '4L1234567890A1'):
+                    self.assertNotIn(secret, identity)
+                self.assertIn('Model:', identity)
+
+    def test_sierra_driver_is_still_detected(self):
+        identity = core.parse_generic_3gpp({'ATI': EM9191_ATI})['modem_identity']
+        self.assertEqual(core.detect_modem_driver(identity, 'auto').driver_id, 'sierra_em9')
+
+    def test_raw_ati_is_redacted_unless_identifiers_are_on(self):
+        responses = {'ATI': EM9191_ATI}
+        redacted = core.redact_identifier_responses(responses, collect_identifiers=False)
+        self.assertNotIn('353533101234567', redacted['ATI'])
+        self.assertIn('EM9191', redacted['ATI'])
+        self.assertEqual(core.redact_identifier_responses(responses, collect_identifiers=True), responses)
+
+
+
+def gstatus(emm, ps):
+    return ('!GSTATUS: \r\nCurrent Time:  1234\t\tTemperature: 41\r\n'
+            f'System mode:   LTE        \tPS state:  {ps}\r\n'
+            f'EMM state:     {emm}     \tRRC state:  RRC Idle\r\n\r\nOK\r\n')
+
+
+class SierraStatesAreReadWhole(unittest.TestCase):
+    """B-5: 'Deregistered' and 'Not attached' are not read as registered and attached."""
+
+    def parse(self, emm, ps, cereg=None):
+        responses = {'AT!GSTATUS?': gstatus(emm, ps)}
+        if cereg:
+            responses['AT+CEREG?'] = f'+CEREG: {cereg}\r\n\r\nOK\r\n'
+        return core.SierraEM9Driver().parse(responses)
+
+    def test_no_service_states(self):
+        m = self.parse('Deregistered', 'Not attached')
+        self.assertIs(m.get('modem_registered'), False)
+        self.assertIs(m.get('apn_attached'), False)
+
+    def test_service_states(self):
+        m = self.parse('Registered', 'Attached')
+        self.assertIs(m.get('modem_registered'), True)
+        self.assertIs(m.get('apn_attached'), True)
+
+    def test_gstatus_never_overrides_cereg(self):
+        m = self.parse('Registered', 'Attached', cereg='0,2')
+        self.assertIs(m.get('modem_registered'), False)
+        self.assertIn('CELL-REG-002', finding_ids(m))
+
+
+
+class SoapyNeverEnablesTheHackRFAmplifier(unittest.TestCase):
+    """B-6: soapy_power's overall gain turns a HackRF's RF amplifier on above 51 dB."""
+
+    def argv(self, device, gain):
+        from pathlib import Path
+        from veilbreaker import receivers
+        cfg = core.SDRConfig(receiver='soapy_power', device=device, gain_db=gain)
+        collector = receivers.SweepToolCollector(cfg, Path(tempfile.gettempdir()))
+        r = core.SDRRange('test', 900, 930)
+        collector._validate(r)
+        return collector.argv('soapy_power', r, Path('out.csv'))
+
+    def test_hackrf_device_gets_element_gains_with_the_amplifier_off(self):
+        argv = self.argv('driver=hackrf', 76)
+        self.assertNotIn('-g', argv)
+        spec = argv[argv.index('-G') + 1]
+        self.assertIn('AMP=0', spec)
+        parts = dict(item.split('=') for item in spec.split(','))
+        self.assertLessEqual(int(parts['LNA']), 40)
+        self.assertLessEqual(int(parts['VGA']), 62)
+        self.assertEqual(int(parts['LNA']) % 8, 0)
+
+    def test_other_devices_keep_overall_gain(self):
+        argv = self.argv('driver=uhd', 60)
+        self.assertEqual(argv[argv.index('-g') + 1], '60')
+        self.assertNotIn('-G', argv)
+
+    def test_unnamed_device_is_capped_where_a_hackrf_amplifier_would_switch_on(self):
+        self.assertIn('-g', self.argv('', 51))
+        with self.assertRaisesRegex(ValueError, 'amplifier'):
+            self.argv('', 52)
+
+
+
+class Port:
+    def __init__(self, device, description, vid=None, manufacturer='', hwid=''):
+        self.device, self.description, self.vid, self.pid = device, description, vid, None
+        self.manufacturer, self.hwid = manufacturer, hwid
+
+
+class GPSAndDiagnosticPortsAreNeverProbed(unittest.TestCase):
+    """B-7: u-blox GPS dongles, NMEA, DM and instrument ports are not sent AT commands."""
+
+    PORTS = [
+        Port('/dev/ttyACM0', 'u-blox 7 - GPS/GNSS Receiver', 0x1546, 'u-blox AG'),
+        Port('/dev/ttyACM1', 'u-blox SARA-R5 AT port', 0x1546, 'u-blox AG'),
+        Port('/dev/ttyUSB0', 'Quectel USB DM Port', 0x2C7C, 'Quectel'),
+        Port('/dev/ttyUSB1', 'Quectel USB NMEA Port', 0x2C7C, 'Quectel'),
+        Port('/dev/ttyUSB2', 'Quectel USB AT Port', 0x2C7C, 'Quectel'),
+        Port('/dev/ttyUSB3', 'Sierra Wireless Diagnostic Port', 0x1199, 'Sierra Wireless'),
+        Port('/dev/ttyUSB4', 'USB Serial', None),
+    ]
+
+    def candidates(self, scan_all=False, instrument_port=None):
+        import sys
+        import types
+        lp = types.ModuleType('serial.tools.list_ports')
+        lp.comports = lambda: self.PORTS
+        tools = types.ModuleType('serial.tools')
+        tools.list_ports = lp
+        serial = types.ModuleType('serial')
+        serial.tools = tools
+        cfg = core.AppConfig()
+        cfg.cellular.scan_all_ports = scan_all
+        if instrument_port:
+            cfg.instruments = [core.InstrumentConfig(name='radar', model='ld6004', port=instrument_port)]
+        with patch.dict(sys.modules, {'serial': serial, 'serial.tools': tools, 'serial.tools.list_ports': lp}), \
+                patch.object(core, '_modemmanager_at_ports', return_value=[]):
+            collector = core.CellularModemCollector(cfg.cellular, exclude_ports=core.gps_ports(cfg))
+            return [p.device for p in collector._candidate_ports()]
+
+    def test_only_at_ports_are_candidates(self):
+        self.assertEqual(self.candidates(), ['/dev/ttyACM1', '/dev/ttyUSB2'])
+
+    def test_scan_all_still_skips_gps_nmea_and_diagnostic_ports(self):
+        found = self.candidates(scan_all=True)
+        for device in ('/dev/ttyACM0', '/dev/ttyUSB0', '/dev/ttyUSB1', '/dev/ttyUSB3'):
+            self.assertNotIn(device, found)
+
+    def test_instrument_ports_are_excluded(self):
+        self.assertNotIn('/dev/ttyUSB2', self.candidates(instrument_port='/dev/ttyUSB2'))
+
+
+
+class MapExportsKeepFullCoordinates(unittest.TestCase):
+    """B-8: CSV and KML exports keep GPS coordinates to the precision recorded."""
+
+    def rows(self):
+        from test_map_export import fix, ids
+        from veilbreaker import map_export
+        from veilbreaker.map_data import build_map_data
+        model = build_map_data([dict(run_id='r1', label='Site A',
+                                     locations=[fix(latitude_deg=37.7749295, longitude_deg=-122.4194155)])])
+        model['run_metrics'] = {'r1': {'rsrp': -95}}
+        self.model = model
+        return map_export, map_export.export_rows(model, ids(model))
+
+    def test_csv(self):
+        import csv
+        import io
+        map_export, rows = self.rows()
+        row = next(csv.DictReader(io.StringIO(map_export.to_csv(rows))))
+        self.assertEqual((row['latitude'], row['longitude']), ('37.7749295', '-122.4194155'))
+        self.assertEqual(row['rsrp (dBm)'], '-95')
+
+    def test_kml(self):
+        map_export, rows = self.rows()
+        self.assertIn('-122.4194155,37.7749295,0', map_export.to_kml(rows, 'rsrp', self.model))
+
+
 if __name__ == '__main__':
     unittest.main()

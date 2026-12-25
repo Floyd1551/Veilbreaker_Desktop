@@ -1298,7 +1298,10 @@ def parse_gps(raw: Any) -> "GPSConfig":
 def gps_ports(config) -> Tuple[str, ...]:
     """A port set for GPS is a GPS whatever the source: modem discovery must never write to it."""
     gps = getattr(config, "gps", None)
-    return (gps.port,) if gps is not None and gps.port else ()
+    ports = [gps.port] if gps is not None and gps.port else []
+    # Instruments (radar and other read-only serial devices) are never written to either.
+    ports += [i.port for i in getattr(config, "instruments", []) or [] if getattr(i, "port", "")]
+    return tuple(ports)
 
 
 def serial_port_key(port: Any) -> str:
@@ -2474,13 +2477,30 @@ _MODEM_VIDS = {
     0x1E0E: "SIMCom",
     0x1BC7: "Telit",
     0x2CB7: "Fibocom",
-    0x1546: "u-blox",
 }
+# u-blox (VID 0x1546) makes GPS receivers as well as cellular modules, so its ports count
+# as modems only when they name a cellular part.
+_UBLOX_VID = 0x1546
+_UBLOX_CELLULAR = re.compile(r"\b(?:sara|lara|toby|lisa|lena|alex)[-_ ]?[a-z0-9]", re.I)
 _MODEM_HINTS = (
     "sierra", "airprime", "quectel", "simcom", "telit", "fibocom", "cinterion",
-    "thales", "u-blox", "wwan", "mobile broadband", "cellular", "modem", "at port",
-    "diagnostic port", "dm port",
+    "thales", "wwan", "mobile broadband", "cellular", "modem", "at port",
 )
+# Ports that must never receive AT text: GPS/GNSS receivers, NMEA outputs and Qualcomm
+# diagnostic (DM/QCDM, binary HDLC) ports.
+_NEVER_PROBE = re.compile(r"\b(?:gps|gnss|nmea|diagnostics?|dm|qcdm)\b", re.I)
+
+
+def _port_is_never_probed(text: str) -> bool:
+    return bool(_NEVER_PROBE.search(text))
+
+
+def _port_is_likely_modem(vid: Optional[int], text: str) -> bool:
+    if _port_is_never_probed(text):
+        return False
+    if vid == _UBLOX_VID or "u-blox" in text.lower():
+        return bool(_UBLOX_CELLULAR.search(text))
+    return vid in _MODEM_VIDS or any(h in text.lower() for h in _MODEM_HINTS)
 
 
 def _serial_backend_available() -> bool:
@@ -2527,7 +2547,7 @@ def list_serial_ports(include_unlikely: bool = True) -> List[SerialPortInfo]:
         import serial.tools.list_ports  # type: ignore
         for p in serial.tools.list_ports.comports():
             text = " ".join(str(x or "") for x in (p.description, p.manufacturer, p.hwid)).lower()
-            likely = (p.vid in _MODEM_VIDS) or any(h in text for h in _MODEM_HINTS)
+            likely = _port_is_likely_modem(p.vid, text)
             info = SerialPortInfo(
                 device=str(p.device), description=str(p.description or ""),
                 manufacturer=str(p.manufacturer or ""), hwid=str(p.hwid or ""),
@@ -2557,7 +2577,7 @@ def list_serial_ports(include_unlikely: bool = True) -> List[SerialPortInfo]:
                         desc = str(row.get("Name") or row.get("Description") or "")
                         hwid = str(row.get("PNPDeviceID") or "")
                         text = (desc + " " + hwid).lower()
-                        likely = any(h in text for h in _MODEM_HINTS)
+                        likely = _port_is_likely_modem(None, text)
                         ports[dev] = SerialPortInfo(dev, desc, "", hwid, None, None, likely, "powershell")
                 except Exception:
                     pass
@@ -2752,13 +2772,35 @@ def _clean_identity_line(response: str, command: str) -> Optional[str]:
     return None
 
 
+# Identity replies (ATI) from Sierra, SIMCom and others list the IMEI and serial numbers.
+# Those are device identifiers: they are read only through AT+CGSN, and only when
+# collect_device_identifiers is on, so they never ride along in the identity text.
+_IDENTIFIER_LINE = re.compile(r"^\s*(?:IMEI(?:\s*SV)?|IMEISV|SVN|FSN|ESN|MEID|S/?N|Serial(?:\s*Number)?|ICCID|IMSI)\b", re.I)
+_LONG_DIGITS = re.compile(r"\d{14,}")
+
+
+def _is_identifier_line(line: str) -> bool:
+    return bool(_IDENTIFIER_LINE.match(line) or _LONG_DIGITS.search(line))
+
+
+def redact_identifier_responses(responses: Mapping[str, str], collect_identifiers: bool) -> Dict[str, str]:
+    """Raw AT replies with identifier lines removed from ATI, unless identifiers are collected."""
+    if collect_identifiers:
+        return dict(responses)
+    out = dict(responses)
+    if "ATI" in out:
+        lines = out["ATI"].replace("\r\n", "\n").split("\n")
+        out["ATI"] = "\r\n".join("[identifier removed]" if _is_identifier_line(l) else l for l in lines)
+    return out
+
+
 def parse_generic_3gpp(responses: Mapping[str, str]) -> Dict[str, Any]:
     m: Dict[str, Any] = {"cellular_adapter_level": "generic_3gpp"}
 
     vendor = _clean_identity_line(responses.get("AT+GMI", ""), "AT+GMI")
     model = _clean_identity_line(responses.get("AT+GMM", ""), "AT+GMM")
     fw = _clean_identity_line(responses.get("AT+GMR", ""), "AT+GMR")
-    ati_lines = _at_lines(responses.get("ATI", ""), "ATI")
+    ati_lines = [line for line in _at_lines(responses.get("ATI", ""), "ATI") if not _is_identifier_line(line)]
     if vendor: m["modem_vendor"] = vendor
     if model: m["modem_model"] = model
     if fw: m["modem_firmware"] = fw
@@ -2890,11 +2932,18 @@ class SierraEM9Driver(ModemDriver):
         ps = self._rx(text, r"PS state:\s*([A-Za-z ]+?)(?:\s{2,}|\s+LTE band:|\s+EMM state:|$)")
         if ps:
             m["packet_service_state"] = ps.strip()
-            m["apn_attached"] = "attached" in ps.lower()
+            # Whole states only: "Not attached" and "Detached" both contain "attached".
+            attached = {"attached": True, "not attached": False, "detached": False}.get(ps.strip().lower())
+            if attached is not None:
+                m["apn_attached"] = attached
         emm = self._rx(text, r"EMM state:\s*([^\r\n]+?)(?:\s{2,}|\s+RRC state:|$)")
         if emm:
             m["emm_state"] = emm.strip()
-            if "registered" in emm.lower(): m["modem_registered"] = True
+            # "Deregistered" contains "registered". CEREG/C5GREG, when present, decides.
+            state = emm.strip().lower()
+            registered = True if state.startswith("registered") else False if state.startswith("deregistered") else None
+            if registered is not None and "modem_registered" not in m:
+                m["modem_registered"] = registered
         rrc = self._rx(text, r"RRC state:\s*([^\r\n]+?)(?:\s{2,}|\s+IMS reg state:|$)")
         if rrc: m["rrc_state"] = rrc.strip()
 
@@ -3146,7 +3195,9 @@ class CellularModemCollector(Collector):
     def _candidate_ports(self) -> List[SerialPortInfo]:
         if self.config.port and self.config.port.lower() != "auto":
             return [SerialPortInfo(self.config.port, "configured port", likely_modem=True, source="config")]
-        ports = [p for p in list_serial_ports(include_unlikely=True) if serial_port_key(p.device) not in self.exclude_ports]
+        ports = [p for p in list_serial_ports(include_unlikely=True)
+                 if serial_port_key(p.device) not in self.exclude_ports
+                 and not _port_is_never_probed(" ".join((p.description, p.manufacturer, p.hwid)))]
         likely = [p for p in ports if p.likely_modem]
         if likely:
             return likely
@@ -3234,7 +3285,8 @@ class CellularModemCollector(Collector):
         })
         if self.config.include_raw_responses:
             # Evidence/debug mode; still bounded to prevent pathological modem output.
-            metrics["cellular_raw_at"] = {k: v[:12000] for k, v in responses.items()}
+            raw = redact_identifier_responses(responses, self.config.collect_device_identifiers)
+            metrics["cellular_raw_at"] = {k: v[:12000] for k, v in raw.items()}
         return metrics, notes
 
     @staticmethod
