@@ -22,6 +22,17 @@ FREEZER = 'PyInstaller'  # its bootloader is part of every executable
 QT_SOURCES = ('https://download.qt.io/official_releases/QtForPython/',
               'https://download.qt.io/official_releases/qt/')
 QT_WEBENGINE = 'https://doc.qt.io/qt-6/qtwebengine-licensing.html'
+QT_WEBENGINE_TEXTS = TEXTS / 'qtwebengine'  # Qt's licensing page for the bundled 6.11 series, with its checksum
+WRITTEN_OFFER = [
+    'Written offer for LGPL source code',
+    '----------------------------------',
+    'This offer is valid for three years from the date you received this copy of Veilbreaker. Its',
+    'distributor will give anyone who asks the complete corresponding source code of the LGPL-licensed',
+    'components it includes - Qt, Qt for Python (PySide6, Shiboken), GEOS and libiconv - in the',
+    'versions listed in this file, for no more than the cost of physically performing the',
+    'distribution. The same sources are published at the URLs above. Ask the distributor from which',
+    'you received this copy.',
+]
 
 # Component -> (declared upstream licence as SPDX, project home).
 COMPONENTS = {
@@ -190,6 +201,18 @@ def _native_text(component, manifest):
     return source
 
 
+def qtwebengine_manifest():
+    return json.loads((QT_WEBENGINE_TEXTS / 'manifest.json').read_text(encoding='utf-8'))
+
+
+def _qtwebengine_text():
+    manifest = qtwebengine_manifest()
+    source = QT_WEBENGINE_TEXTS / manifest['file']
+    if hashlib.sha256(source.read_bytes().replace(b'\r\n', b'\n')).hexdigest() != manifest['sha256']:
+        raise ValueError(f'Qt WebEngine attribution checksum mismatch: {source.name}')
+    return source, manifest
+
+
 def _copy(source, destination):
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, destination)
@@ -237,7 +260,10 @@ def write_notices(bundle, distributions=None, libraries=None):
               'shipped as separate shared libraries in the application folder and can be replaced',
               'with compatible builds. Their source code is available from:']
     lines += [f'  {url}' for url in QT_SOURCES]
-    lines += [f'Qt WebEngine contains Chromium and its third-party components; see {QT_WEBENGINE}.']
+    webengine, webengine_manifest = _qtwebengine_text()
+    _copy(webengine, licenses / 'QtWebEngine' / webengine.name)
+    lines += [f'Qt WebEngine contains Chromium and its third-party components; see {QT_WEBENGINE}.',
+              f'Their licences, from {webengine_manifest["url"]}: third-party-licenses/QtWebEngine/{webengine.name}']
 
     lines += ['', 'Native libraries vendored by the Python packages', '-' * 48]
     used = {}
@@ -263,6 +289,7 @@ def write_notices(bundle, distributions=None, libraries=None):
         if component in STATEMENTS:
             lines.append('  ' + STATEMENTS[component])
 
+    lines += ['', *WRITTEN_OFFER]
     lines += ['', 'Map display assets', '------------------',
               'MapLibre GL JS, PMTiles and Protomaps basemaps (BSD-3-Clause) and Noto Sans (OFL-1.1):',
               'licence files are in veilbreaker/assets/maps/ inside the application folder.', '']
