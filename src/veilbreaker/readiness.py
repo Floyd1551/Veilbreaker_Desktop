@@ -41,26 +41,37 @@ def check_selected(config, options):
         elif platform.system() == 'Linux':
             executable('nmcli')
         add('Wi-Fi scan', 'Untested', 'Windows may require location permission; the Wi-Fi adapter must be enabled. No scan run by this checklist.')
-    if options.get('sdr'):
+    def receiver_rows():
         collector = core._make_receiver(config.sdr, config.artifacts_dir / 'readiness')
-        for name in ('hackrf_info', 'hackrf_sweep'):
-            path = collector.tool_path(name)
-            add(name, 'Available' if path else 'Missing', path or 'Set HackRF tools directory in Configuration.')
-        add('SDR ranges', 'Configured' if config.sdr.ranges else 'Missing',
-            ', '.join(f'{r.label}: {r.min_mhz}–{r.max_mhz} MHz' for r in config.sdr.ranges) or 'Configure receive ranges.')
-        add('HackRF connection', 'Untested', 'Use Discover HackRF in Configuration › RF receiver; verify antenna and receiver settings. No device opened by this checklist.')
-    if options.get('band_survey'):
-        from .wireless_profiles import PROFILES
-        collector = core._make_receiver(config.sdr, config.artifacts_dir / 'readiness')
-        for name in ('hackrf_info', 'hackrf_sweep'):
+        for name in dict.fromkeys(collector.tool_names):
             if not any(row['item'] == name for row in rows):
                 path = collector.tool_path(name)
-                add(name, 'Available' if path else 'Missing', path or 'Set HackRF tools directory in Configuration.')
+                add(name, 'Available' if path else 'Missing',
+                    path or f'Set the {collector.receiver_title} tools folder in Configuration › Spectrum receivers.')
+        return collector
+
+    def receiver_connection(collector):
+        if any(row['item'] == 'Receiver connection' for row in rows):
+            return
+        detail = (f'{collector.receiver_title}: use Discover receivers in Configuration › RF receiver; verify antenna and '
+                  'receiver settings. No device opened by this checklist.')
+        if getattr(config.sdr, 'receiver', 'hackrf') == 'soapy_power':
+            from .receivers import SHARED_RADIO_NOTE
+            detail += ' ' + SHARED_RADIO_NOTE
+        add('Receiver connection', 'Untested', detail)
+
+    if options.get('sdr'):
+        collector = receiver_rows()
+        add('SDR ranges', 'Configured' if config.sdr.ranges else 'Missing',
+            ', '.join(f'{r.label}: {r.min_mhz}–{r.max_mhz} MHz' for r in config.sdr.ranges) or 'Configure receive ranges.')
+        receiver_connection(collector)
+    if options.get('band_survey'):
+        from .wireless_profiles import PROFILES
+        collector = receiver_rows()
         chosen = [PROFILES[key].title for key in PROFILES if key in config.wireless.profiles]
         add('Band profiles', 'Configured' if chosen else 'Missing',
             f"{', '.join(chosen)}; survey length {config.wireless.duration}.")
-        if not any(row['item'] == 'HackRF connection' for row in rows):
-            add('HackRF connection', 'Untested', 'Use Discover HackRF in Configuration › RF receiver; verify antenna and receiver settings. No device opened by this checklist.')
+        receiver_connection(collector)
     if options.get('ble_scan'):
         import importlib.util
         add('Bluetooth library', 'Available' if importlib.util.find_spec('bleak') else 'Missing',

@@ -71,7 +71,7 @@ class CommandPaletteTests(unittest.TestCase):
             ('iperf', 'Network'),
             ('serial modem', 'Cellular'),
             ('dish endpoint', 'Starlink'),
-            ('hackrf', 'HackRF'),
+            ('hackrf', 'Spectrum receivers'),
             ('sweep preset', 'RF receiver'),
             ('prerequisites', 'Readiness'),
             ('terrain packs', 'Offline data'),

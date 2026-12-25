@@ -124,8 +124,9 @@ def label(text, name=None):
 # Sidebar workspaces in display order. Navigate by name with MainWindow.show_workspace.
 WORKSPACES = ("Overview", "Investigate", "Evidence", "Surveys", "Configuration", "Tools", "Settings")
 # Configuration sections, grouped. Navigate by name with MainWindow.show_configuration.
+RECEIVER_TOOLS = ("hackrf_info", "hackrf_sweep", "soapy_power", "rtl_test", "rtl_power")
 CONFIGURATION_GROUPS = (
-    ("Connections", ("Network", "Cellular", "Starlink", "HackRF", "Instruments")),
+    ("Connections", ("Network", "Cellular", "Starlink", "Spectrum receivers", "Instruments")),
     ("Receiver", ("RF receiver", "Wireless survey")),
     ("Field readiness", ("Readiness", "Offline data")),
 )
@@ -505,11 +506,11 @@ class MainWindow(QMainWindow):
             ("guided", "Guided follow-up", "Also permits active tests and one supported follow-up cycle."),
             ("cellular", "Cellular", "Query the selected modem using read-only AT commands."),
             ("starlink", "Starlink", "Read telemetry from the configured dish management endpoint."),
-            ("sdr", "SDR sweep", "Receive-only HackRF sweep of configured ranges."),
+            ("sdr", "SDR sweep", "Receive-only sweep of configured ranges with the selected spectrum receiver."),
             ("throughput", "Throughput", "Generate traffic to the configured iperf3 server."),
             ("wifi_scan", "Nearby Wi-Fi", "Read the operating system's list of nearby Wi-Fi networks. Receive-only."),
             ("path_trace", "Path trace", "Trace the route to the ping target and measure loss and latency at each hop. Sends bounded probes."),
-            ("band_survey", "Band survey", "Receive-only HackRF sweeps of the selected band profiles."),
+            ("band_survey", "Band survey", "Receive-only sweeps of the selected band profiles with the selected spectrum receiver."),
             ("ble_scan", "Nearby Bluetooth", "Passive listening; nothing is sent."),
         ]:
             check = QCheckBox(title)
@@ -808,13 +809,14 @@ class MainWindow(QMainWindow):
         receiver = QWidget()
         receiver_layout = QVBoxLayout(receiver)
         sdr_actions = FlowLayout()
-        sdr_actions.addWidget(button("Discover HackRF", lambda: self.start_job("hackrf_info")))
+        sdr_actions.addWidget(button("Discover receivers", lambda: self.start_job("receiver_info")))
         capture = button("Capture selected preset", self.capture_preset, True)
         capture.setIcon(ui_icon('sdr'))
         self.capture_button = capture
         capture.setToolTip("Receive-only capture using the settings below. RF amplifier and antenna power stay off.")
         sdr_actions.addWidget(capture)
-        sdr_actions.addWidget(label("Receive-only • RF amplifier and antenna power off", "muted"))
+        self.rf_receive_note = label("Receive-only • RF amplifier and antenna power off", "muted")
+        sdr_actions.addWidget(self.rf_receive_note)
         receiver_layout.addLayout(sdr_actions)
         from .rf_workflow import PRESETS, BIN_WIDTHS
         preset_form = QFormLayout()
@@ -834,13 +836,21 @@ class MainWindow(QMainWindow):
             self.rf_vga.addItem(f"{value} dB", value)
         self.rf_lna.setCurrentIndex(2)
         self.rf_vga.setCurrentIndex(10)
+        self.rf_gain = QSpinBox()
+        self.rf_gain.setRange(0, 76)
+        self.rf_gain.setSuffix(" dB")
+        self.rf_gain.setValue(30)
         for title, control in [("Receive band", self.rf_preset), ("Sweep count", self.rf_sweeps),
-                               ("Requested bin width", self.rf_bins), ("LNA gain", self.rf_lna), ("VGA gain", self.rf_vga)]:
+                               ("Requested bin width", self.rf_bins), ("LNA gain", self.rf_lna), ("VGA gain", self.rf_vga),
+                               ("Gain", self.rf_gain)]:
             control.setAccessibleName(title)
             preset_form.addRow(title, control)
+        self.rf_preset_form = preset_form
         receiver_layout.addLayout(preset_form)
         receiver_layout.addWidget(label("Smaller bins resolve finer frequency detail and produce more data. Record antenna and placement changes when comparing captures. These controls apply to Capture selected preset; diagnostic SDR sweeps use Settings.", "muted"))
         self.configuration_tabs.addTab(receiver, "RF receiver")
+        self.hardware_settings.fields["sdr.receiver"].currentIndexChanged.connect(self.show_receiver_controls)
+        self.show_receiver_controls()
         from .wireless_survey_ui import WirelessSurveySettings
         self.wireless_settings = WirelessSurveySettings()
         self.wireless_settings.load(self.config)
@@ -1037,11 +1047,11 @@ class MainWindow(QMainWindow):
             'guided': {'ping', 'Ping / DNS targets'},
             'cellular': {'Modem serial support', 'Modem configuration', 'Modem connection'},
             'starlink': {'Starlink backend', 'Starlink endpoint'},
-            'sdr': {'hackrf_info', 'hackrf_sweep', 'SDR ranges', 'HackRF connection'},
+            'sdr': {*RECEIVER_TOOLS, 'SDR ranges', 'Receiver connection'},
             'throughput': {'iperf3', 'Throughput server'},
             'wifi_scan': {'netsh', 'nmcli', 'Wi-Fi scan'},
             'path_trace': {'tracert', 'traceroute', 'ping', 'Trace target'},
-            'band_survey': {'hackrf_info', 'hackrf_sweep', 'Band profiles', 'HackRF connection'},
+            'band_survey': {*RECEIVER_TOOLS, 'Band profiles', 'Receiver connection'},
             'ble_scan': {'Bluetooth library', 'Bluetooth adapter'},
         }
         for key in snapshot.get('selected', []):
@@ -1117,9 +1127,24 @@ class MainWindow(QMainWindow):
         self.run_plan.setText("This run: " + "; ".join(parts) + ".")
 
     def selected_capture_settings(self):
-        return {"preset": self.rf_preset.currentText(), "sweeps": self.rf_sweeps.value(),
-                "bin_width_hz": self.rf_bins.currentData(), "lna_gain_db": self.rf_lna.currentData(),
-                "vga_gain_db": self.rf_vga.currentData()}
+        settings = {"preset": self.rf_preset.currentText(), "sweeps": self.rf_sweeps.value(),
+                    "bin_width_hz": self.rf_bins.currentData(), "lna_gain_db": self.rf_lna.currentData(),
+                    "vga_gain_db": self.rf_vga.currentData()}
+        if self.selected_receiver() != "hackrf":
+            settings["gain_db"] = self.rf_gain.value()
+        return settings
+
+    def selected_receiver(self):
+        field = self.hardware_settings.fields.get("sdr.receiver")
+        return (field.currentData() if field is not None else None) or self.config.sdr.receiver
+
+    def show_receiver_controls(self, _index=None):
+        """LNA/VGA gain apply to HackRF only; other receivers take a single gain."""
+        hackrf = self.selected_receiver() == "hackrf"
+        for control in (self.rf_lna, self.rf_vga):
+            self.rf_preset_form.setRowVisible(control, hackrf)
+        self.rf_preset_form.setRowVisible(self.rf_gain, not hackrf)
+        self.rf_receive_note.setText("Receive-only • RF amplifier and antenna power off" if hackrf else "Receive-only")
 
     def capture_preset(self):
         self.start_job("run", options={"sdr": True}, capture_settings=self.selected_capture_settings())

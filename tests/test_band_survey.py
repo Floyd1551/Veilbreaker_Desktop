@@ -10,7 +10,8 @@ from veilbreaker.band_survey import RATE_FILE, BandSurveyCollector
 from veilbreaker.core import SDRConfig, WirelessSurveyConfig
 from veilbreaker.wireless_profiles import PROFILES
 
-NO_HACKRF = 'Band survey not run: no HackRF detected. Connect one and check Configuration › RF receiver.'
+NO_HACKRF = ('Band survey not run: no spectrum receiver detected. Connect one and check '
+             'Configuration › Spectrum receivers.')
 
 
 class FakeHackRF:
@@ -137,7 +138,7 @@ class BandSurveyCollectorTests(unittest.TestCase):
         self.assertEqual(states['WX1'], 'Not detected in this capture')
         self.assertEqual(metrics['band_survey_noaa_heard'], 1)
         self.assertEqual(metrics['band_survey_noaa_busiest_pct'], 50.0)
-        self.assertEqual(metrics['band_survey']['level_unit'], 'relative dB (uncalibrated HackRF)')
+        self.assertEqual(metrics['band_survey']['level_unit'], 'relative dB (uncalibrated receiver)')
         self.assertIs(metrics['band_survey']['noaa_reference'], False)
         self.assertIs(metrics['band_survey']['position_known'], False)
         self.assertEqual(metrics['band_survey']['floor_percentile'], 20)

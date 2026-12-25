@@ -56,7 +56,14 @@ def apply_hardware_settings(raw, values):
     if type(port) is not int or not 1 <= port <= 65535:
         raise ValueError("Starlink port must be between 1 and 65535")
     cfg.starlink.port = port
-    for name in ("tools_dir", "serial"):
+    from .receivers import RECEIVER_TYPES
+    receiver = values.get("sdr.receiver", cfg.sdr.receiver)
+    if receiver not in RECEIVER_TYPES:
+        raise ValueError("Unknown spectrum receiver type")
+    cfg.sdr.receiver = receiver
+    for name in ("tools_dir", "serial", "device"):
+        if f"sdr.{name}" not in values:
+            continue
         value = values[f"sdr.{name}"].strip()
         if any(ord(char) < 32 for char in value):
             raise ValueError(f"SDR {name} must not contain control characters")

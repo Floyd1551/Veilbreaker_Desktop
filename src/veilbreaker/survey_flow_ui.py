@@ -5,7 +5,7 @@ from .widgets import FlowLayout
 from .survey_flow import next_point_context
 
 INPUT_NAMES = {'active': 'Ping / DNS', 'guided': 'Guided checks', 'cellular': 'Serial modem', 'starlink': 'Starlink',
-               'sdr': 'HackRF receive', 'throughput': 'Throughput', 'wifi_scan': 'Nearby Wi-Fi', 'path_trace': 'Path trace',
+               'sdr': 'Spectrum receive', 'throughput': 'Throughput', 'wifi_scan': 'Nearby Wi-Fi', 'path_trace': 'Path trace',
                'band_survey': 'Band survey', 'ble_scan': 'Nearby Bluetooth'}
 
 

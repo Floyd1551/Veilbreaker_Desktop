@@ -61,7 +61,7 @@ def execute(request, progress=None):
         return {"text": output, "returncode": rc}
     if action == "ports":
         return {"text": json.dumps([core.asdict(p) for p in core.list_serial_ports()], indent=2)}
-    if action == "hackrf_info":
+    if action in ("receiver_info", "hackrf_info"):  # hackrf_info: older requests
         metrics, notes = core._make_receiver(cfg.sdr, cfg.artifacts_dir / "discovery").info()
         return {"text": json.dumps({"metrics": metrics, "notes": notes}, indent=2), "returncode": 0 if metrics.get("sdr_present") else 1}
     if action == "drivers":

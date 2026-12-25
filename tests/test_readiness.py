@@ -20,8 +20,8 @@ class ReadinessTests(unittest.TestCase):
                 result = check_selected(core.AppConfig(data_dir=folder), {'sdr': True})
                 probe.assert_not_called()
         rows = {r['item']: r for r in result['rows']}
-        self.assertIn('Configuration › RF receiver', rows['HackRF connection']['detail'])
-        self.assertNotIn('in Tools', rows['HackRF connection']['detail'])
+        self.assertIn('Configuration › RF receiver', rows['Receiver connection']['detail'])
+        self.assertNotIn('in Tools', rows['Receiver connection']['detail'])
 
     def test_missing_throughput_target_and_executable(self):
         with tempfile.TemporaryDirectory() as folder:
