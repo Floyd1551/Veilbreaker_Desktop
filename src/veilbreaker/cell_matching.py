@@ -2,6 +2,7 @@
 import math
 from pathlib import Path
 from .cell_reference import identity_key, active_reference, lookup_reference
+from .plmn import STATUS as PRIVATE_STATUS, private_network_label
 from .location_report import qualify_location
 from .android_capture import validate_capture, load_capture
 from .core import VeilbreakerStore
@@ -27,7 +28,11 @@ def match_capture(envelope,reference_root,cancelled=lambda:False):
                      location=location,location_quality=quality,modem_age_ms=cell.get('age_ms'),candidates=[])
             a,b=cell.get('age_ms'),location.get('fix_age_ms')
             row['location_after_modem_ms']=a-b if type(a) in (int,float) and type(b) in (int,float) else None
-            if cell['radio'] not in ('LTE','NR'):
+            private=private_network_label(cell['identity'].get('mcc'),cell['identity'].get('mnc'))
+            if private:
+                # Public references do not list private or test networks; checked before any lookup.
+                row['status']=PRIVATE_STATUS; row['private_network']=private
+            elif cell['radio'] not in ('LTE','NR'):
                 row['status']='unsupported technology'
             else:
                 try: key=identity_key(dict(cell['identity'],radio=cell['radio']))
