@@ -263,6 +263,8 @@ class MainWindow(QMainWindow):
         navigation.addSeparator()
         search_action = navigation.addAction("Search Veilbreaker…", self.open_command_palette)
         search_action.setShortcut(QKeySequence("Ctrl+K"))
+        help_menu = self.menuBar().addMenu("Help")
+        help_menu.addAction("About Veilbreaker", self.show_about)
         rail.addWidget(self.nav)
         rail.addWidget(label("FIELD WORKSPACE", "eyebrow"))
         rail.addWidget(label("Evidence first.\nExplain every conclusion.", "muted"))
@@ -321,6 +323,13 @@ class MainWindow(QMainWindow):
         from .overview_ui import OverviewWorkspace
         self.overview_panel = OverviewWorkspace(self)
         self.add_scroll_page(self.overview_panel)
+
+    def show_about(self):
+        from . import legal
+        head, _, rest = legal.about_text().partition('\n\n')
+        self.about_box = QMessageBox(QMessageBox.Icon.Information, 'About Veilbreaker', head, parent=self)
+        self.about_box.setInformativeText(rest)
+        self.about_box.open()
 
     def open_command_palette(self):
         from .command_palette import CommandPalette

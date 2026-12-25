@@ -8,7 +8,7 @@ These are the owner's answers to the 1.0 roadmap on 2026-12-25, recorded as deci
 - **Version:** stays 0.77.0rc1 until the software reaches 100% of the planned development cycle; then it becomes 1.0.0.
 - **Merge:** into main at 1.0.0. A review of every file and document for consistency follows, so that the repository becomes the source of truth.
 - **Testing:** the owner tests as equipment and time allow. They have a HackRF and some cellular routers, and will get a USRP B210 for a private cellular deployment.
-- **Licensing:** proprietary, "All rights reserved". LGPL sources go out by archive plus a written offer. OpenCellID data ships as a separate CC BY-SA file with attribution. Qt WebEngine/Chromium notices ship. The licence agreement needs attorney review. The copyright holder's name is still open: the owner, or Outpost Relay (the publisher name already used in the installer).
+- **Licensing:** proprietary, "All rights reserved". LGPL sources go out by archive plus a written offer. OpenCellID data ships as a separate CC BY-SA file with attribution. Qt WebEngine/Chromium notices ship. The licence agreement needs attorney review. **Copyright holder: Jesse C. Floyd** (owner, 2026-12-25). Outpost Relay is not a set-up business, so it no longer appears as publisher or maintainer.
 - **Signing:** unsigned for personal use; Microsoft Artifact Signing once others install it.
 - **Codex** has not been engaged since the work moved to Claude. No Codex handoff is pending.
 
@@ -25,9 +25,19 @@ Commits `403cd08`..HEAD:
 - `a89b19b`: licensing groundwork. THIRD-PARTY-NOTICES has an LGPL written offer and bundles Qt's 6.11 WebEngine licensing page, checksummed. `tools/archive_lgpl_sources.py` writes source archives outside the repository.
 - Docs: `docs/receivers.md` and `docs/gps.md`. Protocol §14 RX-1…RX-6, GP-1…GP-4, PN-1 (97 steps; Sign-off is now §15). Hardware-support rows, FEATURE_MATRIX, README and the readiness tracker are updated. Two SDR library articles linked to the removed "HackRF" section; the gate caught it and they now link to Spectrum receivers.
 
+Task 8b (after the owner named the holder):
+- `src/veilbreaker/legal.py`: `copyright_line()` ("Copyright © 2026 Jesse C. Floyd. All rights reserved."), `about_text()`, `finish_html()`. Every exported HTML report (diagnostic, survey, cellular, SDR, area coverage, comparison, location) ends through `finish_html`, which adds one copyright footer; a test ties each `</body>` in those modules to a `finish_html` call.
+- `LICENSE` (shipped as `LICENSE.txt` in the bundle) and `installer/LICENSE-AGREEMENT.txt`, marked **DRAFT — for attorney review**, UTF-8 with BOM so Inno Setup shows it correctly. Its third-party clause keeps the LGPL rights (replace, obtain source, reverse-engineer for debugging). Governing law is left for the attorney.
+- Installer: `AppPublisher=Jesse C. Floyd`, `AppCopyright`, `LicenseFile`, so setup now shows the agreement page. The `.iss` stays ASCII ("(C)"); a test checks this. The deb maintainer is Jesse C. Floyd.
+- **Help › About Veilbreaker** shows the version, the copyright line, the receive-only statement and where the third-party notices are.
+- Not changed on purpose: `app.setOrganizationName("Outpost Relay")`. Qt stores the map-pack catalog under `%LOCALAPPDATA%\Outpost Relay\Veilbreaker\map-catalog.json` (present on the owner's PC); renaming would orphan it. A test pins this. Moving it needs a migration, which is for the 1.0.0 consistency review.
+- Gate: 1,511 tests OK, 1 Windows-only skip.
+
+Routers (owner, 2026-12-25): a Cradlepoint W1850, a Sierra Wireless AirLink reported as "AV50" and a third still to identify. No AirLink AV50 is published; the nearest are the RV50, RV50X and RV55, so the catalog lists "Sierra Wireless AirLink RV50 / RV50X / RV55" with the model to confirm. The catalog has 44 families: 22 fixture-tested, 19 planned, 3 not planned.
+
 Still open:
-- Task 8b needs the copyright holder: `LICENSE`, the licence agreement (DRAFT for attorney review) with the installer's `LicenseFile`, the About box and report copyright lines.
-- Router support needs brands and models.
+- Router support: the Sierra model from its label, and the third router's brand and model. Then a design for read-only router status (Cradlepoint local API, ALEOS SNMP).
+- The licence agreement needs an attorney's review before anyone else installs the app.
 - The owner's OpenCellID exports for MCC 310 and 312–316.
 
 Verification: source gate 1,488 tests in 188 modules OK, 1 Windows-only skip (Linux container, 2026-12-25). CI run 51740543908 for `8e4b130` passed on windows-latest and ubuntu-24.04.

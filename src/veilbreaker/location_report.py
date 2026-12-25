@@ -71,7 +71,8 @@ def report_html(rows, fragment=False):
     body += '</table><p>Coordinates identify the receiver, not the cell tower.</p>'
     if fragment:
         return body
-    return '<!doctype html><html><head><meta charset="utf-8"><title>Location evidence</title><style>body{font-family:sans-serif;padding:24px}table{border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #aaa;text-align:left}</style></head><body>' + body + '</body></html>'
+    from .legal import finish_html
+    return finish_html('<!doctype html><html><head><meta charset="utf-8"><title>Location evidence</title><style>body{font-family:sans-serif;padding:24px}table{border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #aaa;text-align:left}</style></head><body>' + body + '</body></html>')
 
 
 def report_csv(rows):

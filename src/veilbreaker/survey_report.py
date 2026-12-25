@@ -331,4 +331,5 @@ def report_html(session, imagery=None, cell_context="", photos=None, mobiles=Non
         parts.append(table(['Metric', 'Observed value'], [[k, report_value(k, step.get('metrics', {}).get(k))] for k in keys]) if keys else '<p>No measurements available.</p>')
     parts.append('<p>Original run evidence remains separate. Viewing this report does not verify evidence integrity. '
                  'Use the survey evidence ZIP for original bundles and the integrity manifest.</p></body></html>')
-    return '\n'.join(parts)
+    from .legal import finish_html
+    return finish_html('\n'.join(parts))

@@ -15,7 +15,7 @@ Every interface is receive-only or read-only. Nothing in this list transmits, in
 This is the order the owner's equipment and plans suggest. The owner has a HackRF and some cellular routers, and plans a USRP B210 for a private cellular deployment.
 
 1. **Field checks with the owner's HackRF.** These cover the receiver sections, the band survey and the spectrum views, recorded on the 1.0 field acceptance worksheet.
-2. **Cellular routers.** This needs the brands and models on hand. The work reads router status through local read-only pages or SNMP, with credentials entered for each session and never stored.
+2. **Cellular routers.** The owner has a Cradlepoint W1850, a Sierra Wireless AirLink (reported as AV50, model to confirm; the nearest models are the RV50, RV50X and RV55) and a third router still to identify. The work reads router status through local read-only pages or SNMP, with credentials entered for each session and never stored.
 3. **USRP B210 field qualification.** Once the B210 arrives, sweep a known source with both the B210 and the HackRF and compare. While the B210 is serving the private network it cannot sweep, and readiness says so.
 4. **Location.** u-blox F9P accuracy fields, then the Windows Location API.
 5. **Spectrum analyzers.** Signal Hound, tinySA, RF Explorer and SCPI bench analyzers. These give calibrated levels, which the SDRs cannot.
@@ -61,7 +61,9 @@ This is the order the owner's equipment and plans suggest. The owner has a HackR
 
 | Family | Status | Interface | Note |
 |---|---|---|---|
-| Cellular routers | Planned | Router local status API or SNMP (read-only) | Needs brand and model. Read-only status pages or SNMP; credentials entered per session and never stored. |
+| Cradlepoint W1850 | Planned | NetCloud OS local status API (read-only) | Owner has one. Outdoor 5G wideband adapter. Read WAN and modem signal status with a local login entered per session and never stored. |
+| Sierra Wireless AirLink RV50 / RV50X / RV55 | Planned | ALEOS SNMP or status pages (read-only) | Owner has one, reported as AV50; confirm the model on its label. Read signal and WAN status; credentials entered per session and never stored. |
+| Cellular routers | Planned | Router local status API or SNMP (read-only) | Other brands, including the owner's third router (model to confirm). Read-only status pages or SNMP; credentials entered per session and never stored. |
 
 ## Location
 

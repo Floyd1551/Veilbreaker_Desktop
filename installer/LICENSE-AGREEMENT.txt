@@ -1,0 +1,41 @@
+﻿VEILBREAKER DESKTOP LICENCE AGREEMENT
+DRAFT — for attorney review. Not yet reviewed; do not rely on it as final terms.
+
+Copyright © 2026 Jesse C. Floyd. All rights reserved.
+
+1. Licence. Jesse C. Floyd ("the Licensor") grants you a personal, non-exclusive,
+   non-transferable licence to install and use this copy of Veilbreaker Desktop
+   ("the Software") for your own diagnostic work.
+
+2. Restrictions. You may not copy (except for backup), distribute, sublicense, rent,
+   sell or publish the Software, or modify, decompile or reverse-engineer it except
+   where the law allows this despite this restriction.
+
+3. Third-party components. The Software includes open-source components licensed
+   under their own terms, listed in THIRD-PARTY-NOTICES.txt and the
+   third-party-licenses folder. Nothing in this agreement limits your rights under
+   the licences of the third-party components, including your rights under the GNU
+   LGPL to replace the LGPL libraries (Qt, Qt for Python, GEOS, libiconv), to obtain
+   their source code and to reverse-engineer the Software as far as needed to debug
+   such modifications.
+
+4. Data. Cell reference data from OpenCellID (opencellid.org) is licensed CC BY-SA
+   4.0 and is provided as a separate data file under that licence. Measurements,
+   reports and evidence you create with the Software belong to you.
+
+5. Receive-only use. The Software is receive-only. It does not transmit, intercept
+   communications or change device configuration. You are responsible for using it
+   lawfully, including any radio, privacy and property-access rules that apply to you.
+
+6. No warranty. The Software is provided "as is", without warranty of any kind.
+   Its findings are diagnostic aids, not certified measurements; check them before
+   relying on them.
+
+7. Limitation of liability. To the extent the law allows, the Licensor is not liable
+   for any indirect, incidental or consequential damages arising from use of the
+   Software.
+
+8. Termination. This licence ends if you breach it. On termination, uninstall the
+   Software.
+
+9. Governing law. [To be set on attorney review.]

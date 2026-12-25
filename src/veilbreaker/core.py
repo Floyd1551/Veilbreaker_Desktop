@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Veilbreaker Diagnostic Reasoning Engine
-NetworkHub / Outpost Relay
+Copyright © 2026 Jesse C. Floyd. All rights reserved.
 
 An explainable, evidence-weighted diagnostic engine for field networking,
 cellular/FWA, WAN, Wi-Fi, DNS, MTU and device-health troubleshooting.
@@ -4856,7 +4856,12 @@ def report_to_html(report: DiagnosticReport, metadata: Mapping[str, Any]) -> str
 <style>body{{font-family:system-ui,-apple-system,sans-serif;max-width:1100px;margin:40px auto;padding:0 20px;color:#13202b}}h1{{margin-bottom:0}}.muted{{color:#617181}}table{{border-collapse:collapse;width:100%}}td,th{{border-bottom:1px solid #ddd;padding:9px;text-align:left}}section{{border-left:4px solid #778899;padding-left:14px;margin:20px 0}}code{{background:#eef2f4;padding:2px 5px}}.evidence{{margin:6px 0 0;padding-left:18px;color:#3d4d5c;font-size:.92em}}.notice{{background:#f3f6f8;border-left:4px solid #2a8f99;padding:10px 14px}}</style></head><body>
 <h1>Veilbreaker Field Diagnostic Report</h1><p class='muted'>Run {esc(metadata.get('run_id'))} · Site {esc(metadata.get('site_id'))} · {esc(metadata.get('timestamp'))}</p>
 <h2>Assessment</h2><ul>{summaries}</ul>{cellular_section}<h2>Ranked hypotheses</h2><p class='notice'>{esc(SCORE_NOTICE)}</p><table><tr><th>#</th><th>Hypothesis and evidence</th><th>Heuristic score</th><th>Status</th></tr>{hyp_rows}</table>
-<h2>Findings</h2>{finding_blocks}<h2>Next best tests</h2><ol>{test_blocks}</ol></body></html>"""
+<h2>Findings</h2>{finding_blocks}<h2>Next best tests</h2><ol>{test_blocks}</ol>{_copyright_footer()}</body></html>"""
+
+
+def _copyright_footer() -> str:
+    from .legal import finish_html
+    return finish_html("")
 
 
 def write_evidence_pack(config: AppConfig, run_id: str, metrics: Mapping[str, Any], report: DiagnosticReport,

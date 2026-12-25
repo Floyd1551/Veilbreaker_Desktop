@@ -135,6 +135,7 @@ def main():
     if "PySide6 " not in notice.read_text(encoding="utf-8"):
         raise RuntimeError("Third-party notices are incomplete")
     shutil.copy2(ROOT / "README.md", bundle / "README.md")
+    shutil.copy2(ROOT / "LICENSE", bundle / "LICENSE.txt")
     shutil.copytree(ROOT / "docs", bundle / "docs", dirs_exist_ok=True)
     offline_manifest = None
     map_file = ROOT / "map-packs/CONUS-overview-20261019.pmtiles"

@@ -56,4 +56,5 @@ def report_html(result, notes='', updated_utc=None):
     refs = sorted({(r['point'], r.get('baseline_run') or 'Unavailable', r.get('current_run') or 'Unavailable') for r in rows})
     parts.extend(['<h2>Run references</h2>', table(['Point', 'Baseline run', 'Current run'], refs),
                   '<p>This report is a comparison snapshot, not an integrity verification. Original survey and run evidence remain unchanged.</p></body></html>'])
-    return '\n'.join(parts)
+    from .legal import finish_html
+    return finish_html('\n'.join(parts))

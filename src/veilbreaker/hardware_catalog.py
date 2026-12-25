@@ -66,8 +66,12 @@ CATALOG: Tuple[CatalogEntry, ...] = (
     CatalogEntry("Cinterion ELS61 / EXS82", "Cellular modems", _P, "AT serial", "Generic 3GPP today. Needs the vendor AT manual."),
     CatalogEntry("External modem or router adapter (JSON)", "Cellular modems", _F, "JSON command", "Adapter-defined values.", "json"),
     # Cellular routers
+    CatalogEntry("Cradlepoint W1850", "Cellular routers", _P, "NetCloud OS local status API (read-only)",
+                 "Owner has one. Outdoor 5G wideband adapter. Read WAN and modem signal status with a local login entered per session and never stored."),
+    CatalogEntry("Sierra Wireless AirLink RV50 / RV50X / RV55", "Cellular routers", _P, "ALEOS SNMP or status pages (read-only)",
+                 "Owner has one, reported as AV50; confirm the model on its label. Read signal and WAN status; credentials entered per session and never stored."),
     CatalogEntry("Cellular routers", "Cellular routers", _P, "Router local status API or SNMP (read-only)",
-                 "Needs brand and model. Read-only status pages or SNMP; credentials entered per session and never stored."),
+                 "Other brands, including the owner's third router (model to confirm). Read-only status pages or SNMP; credentials entered per session and never stored."),
     # Location
     CatalogEntry("gpsd", "Location", _F, "gpsd JSON (TCP 2947)", _FIXTURE),
     CatalogEntry("USB GPS (NMEA 0183 serial)", "Location", _F, "Serial, read only", _FIXTURE + " The port is never written."),
