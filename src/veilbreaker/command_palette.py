@@ -18,6 +18,8 @@ CONFIGURATION_KEYWORDS = {
     'RF receiver': 'hackrf sdr discover receivers sweep preset capture gain bin width',
     'Readiness': 'diagnostic prerequisites doctor serial ports drivers self-test',
     'Offline data': 'regional terrain structure tower packs',
+    'Hardware catalog': ('hardware catalog roadmap supported devices planned qualified kraken krakensdr ekahau sidekick '
+                         'ibwave netally aircheck etherscope signal hound tinysa rf explorer scpi analyzer f9p router'),
 }
 
 
