@@ -314,7 +314,7 @@ class ConfigurationSectionTests(GuiFinishBase):
     def test_configuration_sections_flat(self):
         tabs = self.window.configuration_tabs
         expected = [name for _group, names in CONFIGURATION_GROUPS for name in names]
-        self.assertEqual(expected, ['Network', 'Cellular', 'Starlink', 'Spectrum receivers', 'GPS', 'Instruments', 'RF receiver', 'Wireless survey', 'Readiness', 'Offline data'])
+        self.assertEqual(expected, ['Network', 'Cellular', 'Starlink', 'Spectrum receivers', 'GPS', 'Instruments', 'RF receiver', 'Wireless survey', 'Readiness', 'Offline data', 'Hardware catalog'])
         self.assertEqual([tabs.tabText(i) for i in range(tabs.count())], expected)
         self.assertEqual(self.window.pages.widget(4).findChildren(QTabWidget), [])
         self.assertFalse(hasattr(self.window, 'settings_tabs'))

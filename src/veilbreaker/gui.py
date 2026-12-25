@@ -128,7 +128,7 @@ RECEIVER_TOOLS = ("hackrf_info", "hackrf_sweep", "soapy_power", "rtl_test", "rtl
 CONFIGURATION_GROUPS = (
     ("Connections", ("Network", "Cellular", "Starlink", "Spectrum receivers", "GPS", "Instruments")),
     ("Receiver", ("RF receiver", "Wireless survey")),
-    ("Field readiness", ("Readiness", "Offline data")),
+    ("Field readiness", ("Readiness", "Offline data", "Hardware catalog")),
 )
 # Investigate result sections, grouped. Navigate by name with MainWindow.show_result.
 RESULT_GROUPS = (
@@ -882,6 +882,9 @@ class MainWindow(QMainWindow):
         offline_layout.addWidget(button("NOAA Weather Radio transmitters…", self.open_noaa_reference))
         offline_layout.addStretch(1)
         self.configuration_tabs.addTab(offline, "Offline data")
+        from .hardware_catalog_ui import HardwareCatalogPanel
+        self.hardware_catalog = HardwareCatalogPanel()
+        self.configuration_tabs.addTab(self.hardware_catalog, "Hardware catalog")
         layout.addWidget(label("CHECK OUTPUT", "eyebrow"))
         self.tool_output = QPlainTextEdit()
         self.tool_output.setReadOnly(True)
