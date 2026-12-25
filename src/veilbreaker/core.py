@@ -1237,6 +1237,13 @@ class SDRConfig:
     vga_gain_db: int = 20
     amp_enable: bool = False
     antenna_power: bool = False
+    # Receiver type (receivers.RECEIVER_TYPES); HackRF unless the operator chooses another.
+    receiver: str = "hackrf"
+    # SoapySDR device string (for example driver=uhd) or RTL-SDR index; blank uses the first device.
+    device: Optional[str] = None
+    # Gain and sample rate for soapy_power and rtl_power; HackRF uses lna_gain_db and vga_gain_db.
+    gain_db: int = 30
+    sample_rate_hz: int = 2_000_000
 
 
 INSTRUMENT_MODELS = ("hlk_ld2450", "hlk_ld6004", "json_lines")
@@ -1455,9 +1462,14 @@ class AppConfig:
         sdr_raw = raw.get("sdr")
         if isinstance(sdr_raw, Mapping):
             s = SDRConfig()
-            for name in ("enabled", "tools_dir", "serial", "bin_width_hz", "sweeps", "lna_gain_db", "vga_gain_db", "amp_enable", "antenna_power"):
+            for name in ("enabled", "tools_dir", "serial", "bin_width_hz", "sweeps", "lna_gain_db", "vga_gain_db", "amp_enable", "antenna_power",
+                         "device", "gain_db", "sample_rate_hz"):
                 if name in sdr_raw:
                     setattr(s, name, sdr_raw[name])
+            from .receivers import normalise_receiver
+            s.receiver, note = normalise_receiver(sdr_raw.get("receiver", "hackrf"))
+            if note:
+                s.receiver_note = note  # not a dataclass field, so never saved
             ranges = []
             for item in sdr_raw.get("ranges", []) or []:
                 if isinstance(item, Mapping):
@@ -3596,6 +3608,11 @@ class SweepSummary:
     csv_path: str
 
 
+def _make_receiver(config: "SDRConfig", artifact_dir: Path) -> "HackRFCollector":
+    from .receivers import make_receiver
+    return make_receiver(config, artifact_dir)
+
+
 class HackRFCollector:
     """HackRF Pro integration using official HackRF host tools.
 
@@ -4972,7 +4989,7 @@ class VeilbreakerApplication:
             notes.extend(f"iperf3: {x}" for x in n)
 
         if sdr or self.config.sdr.enabled:
-            hc = HackRFCollector(self.config.sdr, artifact_dir)
+            hc = _make_receiver(self.config.sdr, artifact_dir)
             captured = self.acquisition.collect("hackrf", hc.collect,
                 complete=lambda result: bool(self.config.sdr.ranges) and len(result[2]) == len(self.config.sdr.ranges),
                 expected=[(f"sdr_{re.sub(r'[^a-z0-9]+', '_', r.label.lower()).strip('_')}_median_db",) for r in self.config.sdr.ranges])
@@ -5124,7 +5141,7 @@ def doctor(config: AppConfig) -> Tuple[int, str]:
     else:
         ck("Native network collector", False, f"{platform.system()} is not a primary supported platform")
     ck("iperf3 (optional throughput)", command_exists("iperf3"), shutil.which("iperf3") or "not found")
-    hackrf = HackRFCollector(config.sdr, config.artifacts_dir / "doctor")
+    hackrf = _make_receiver(config.sdr, config.artifacts_dir / "doctor")
     ck("hackrf_info (optional SDR)", bool(hackrf.tool_path("hackrf_info")), hackrf.tool_path("hackrf_info") or "not found")
     ck("hackrf_sweep (optional SDR)", bool(hackrf.tool_path("hackrf_sweep")), hackrf.tool_path("hackrf_sweep") or "not found")
 
@@ -5677,7 +5694,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return 0
 
         if args.command == "sdr":
-            hc = HackRFCollector(cfg.sdr, cfg.artifacts_dir / ("sdr-" + _dt.datetime.now().strftime("%Y%m%d-%H%M%S")))
+            hc = _make_receiver(cfg.sdr, cfg.artifacts_dir / ("sdr-" + _dt.datetime.now().strftime("%Y%m%d-%H%M%S")))
             if args.sdr_command == "info":
                 m, notes = hc.info()
                 print(json.dumps({"metrics": m, "notes": notes}, indent=2))

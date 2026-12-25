@@ -42,7 +42,7 @@ def check_selected(config, options):
             executable('nmcli')
         add('Wi-Fi scan', 'Untested', 'Windows may require location permission; the Wi-Fi adapter must be enabled. No scan run by this checklist.')
     if options.get('sdr'):
-        collector = core.HackRFCollector(config.sdr, config.artifacts_dir / 'readiness')
+        collector = core._make_receiver(config.sdr, config.artifacts_dir / 'readiness')
         for name in ('hackrf_info', 'hackrf_sweep'):
             path = collector.tool_path(name)
             add(name, 'Available' if path else 'Missing', path or 'Set HackRF tools directory in Configuration.')
@@ -51,7 +51,7 @@ def check_selected(config, options):
         add('HackRF connection', 'Untested', 'Use Discover HackRF in Configuration › RF receiver; verify antenna and receiver settings. No device opened by this checklist.')
     if options.get('band_survey'):
         from .wireless_profiles import PROFILES
-        collector = core.HackRFCollector(config.sdr, config.artifacts_dir / 'readiness')
+        collector = core._make_receiver(config.sdr, config.artifacts_dir / 'readiness')
         for name in ('hackrf_info', 'hackrf_sweep'):
             if not any(row['item'] == name for row in rows):
                 path = collector.tool_path(name)

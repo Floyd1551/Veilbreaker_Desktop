@@ -62,7 +62,7 @@ def execute(request, progress=None):
     if action == "ports":
         return {"text": json.dumps([core.asdict(p) for p in core.list_serial_ports()], indent=2)}
     if action == "hackrf_info":
-        metrics, notes = core.HackRFCollector(cfg.sdr, cfg.artifacts_dir / "discovery").info()
+        metrics, notes = core._make_receiver(cfg.sdr, cfg.artifacts_dir / "discovery").info()
         return {"text": json.dumps({"metrics": metrics, "notes": notes}, indent=2), "returncode": 0 if metrics.get("sdr_present") else 1}
     if action == "drivers":
         return {"text": json.dumps(core.CellularModemCollector.compatibility_matrix(), indent=2)}
