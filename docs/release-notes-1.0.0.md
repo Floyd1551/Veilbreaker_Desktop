@@ -56,7 +56,7 @@ Veilbreaker Mobile **0.8.39-dev** (version code 48, application ID `com.veilbrea
 
 ## Licence
 
-Copyright © 2026 Jesse C. Floyd. All rights reserved. Proprietary; see `LICENSE.txt` in the build. Open-source components, their licences and the LGPL written offer are listed in `THIRD-PARTY-NOTICES.txt`. Bundled data keeps its own licence: OpenStreetMap (ODbL), OpenCellID (CC BY-SA 4.0) and FCC public data.
+Copyright © 2026 Jesse C. Floyd. All rights reserved. Proprietary; see `LICENSE.txt` in the build. Open-source components, their licences and the written offer for LGPL and MPL source are listed in `THIRD-PARTY-NOTICES.txt`. Bundled data keeps its own licence: OpenStreetMap (ODbL), OpenCellID (CC BY-SA 4.0) and FCC public data.
 
 ## Verifying a download
 

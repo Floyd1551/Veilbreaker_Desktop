@@ -2,6 +2,16 @@
 
 Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest entries at the top. Record what was verified, not just what was changed. The project owner has final authority over scope, architecture and releases.
 
+## 2026-12-26 — Claude: FreeXL and SpatiaLite under MPL-1.1 (branch `claude/sleepy-maxwell-cb546k`)
+
+The owner asked for the best licensing option, which closes the last open item of R-6. FreeXL and SpatiaLite (Windows only, inside the rasterio wheel) are offered under MPL-1.1, GPL-2.0+ or LGPL-2.1+. **MPL-1.1 is chosen.** Its copyleft covers only those libraries' own files, which ship unmodified. Unlike the GPL it puts no terms on Veilbreaker, and unlike LGPL 2.1 §6 it has no reverse-engineering clause.
+
+- MPL 1.1 §3.2 and §3.6 require the source to stay available and the notice to say where. The notice now states the choice, that the libraries are unmodified, and both source locations. The written offer covers FreeXL and SpatiaLite and says "the versions this release bundles": the native versions were never actually listed in the file.
+- `tools/archive_lgpl_sources.py` now requires `--freexl` and `--spatialite` and fetches their gaia-gis.it archives. Those are unchecked, because the site publishes no checksum.
+- The MPL 1.1 text was already shipped for both (`third-party-licenses/native/`).
+- Tests: `MplElectionTests` (notice statement, offer), `SourceArchiveTests` (URLs, required versions). They failed first and now pass, together with `test_legal`, `test_release_blockers` and `test_review_wave4` (OK).
+- Recorded in the licensing record, PERMISSIONS and the review's wave 4 status. Removed from PROJECT_STATE's open items.
+
 ## 2026-12-26 — Claude: 1.0 review wave 4, documentation and release (branch `claude/sleepy-maxwell-cb546k`)
 
 Every item from R-1 to R-10 in [the 1.0 review](../qualification/1.0-review-2026-12-25.md) is fixed. The version is still 0.77.0rc1. The checks are in `tests/test_review_wave4.py` (34 tests), which failed first: 29 failures and 12 errors. Its licence-section regex lacked multiline mode, so it could only match the first line of the file; it now uses `(?m)`.

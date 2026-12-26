@@ -45,6 +45,7 @@ Recorded in the coordination log as given in the owner's conversation with Claud
 | D-3: update Veilbreaker Mobile to match the Desktop work | `android-companion/` changes are authorised for that work |
 | D-4: "live" means merging to main; the repository stays private | Merge at 1.0.0, then a consistency review. No public release |
 | D-5: the owner stages OpenCellID exports for MCC 310 and 312–316 | The owner's account token is never handled by an agent or stored in the repository |
+| FreeXL and SpatiaLite under MPL-1.1 (2026-12-26: "Go for the best licensing option") | Chosen from their MPL-1.1 / GPL / LGPL options; recorded in the licensing record and the notices |
 | Hardware: a HackRF now, a B210 later, three cellular routers | Receive-only use; equipment in `docs/planning/OWNER_HARDWARE.md` |
 
 A tag build creates a **draft** GitHub release; publishing it remains the owner's action.

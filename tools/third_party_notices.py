@@ -24,13 +24,14 @@ QT_SOURCES = ('https://download.qt.io/official_releases/QtForPython/',
 QT_WEBENGINE = 'https://doc.qt.io/qt-6/qtwebengine-licensing.html'
 QT_WEBENGINE_TEXTS = TEXTS / 'qtwebengine'  # Qt's licensing page for the bundled 6.11 series, with its checksum
 WRITTEN_OFFER = [
-    'Written offer for LGPL source code',
-    '----------------------------------',
+    'Written offer for LGPL and MPL source code',
+    '------------------------------------------',
     'This offer is valid for three years from the date you received this copy of Veilbreaker. Jesse C.',
     'Floyd will give anyone who asks the complete corresponding source code of the LGPL-licensed',
-    'components it includes - Qt, Qt for Python (PySide6, Shiboken), GEOS and libiconv - in the',
-    'versions listed in this file, for no more than the cost of physically performing the',
-    'distribution. The same sources are published at the URLs above. To ask, write to',
+    'components it includes - Qt, Qt for Python (PySide6, Shiboken), GEOS and libiconv - and of the',
+    'MPL-1.1 components FreeXL and SpatiaLite, in the versions this release bundles, for no more',
+    'than the cost of physically performing the distribution. The same sources are published at',
+    'the URLs above. To ask, write to',
     'Floyd1551@gmail.com and name the Veilbreaker version you received.',
 ]
 
@@ -87,6 +88,16 @@ LINKED_TERMS = {'Microsoft Visual C++ runtime': 'https://visualstudio.microsoft.
 STATEMENTS = {
     'IJG libjpeg': 'This software is based in part on the work of the Independent JPEG Group.',
     'libjpeg-turbo': 'This software is based in part on the work of the Independent JPEG Group.',
+    # Both are offered under MPL-1.1, GPL-2.0-or-later or LGPL-2.1-or-later. MPL 1.1 is chosen: its
+    # copyleft covers only these libraries' own files and puts no terms on Veilbreaker. It asks that
+    # the source stay available (s.3.2) and that the notice say where (s.3.6).
+    'FreeXL': ('FreeXL is used under the Mozilla Public License 1.1, chosen from the MPL-1.1, GPL-2.0-or-later\n'
+               '  and LGPL-2.1-or-later options its authors offer, and is unmodified. Source code:\n'
+               '  https://www.gaia-gis.it/fossil/freexl, and from Jesse C. Floyd under the written offer below.'),
+    'SpatiaLite': ('SpatiaLite is used under the Mozilla Public License 1.1, chosen from the MPL-1.1,\n'
+                   '  GPL-2.0-or-later and LGPL-2.1-or-later options its authors offer, and is unmodified. Source\n'
+                   '  code: https://www.gaia-gis.it/fossil/libspatialite, and from Jesse C. Floyd under the\n'
+                   '  written offer below.'),
 }
 
 # Library stem (file name without "lib", hash and extension, lower case) -> component.
