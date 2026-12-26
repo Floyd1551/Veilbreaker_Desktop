@@ -177,7 +177,9 @@ class MainActivity : Activity() {
         val branding=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
         branding.addView(TextView(this).apply { text="VEILBREAKER";textSize=16f;letterSpacing=0.04f;setTypeface(null,Typeface.BOLD);setTextColor(Color.parseColor("#edf5f8")) })
         val installedVersion=runCatching { packageManager.getPackageInfo(packageName,0).versionName }.getOrNull() ?: "unknown"
-        branding.addView(TextView(this).apply { text="OUTPOST RELAY  ·  $installedVersion";textSize=10f;setTextColor(Color.parseColor("#b2c7ce")) })
+        branding.addView(TextView(this).apply { text=AppIdentity.headerSubtitle(installedVersion);textSize=10f;setTextColor(Color.parseColor("#b2c7ce")) })
+        fun showAbout() { AlertDialog.Builder(this).setTitle("About ${AppIdentity.PRODUCT}").setMessage(AppIdentity.aboutText(installedVersion)).setPositiveButton("Close", null).show() }
+        branding.apply { isClickable=true;isFocusable=true;minimumHeight=dp(48);gravity=Gravity.CENTER_VERTICAL;contentDescription="${AppIdentity.PRODUCT} $installedVersion. About and licences.";setPadding(dp(10),0,dp(10),0);setOnClickListener { showAbout() } }
         header.addView(branding);shell.addView(header)
         val content=FrameLayout(this)
         shell.addView(content,LinearLayout.LayoutParams(-1,0,1f))
@@ -392,6 +394,9 @@ class MainActivity : Activity() {
         }, captureProvider = { capture })
         val workspaces=listOf(calculatorWorkspace,WirelessReferenceWorkspace(this),planningWorkspace,onlineWorkspace)
         workspaces.forEach { tools.addView(it) }
+        val aboutCard=card(tools,"About and licences")
+        text(aboutCard,"${AppIdentity.PRODUCT} $installedVersion · ${AppIdentity.COPYRIGHT}",12f)
+        button(aboutCard,"Show copyright and third-party notices") { showAbout() }
         showTools = { selected ->
             workspaces.forEachIndexed { i, workspace -> workspace.visibility=if(i==selected) View.VISIBLE else View.GONE }
             tabs.forEachIndexed { i, tab ->

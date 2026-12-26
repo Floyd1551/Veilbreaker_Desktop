@@ -17,6 +17,6 @@ Each result retains the dataset identities, source metadata, checksums and limit
 
 ## Mobile survey compatibility
 
-Desktop accepts the audited shared-receipt timing contract from capture versions 0.8.25-dev, 0.8.30-dev and 0.8.39-dev. The installed Mobile 0.8.39 APK reports 0.8.30-dev in its capture envelope because of a previous hardcoded label. Mobile source now records its build version automatically.
+Desktop accepts the audited shared-receipt timing contract from capture versions 0.8.25-dev, 0.8.30-dev, 0.8.39-dev and 0.8.40-dev (reviewed 2026-12-26: 0.8.40-dev did not change capture timing). The installed Mobile 0.8.39 APK reports 0.8.30-dev in its capture envelope because of a previous hardcoded label. Mobile source now records its build version automatically.
 
 Cellular values still require qualified phone location, complete cell identity and fresh observations within the existing timing limits. Unknown capture versions require an explicit compatibility review.

@@ -20,7 +20,7 @@ Use `git log` for the exact head; this file is not updated on every commit.
 | Item | Version |
 | --- | --- |
 | Desktop and CLI source | **0.77.0rc1** in `pyproject.toml` and `src/veilbreaker/__init__.py`. It becomes 1.0.0 when the planned cycle is complete (owner decision), not before |
-| Veilbreaker Mobile source | **0.8.39-dev**, version code 48, application ID `com.veilbreaker.companion`. Updating Mobile for the Desktop work is assigned (D-3) and not yet done |
+| Veilbreaker Mobile source | **0.8.40-dev**, version code 49, application ID `com.veilbreaker.companion`. Updated on 2026-12-26 for the Desktop work (D-3): calculators, private networks, branding and notices |
 | Owner's installed Desktop | Installed from CI builds of this branch over earlier builds, keeping history and offline data. The handoff log records each install and its commit |
 
 ## Repository structure
@@ -69,13 +69,12 @@ These are implemented code paths. They are not physical qualification; see below
 | --- | --- |
 | Source gate (`run_source_tests`, one process per module) | See the newest entry in the [handoff log](docs/planning/AGENT_HANDOFF.md) for the current count; every module passes with one Windows-only skip |
 | CI, Windows and Ubuntu 24.04 | Source tests, frozen CLI and GUI, map and terrain smokes, installer and `.deb` lifecycle. Run IDs are in the handoff log |
-| Android | Last recorded on 2026-12-20: 317 tests in 90 suites. Mobile source has not changed since |
+| Android | 2026-12-26, 0.8.40-dev: 330 tests in 93 suites, 0 failures, debug APK built (local Gradle; CI run in the handoff log) |
 
 **Not field-qualified yet.** No receiver, modem, Starlink terminal, GPS, radar or Bluetooth adapter has completed the [field acceptance protocol](docs/qualification/field-acceptance-protocol-1.0.md). Historical physical evidence: a September HackRF receive sweep, Windows host collection and a user-confirmed Android USB diagnostic after the 0.35.0rc2 fix. Passing tests are not hardware validation.
 
 ## Open items toward 1.0.0
 
 1. Field acceptance with the owner's equipment, listed in [OWNER_HARDWARE.md](docs/planning/OWNER_HARDWARE.md). See the [readiness tracker](docs/qualification/1.0-readiness-2026-12-23.md).
-2. Veilbreaker Mobile update to match the Desktop work (D-3).
-3. Version 1.0.0, then a tagged build, install on the owner's PC with data preserved, merge to main and the consistency review.
-4. Owner items: OpenCellID exports for MCC 310 and 312–316 (D-5; without them AT&T and T-Mobile cells show "not found"), attorney review of the licence agreement before release to others, and code signing when others install it.
+2. Version 1.0.0, then a tagged build, install on the owner's PC with data preserved, merge to main and the consistency review.
+3. Owner items: OpenCellID exports for MCC 310 and 312–316 (D-5; without them AT&T and T-Mobile cells show "not found"), attorney review of the licence agreement before release to others, and code signing when others install it.

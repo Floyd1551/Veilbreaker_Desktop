@@ -152,6 +152,7 @@ class OnlineLookupWorkspace(
                 result.text = "Enter an API key and valid decimal cell identifiers. MCC needs 3 digits; MNC needs 2 or 3."
                 return@setOnClickListener
             }
+            OpenCellLookup.privateNetworkRefusal(query)?.let { result.text = it; return@setOnClickListener }
             val request = ++generation
             button.isEnabled = false; chooseCapture.isEnabled = false; saveKey.isEnabled = false; clearKey.isEnabled = false; fields.forEach { it.isEnabled = false }; radio.isEnabled = false; result.text = "Looking up the entered cell…"
             Thread {

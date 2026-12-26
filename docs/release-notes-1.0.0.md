@@ -41,7 +41,7 @@ Veilbreaker 1.0 is the first full release of the field diagnostic workstation fo
 
 ## Compatible Veilbreaker Mobile
 
-Veilbreaker Mobile **0.8.39-dev** (version code 48, application ID `com.veilbreaker.companion`) works with this release, both for saved captures and for live USB input. A Mobile update for the Desktop work of December is planned. When it ships, these notes will name the new version; capture formats stay compatible. See [installing Veilbreaker Mobile](android-companion-install.md).
+Veilbreaker Mobile **0.8.40-dev** (version code 49, application ID `com.veilbreaker.companion`) is the matching Mobile build, for both saved captures and live USB input. It adds the nine calculators Desktop gained in December (with the same formulas), names test and private networks (MCC 001, MCC 999, CBRS 315-010) and sends no OpenCellID lookup for them, replaces the old "Outpost Relay" header with the product name, and adds an About page with the copyright and third-party notices. Captures from 0.8.25-dev, 0.8.30-dev, 0.8.39-dev and 0.8.40-dev keep their survey timing on import; the capture format is unchanged. See [installing Veilbreaker Mobile](android-companion-install.md).
 
 ## Known limits
 

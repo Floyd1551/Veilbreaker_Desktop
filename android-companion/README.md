@@ -1,4 +1,4 @@
-# Veilbreaker Mobile 0.8.39-dev development build
+# Veilbreaker Mobile 0.8.40-dev development build
 
 Android 10/API 29 or newer. Public LTE/NR and, when reported, GSM/WCDMA/TD-SCDMA/CDMA cell snapshots and bounded foreground USB sessions, with explicit SIM selection and user permissions. Optional phone location capture; no raw modem feed. Desktop analysis currently accepts only LTE/NR serving cells; legacy cells remain reference evidence.
 
@@ -11,8 +11,12 @@ USB session before opening it. See [the consolidation plan](../docs/android-mobi
 for remaining migration and reporting work.
 
 Overview, Diagnose, Survey, Reports and Tools pages remain inside the same foreground
-workspace. Tools offers 38 searchable offline engineering calculators, two
-additional two-way converters, 53 reference entries and 10 field guides.
+workspace. Tools offers 47 searchable offline engineering calculators, two
+additional two-way converters, 59 reference entries and 10 field guides.
+The nine calculators added in 0.8.40-dev use the same formulas as Veilbreaker
+Desktop: great-circle distance and initial bearing, DMS to decimal degrees,
+antenna downtilt, receiver sensitivity, antenna effective aperture, radar
+radome thickness and spacing, and FMCW range resolution.
 Calculator input drafts are retained while switching tools or filtering during
 the current app session; they are not saved as measurement evidence and do not
 survive an app restart.
@@ -49,6 +53,9 @@ no GPS coordinates or measurements are sent. OpenCellID results are community-de
 cell-position estimates, not verified tower or serving-antenna locations; missing
 results do not imply an absence of service. OpenCellID account terms, request
 limits, and CC BY-SA 4.0 attribution apply. No credential is bundled.
+Test and private networks (MCC 001, MCC 999 and the CBRS shared HNI 315-010)
+are named in the cell views, and the app sends no lookup for them, because
+public databases do not list them. Desktop applies the same rules.
 After a successful lookup, the operator can explicitly send the candidate
 coordinates to FWA planning after confirming replacement of the candidate-site
 fields. Explicitly saved FWA inputs retain the candidate's source, identity,
@@ -204,3 +211,12 @@ map; operator-supplied image settings are available on demand.
 A PNG with no EXIF orientation metadata can be used when the operator supplies
 a north-up image; declared rotated, mirrored or undefined orientations remain
 unsupported. The app does not verify image orientation or geographic bounds.
+
+## About and licences
+
+Tap the Veilbreaker name in the header, or use **About and licences** at the end
+of the Tools page, for the version, copyright and third-party notices.
+Copyright © 2026 Jesse C. Floyd. All rights reserved. Veilbreaker Mobile is
+proprietary software, licensed on the same terms as Veilbreaker Desktop. The APK
+contains the Kotlin standard library (Apache License 2.0); the online street map
+shows © OpenStreetMap contributors (ODbL), and OpenCellID results are CC BY-SA 4.0.

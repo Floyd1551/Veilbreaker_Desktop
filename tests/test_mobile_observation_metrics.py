@@ -31,12 +31,12 @@ def model(*rows):
 
 class MobileObservationMetricTests(unittest.TestCase):
     def test_current_collector_versions_are_grouped_and_unknown_versions_are_rejected(self):
-        for version in ('0.8.30-dev', '0.8.39-dev', '0.8.40-dev', 'other'):
+        for version in ('0.8.30-dev', '0.8.39-dev', '0.8.40-dev', '0.8.41-dev', 'other'):
             with self.subTest(version=version):
                 point = row('one')
                 point['mobile_aligned']['context']['phone_lte_rsrp']['companion_version'] = version
                 data = model(point)
-                expected = ['phone_lte_rsrp'] if version in ('0.8.30-dev', '0.8.39-dev') else []
+                expected = ['phone_lte_rsrp'] if version in ('0.8.30-dev', '0.8.39-dev', '0.8.40-dev') else []
                 self.assertEqual(available_observation_metrics(data, 'capture-a'), expected)
 
     def test_complete_cell_group_scopes_values_and_relative_scale_to_exact_features(self):

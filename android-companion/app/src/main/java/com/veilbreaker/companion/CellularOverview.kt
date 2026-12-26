@@ -121,7 +121,8 @@ object CellularOverview {
             val cqi = cell.optJSONObject("radio_details")?.optJSONArray("nr_csi_cqi_report")
             val cqiText = if (cqi == null) "" else "\nNR CSI CQI report (wideband or ordered subbands): $cqi" + if (cell.optJSONObject("radio_details")?.optBoolean("nr_csi_cqi_truncated") == true) " (truncated)" else ""
             return "${obs.getString("subscription_key")} / ${role(cell)} / $radio ${bandLabel(radio,identity,plan)}$legacyNote\n" +
-                "Carrier $carrier | MCC/MNC ${value(identity,"mcc")}/${value(identity,"mnc")}\n" +
+                "Carrier $carrier | MCC/MNC ${value(identity,"mcc")}/${value(identity,"mnc")}" +
+                (PrivateNetworks.label(identity.optString("mcc"), identity.optString("mnc"))?.let { " ($it)" } ?: "") + "\n" +
                 "Cell ${value(identity,"cell_id")} | $identifiers\n" +
                 measurements(cell,radio) + cqiText + "\n${obs.getString("received_utc")} | $age"
         }

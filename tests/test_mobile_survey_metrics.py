@@ -24,7 +24,7 @@ class MobileSurveyMetricsTests(unittest.TestCase):
         self.assertNotIn('phone_nr_rsrp', row['metrics'])
 
     def test_current_mobile_capture_versions_keep_observation_timing_and_source(self):
-        for version in ('0.8.30-dev', '0.8.39-dev'):
+        for version in ('0.8.30-dev', '0.8.39-dev', '0.8.40-dev'):
             with self.subTest(version=version):
                 capture = copy.deepcopy(self.capture)
                 capture['device']['companion_version'] = version

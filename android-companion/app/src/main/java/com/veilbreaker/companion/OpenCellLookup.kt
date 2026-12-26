@@ -27,6 +27,12 @@ object OpenCellLookup {
         return Query(mcc.toInt(), mnc.toInt(), a, c, radio)
     }
 
+    /** Public databases do not list test or private networks, so no request is made for one. */
+    fun privateNetworkRefusal(q: Query): String? {
+        val label = PrivateNetworks.label(q.mcc.toString().padStart(3, '0'), q.mnc.toString()) ?: return null
+        return "This is a $label. Public cell databases such as OpenCellID do not list test or private networks, so nothing was sent."
+    }
+
     fun parse(body: String, q: Query): Candidate? = runCatching {
         val json = JSONObject(body)
         if (json.has("error") || exactInteger(json.opt("mcc")) != q.mcc.toLong() || exactInteger(json.opt("mnc")) != q.mnc.toLong() ||

@@ -2,9 +2,13 @@ package com.veilbreaker.companion
 
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.asin
+import kotlin.math.atan
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.log10
 import kotlin.math.pow
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Calculations use operator inputs; outputs are estimates, never collected evidence. */
@@ -26,6 +30,25 @@ object EngineeringToolCatalog {
     private fun nonnegative(vararg n: Double) = n.all { it >= 0 }
     private fun whole(n: Double) = n >= 0 && n == kotlin.math.floor(n)
     private fun gamma(swr: Double) = (swr - 1) / (swr + 1)
+    private fun inRange(n: Double, low: Double, high: Double) = n in low..high
+    private fun position(lat: Double, lon: Double) = inRange(lat, -90.0, 90.0) && inRange(lon, -180.0, 180.0)
+    private const val C = 299_792_458.0
+    // Same mean-sphere haversine and initial bearing as Desktop's geodesy.distance_bearing.
+    private const val MEAN_RADIUS_M = 6_371_008.8
+    private fun rad(deg: Double) = deg * PI / 180
+    private fun greatCircleMetres(v: List<Double>): Double? {
+        if (!position(v[0], v[1]) || !position(v[2], v[3])) return null
+        val p1 = rad(v[0]); val p2 = rad(v[2]); val dl = rad(v[3] - v[1])
+        val h = sin((p2 - p1) / 2).pow(2) + cos(p1) * cos(p2) * sin(dl / 2).pow(2)
+        return 2 * MEAN_RADIUS_M * asin(sqrt(h.coerceIn(0.0, 1.0)))
+    }
+    private fun initialBearing(v: List<Double>): Double? {
+        val metres = greatCircleMetres(v) ?: return null
+        if (metres <= 0.001) return null
+        val p1 = rad(v[0]); val p2 = rad(v[2]); val dl = rad(v[3] - v[1])
+        val degrees = atan2(sin(dl) * cos(p2), cos(p1) * sin(p2) - sin(p1) * cos(p2) * cos(dl)) * 180 / PI
+        return (degrees + 360) % 360
+    }
 
     // Units and limitations are shown with each tool, rather than hidden behind inferred defaults.
     val tools: List<Tool> = listOf(
@@ -128,6 +151,43 @@ object EngineeringToolCatalog {
         tool("fiberbudget", "Optical power budget", "Fiber & Power", "Transmit optical power minus receiver sensitivity. Compare with total path loss and required engineering margin.", "dB", "Transmit power (dBm)", "Receiver sensitivity (dBm)") { v -> v[0] - v[1] },
         tool("poe", "PoE remaining budget", "Fiber & Power", "Budget remaining after allocated load; use power available at the same point in the system and account for cable loss.", "W", "Source available (W)", "Allocated load (W)") { v ->
             if (!nonnegative(v[0], v[1])) null else v[0] - v[1]
+        },
+        tool("distance", "Great-circle distance", "Location", "Haversine distance on a sphere of mean radius 6,371,008.8 m between two WGS 84 positions, as Desktop calculates cell and structure distances. Differs from survey (ellipsoidal) distance by up to about 0.5%.", "km", "Point 1 latitude (°, negative south)", "Point 1 longitude (°, negative west)", "Point 2 latitude (°)", "Point 2 longitude (°)") { v ->
+            greatCircleMetres(v)?.let { it / 1000 }
+        },
+        tool("bearing", "Initial bearing", "Location", "Initial great-circle bearing from point 1 toward point 2, in degrees clockwise from true north. True, not magnetic: apply the local magnetic declination before using a compass. Undefined when the points coincide.", "° true", "Point 1 latitude (°, negative south)", "Point 1 longitude (°, negative west)", "Point 2 latitude (°)", "Point 2 longitude (°)") { v ->
+            initialBearing(v)
+        },
+        tool("dms", "DMS to decimal degrees", "Location", "Decimal degrees = hemisphere × (degrees + minutes / 60 + seconds / 3600). Enter 1 for N or E and −1 for S or W; a missing minus sign moves the position to the other side of the Earth.", "°", "Degrees (0–180)", "Minutes (0–59.999999)", "Seconds (0–59.999999)", "Hemisphere (1 = N/E, −1 = S/W)") { v ->
+            val value = v[0] + v[1] / 60 + v[2] / 3600
+            if (!inRange(v[0], 0.0, 180.0) || !inRange(v[1], 0.0, 59.999999) || !inRange(v[2], 0.0, 59.999999) ||
+                (v[3] != 1.0 && v[3] != -1.0) || value > 180) null else v[3] * value
+        },
+        tool("downtilt", "Antenna downtilt to target", "RF", "Total tilt = atan(height difference / distance), with height difference = antenna height + ground difference − target height. Flat-earth geometry over level ground: beyond about 5 km, Earth curvature and terrain change the result. Combines electrical and mechanical tilt.", "°", "Antenna height above its ground (m)", "Target height above its ground (m)", "Antenna ground minus target ground (m)", "Horizontal distance to target (km)") { v ->
+            val rise = v[0] + v[2] - v[1]
+            if (!inRange(v[0], 0.1, 1000.0) || !inRange(v[1], 0.0, 1000.0) || !inRange(v[2], -9000.0, 9000.0) ||
+                !inRange(v[3], 0.001, 100.0) || rise <= 0) null else atan(rise / (v[3] * 1000)) * 180 / PI
+        },
+        tool("sensitivity", "Receiver sensitivity estimate", "RF", "Input-referred noise = 10 log₁₀(k × (T + Te) × B × 1000) dBm with Te = 290 × (10^(NF/10) − 1) K, plus the required SNR and implementation margin. Not a measured sensitivity or a guarantee of connectivity; excludes interference and compression.", "dBm", "Equivalent noise bandwidth (MHz)", "Source temperature (K)", "Receiver noise figure (dB)", "Required output SNR (dB)", "Implementation margin (dB)") { v ->
+            if (!inRange(v[0], 0.000001, 100000.0) || !inRange(v[1], 1.0, 10000.0) || !inRange(v[2], 0.0, 100.0) ||
+                !inRange(v[3], -100.0, 100.0) || !inRange(v[4], 0.0, 100.0)) null
+            else {
+                val equivalent = 290 * (10.0.pow(v[2] / 10) - 1)
+                10 * log10(1.380649e-23 * v[0] * 1e6 * 1000 * (v[1] + equivalent)) + v[3] + v[4]
+            }
+        },
+        tool("aperture", "Antenna effective aperture", "RF", "Effective aperture = linear gain × wavelength² / (4π), with gain = 10^(dBi/10). Assumes a far-field plane wave and matched polarization; it is not the physical antenna area. NIST SP 300-4.", "m²", "Frequency (MHz)", "Antenna gain (dBi)") { v ->
+            if (!positive(v[0]) || !inRange(v[1], -100.0, 100.0)) null else { val w = C / (v[0] * 1e6); 10.0.pow(v[1] / 10) * w * w / (4 * PI) }
+        },
+        tool("radome", "Radar radome thickness", "Radar", "Thickness T = N × c / (2 f √εr) gives least reflection at the design frequency. Lossless, flat cover at normal incidence: curved covers, paint and moisture shift the result. Use the supplier permittivity at the radar frequency.", "mm", "Radar centre frequency (GHz)", "Radome relative permittivity εr", "Order N (whole half wavelengths)") { v ->
+            if (!inRange(v[0], 1.0, 300.0) || !inRange(v[1], 1.0, 20.0) || !inRange(v[2], 1.0, 10.0) || !whole(v[2])) null
+            else v[2] * C / (v[0] * 1e9) * 1000 / sqrt(v[1]) / 2
+        },
+        tool("radomespacing", "Radar radome-to-antenna spacing", "Radar", "Spacing d = N × c / (2 f): a whole number of free-space half wavelengths between the antenna and the cover. Assumes a flat cover parallel to the antenna; module manuals that use c = 3 × 10⁸ m/s differ by 0.07%.", "mm", "Radar centre frequency (GHz)", "Order N (whole half wavelengths)") { v ->
+            if (!inRange(v[0], 1.0, 300.0) || !inRange(v[1], 1.0, 10.0) || !whole(v[1])) null else v[1] * C / (v[0] * 1e9) * 1000 / 2
+        },
+        tool("fmcw", "FMCW radar range resolution", "Radar", "ΔR = c / (2 B), the theoretical limit for an ideal linear sweep of bandwidth B. Windowing widens it, and module firmware reports targets on coarser range gates; use the swept bandwidth the manufacturer states.", "cm", "Sweep bandwidth (MHz)") { v ->
+            if (!inRange(v[0], 1.0, 100000.0)) null else C / (2 * v[0] * 1e6) * 100
         },
         tool("runtime", "Battery runtime", "Fiber & Power", "Approximate runtime from usable rated energy and conversion efficiency; aging, temperature and load affect results.", "hours", "Battery energy (Wh)", "Load (W)", "Efficiency (%)") { v ->
             if (!positive(v[0], v[1], v[2]) || v[2] > 100) null else v[0] * v[2] / 100 / v[1]
