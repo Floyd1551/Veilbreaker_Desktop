@@ -53,7 +53,7 @@ def execute(request, progress=None):
         return {"text": json.dumps(result, indent=2), "returncode": bool(result["notes"])}
     if action == "verify":
         from .evidence import verify_bundle
-        result = verify_bundle(request["input"])
+        result = verify_bundle(request["input"], core.evidence_history(cfg))
         return {"text": json.dumps(result, indent=2, ensure_ascii=False),
                 "returncode": 0 if result["status"] == "verified" else 1}
     if action == "doctor":

@@ -199,7 +199,7 @@ Example:
 - the RM500Q manual's own examples contradict its ranges (an NSA SINR of 160 against a stated range of −20..30);
 - the driver has not been run on hardware.
 
-So it is left unchanged and recorded as a qualification item: compare `AT+QENG` with `AT+QCSQ` on a real RM520N.
+Since the 1.0 review (I-12) the driver keeps the value as `quectel_lte_sinr_raw` and leaves `lte_sinr` unknown, so no wrong dB figure reaches the findings. Qualification item: compare `AT+QENG` with `AT+QCSQ` and the modem's own UI on a real RM520N, then convert.
 
 ## Not implemented: no authoritative format
 

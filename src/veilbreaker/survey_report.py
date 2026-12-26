@@ -274,10 +274,16 @@ def wireless_html(session, wireless=None, reference=None):
                      _bluetooth_cell(metrics)])
     if not rows:
         return ''
+    # Surveys before 0.77 did not record the receiver; they are not assumed to be HackRF.
+    names = sorted({(p.get('metrics') or {}).get('band_survey', {}).get('receiver') or ''
+                    for p in points if isinstance((p.get('metrics') or {}).get('band_survey'), dict)})
+    source = (f'an uncalibrated {escape(names[0])}' if len(names) == 1 and names[0]
+              else 'an uncalibrated spectrum receiver' if len(names) <= 1 else 'uncalibrated spectrum receivers ('
+              + escape(', '.join(n or 'not recorded' for n in names)) + ')')
     return ''.join([
         '<h2>Wireless survey</h2>',
         '<p>Band activity is energy only: busy % is calculated as the share of sweeps more than the threshold above the noise '
-        'floor, from an uncalibrated HackRF (levels are relative dB (uncalibrated)). Nothing was decoded. Land-mobile bands are '
+        f'floor, from {source} (levels are relative dB (uncalibrated)). Nothing was decoded. Land-mobile bands are '
         'shown as band-level numbers only. NOAA matches use the operator-imported transmitter list and the point\'s placement '
         '(or the run\'s GPS position) and are candidates only. Bluetooth counts come from a passive scan: they are a lower-bound '
         'estimate, categories are inferred, and no device names or addresses appear in this report.</p>',

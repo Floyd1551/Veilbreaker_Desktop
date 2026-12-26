@@ -319,8 +319,16 @@ def _run_session(config, path, session, progress, *, android_live=None, cancelle
     if not pending:
         session["finished_utc"] = core.utcnow_iso()
     atomic_json(path, session)
-    bundle = export_session(config, path)
-    return {"survey": read_session(config, path), "survey_path": str(path), "evidence_zip": str(bundle)}
+    # The points are saved by now; a damaged attachment (photo, floor plan) stops only the export.
+    try:
+        bundle, warning = str(export_session(config, path)), None
+    except (OSError, ValueError, zipfile.BadZipFile) as exc:
+        bundle, warning = None, (f"The survey measurements were saved, but the survey export failed: {exc}. "
+                                 "Fix or remove the attachment, then export the survey again.")
+    result = {"survey": read_session(config, path), "survey_path": str(path), "evidence_zip": bundle}
+    if warning:
+        result["export_warning"] = warning
+    return result
 
 
 def read_session(config, path, *, include_trashed=True):

@@ -83,7 +83,7 @@ Use a Linux serial device such as `/dev/ttyUSB2` in place of `COM5` on Linux. Ot
 
 Fresh installations use `%LOCALAPPDATA%\Veilbreaker` on Windows and `${XDG_DATA_HOME:-~/.local/share}/veilbreaker` on Linux. Existing `~/.veilbreaker` storage is reused when it contains the old configuration or database. `VEILBREAKER_DATA_DIR` overrides this selection. An explicit `data_dir` in configuration determines database/evidence storage.
 
-Config, SQLite history, cases and evidence are separate from application installation. Uninstall does not delete them. Back up the complete data directory with the app closed before upgrading. Configuration schema remains version 1. Diagnostic files are plaintext and can contain network identifiers, location when enabled, and adapter output; inspect bundles before sharing.
+Config, SQLite history, cases and evidence are separate from application installation. Uninstall does not delete them. Back up the complete data directory with the app closed before upgrading. Configuration schema remains version 1. Diagnostic files are plaintext and can contain network identifiers, location and adapter output; inspect bundles before sharing. GPS location is read by default whenever gpsd answers or a GPS serial port is set (`gps.source` `auto`); set `gps.source` to `off` to stop it. Modem IMEI and the Starlink terminal ID are read only when `cellular.collect_device_identifiers` or `starlink.collect_device_identifiers` is set to true.
 
 ## Build and verify
 
@@ -110,7 +110,7 @@ See [recovered feature inventory and architecture](docs/PROJECT_INVENTORY.md) an
 
 ## Evidence integrity (0.10.1rc1)
 
-New diagnostic bundles include `evidence-manifest.json` with SHA-256 hashes and run metadata. Use **Tools & readiness → Verify evidence ZIP** or `veilbreaker verify path/to/evidence.zip`. CLI exit codes: 0 verified, 1 failed, 2 legacy/unverified. Verification does not extract files and limits total uncompressed content to 512 MiB. The manifest detects file changes; it is not a digital signature or proof of measurement accuracy. Earlier bundles remain readable and are explicitly unverified.
+New diagnostic bundles include `evidence-manifest.json` with SHA-256 hashes and run metadata. Use **Tools & readiness → Verify evidence ZIP** or `veilbreaker verify path/to/evidence.zip`. CLI exit codes: 0 verified, 1 failed, 2 legacy/unverified. Verification does not extract files and limits total uncompressed content to 512 MiB. The manifest detects file changes; it is not a digital signature or proof of measurement accuracy. Someone who edits a file can rebuild the manifest to match, so Veilbreaker also records each run's manifest hash in local history: on the computer that made the run, a bundle whose manifest no longer matches that record fails verification. Earlier bundles remain readable and are explicitly unverified.
 
 See [the phased roadmap](docs/ROADMAP.md) for reliability, hardware workflows, guided investigations, platform qualification, and the later consumer interface redesign.
 

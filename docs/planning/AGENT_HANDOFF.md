@@ -2,6 +2,41 @@
 
 Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest entries at the top. Record what was verified, not just what was changed. The project owner has final authority over scope, architecture and releases.
 
+## 2026-12-26 — Claude: 1.0 review wave 2, correctness fixes (branch `claude/sleepy-maxwell-cb546k`)
+
+Every item from I-1 to I-21 in [the 1.0 review](../qualification/1.0-review-2026-12-25.md) is fixed; I-19 and I-20 were already done in wave 1. Each fix has a test in `tests/test_review_wave2.py` that failed first.
+
+**Ping and network tests**
+- **I-1:** the ping timeout grows with the count, `max(timeout, count × 2 + 4)` seconds.
+- **I-7:** both platforms use one jitter estimator, the mean absolute difference of successive replies. Linux now reads reply times, not `mdev`. One `test_ping_parsing` expectation changed from 1.95 to 3.9 on purpose; its comment says why.
+- **I-9:** a DNS answer in under 2 ms is treated as cached: success is recorded, latency is not, and a note says the resolver was not measured. `dns_test_basis` is `system_resolver`, and the DNS-002 text names it.
+- **I-10:** path MTU pings at 64 bytes first and stops if that fails. Each size is retried once. IPv6 targets are skipped with a note.
+
+**Data the run reports**
+- **I-2:** configuration, metrics files and survey plans are read as `utf-8-sig`, so a byte-order mark is accepted.
+- **I-3:** measured values win over an imported metrics file. A note lists the keys kept, and the summary lists the imported ones. `analyze` reports say every value was imported. `recent_metric_sets` leaves out `analysis-` runs as well as `android-` runs.
+- **I-4:** wired and Wi-Fi-only runs are no longer asked for RSRP, RSRQ and SINR. Their coverage list is latency, loss, jitter and throughput.
+- **I-11:** history records each run's evidence-manifest SHA-256 in a new additive table, `evidence_records`. `verify`, from the CLI and the GUI, fails a bundle whose manifest no longer matches that record. Shared copies and runs from other computers are reported as not compared.
+
+**Hardware readers**
+- **I-5:** SDR baselines compare receiver type, identity, gain and sample rate for SoapySDR and RTL-SDR. A context without `receiver_type` reads as HackRF, so older runs still match. A blank device string never qualifies. Runs without SDR captures neither count nor disqualify (`sdr_assessment.qualify_baseline`). Before/after spectrum comparison works for a named SoapySDR or RTL-SDR device and checks its gain.
+- **I-6:** grpcurl runs with `-emit-defaults`, so a clean Starlink dish reports 0 rather than unknown.
+- **I-8:** the Starlink terminal ID needs `starlink.collect_device_identifiers`. The README now says GPS is read by default when available, and how to turn it off.
+- **I-12:** Quectel RM5xx LTE SINR is kept as `quectel_lte_sinr_raw`, and `lte_sinr` stays unknown until hardware settles the scale. The modem formats doc is updated.
+- **I-13:** for rtl_power (`-1`, one sweep per call), the band survey counts the sweeps in the CSV and leaves the stored rate alone.
+- **I-14:** a soapy_power bin width needs a sample rate of at least twice the bin width.
+- **I-15:** the band survey records its receiver, and the survey report names it. CLI help no longer says "HackRF Pro".
+
+**Surveys and notices**
+- **I-16:** survey comparison withholds `rsrp`, `rsrq`, `sinr` and `rssi` deltas when the radio technology differs. 5G NSA counts as LTE, because the anchor is LTE.
+- **I-17:** "settings match" is decided per point from the settings each step ran with. The creation snapshot is used only for older steps.
+- **I-18:** a survey export failure, such as a damaged photo, is now a warning. The measurements stay saved, `evidence_zip` is empty, and the GUI shows `export_warning`.
+- **I-21:** the notices cover the CONUS map (OpenStreetMap, ODbL), OpenCellID (CC BY-SA 4.0) and FCC ASR data, and print the Qt runtime version from `qVersion()`.
+
+Gate: 1,574 tests OK, 1 Windows-only skip (exit 0). No hardware was used; these are source tests, not hardware validation.
+
+CI for wave 1 commit `6576244` (run 51858605942) passed.
+
 ## 2026-12-25 — Claude: pre-1.0 review and wave 1 blocker fixes (branch `claude/sleepy-maxwell-cb546k`)
 
 **The review.** Five read-only reviewers covered the GUI, surveys and data, the core engine and CLI, hardware readers and calculators, and docs, build and installer. The findings are in [the 1.0 review](../qualification/1.0-review-2026-12-25.md), in four fix waves, and each blocker was reproduced before fixing.

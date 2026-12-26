@@ -44,7 +44,7 @@ def report_html(result, notes='', updated_utc=None):
                     for name, side in [('Baseline', 'baseline'), ('Current', 'current')]]),
              '<h2>Recorded change</h2><p>' + text(notes or 'No change notes recorded.') + '</p>',
              '<p>Operator annotation; it does not establish the cause of measured changes. Updated (UTC): ' + text(updated_utc or 'Not saved') + '</p>',
-             '<p>Original settings: ' + ('match' if result.get('settings_match') else 'different or unavailable') + '.</p>',
+             '<p>Settings each point ran with: ' + ('match' if result.get('settings_match') else 'different or unavailable') + '.</p>',
              '<p>' + text(result.get('interpretation', 'Change is current minus baseline, not an improvement score.')) + '</p>']
     rows = result.get('rows', [])
     for title, selected in [('Measured changes (including unchanged values)', [r for r in rows if r['delta'] is not None]),

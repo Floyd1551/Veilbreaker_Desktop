@@ -117,7 +117,8 @@ def recover_runs(config):
                 atomic_json(checkpoint.parent / "collection.json", collection)
                 pack = core.write_evidence_pack(recovered_config, run_id, state["metrics"], report, notes, sweeps, collection)
                 app.store.save_run(run_id, state["site_id"], state["scenario"], state["metrics"], report,
-                                   artifact_dir=str(checkpoint.parent), note="Recovered interrupted acquisition")
+                                   artifact_dir=str(checkpoint.parent), note="Recovered interrupted acquisition",
+                                   evidence_zip=pack)
                 atomic_json(checkpoint, state)
                 recovered.append({"run_id": run_id, "evidence_zip": str(pack)})
             except (OSError, ValueError, KeyError, TypeError) as exc:

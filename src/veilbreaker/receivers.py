@@ -71,6 +71,9 @@ class SweepToolCollector(HackRFCollector):
         (self.discovery_tool, self.sweep_tool, self.min_mhz, self.max_mhz,
          self.bin_limits, self.gain_limits) = _LIMITS[self.receiver]
         self.receiver_title = RECEIVER_TYPES[self.receiver]
+        # Recorded in each capture for before/after comparison; None when no device is named.
+        from .sdr_assessment import receiver_identity
+        self.device_serial = receiver_identity(config, {})
 
     @property
     def tool_names(self) -> Tuple[str, str]:
@@ -127,6 +130,10 @@ class SweepToolCollector(HackRFCollector):
         low, high = self.bin_limits
         if not low <= int(self.config.bin_width_hz) <= high:
             raise ValueError(f"{self.sweep_tool} bin width must be {low}..{high} Hz")
+        if self.receiver == "soapy_power" and int(self.config.bin_width_hz) * 2 > int(self.config.sample_rate_hz or 0):
+            raise ValueError(f"soapy_power bin width {int(self.config.bin_width_hz)} Hz needs a sample rate of at least "
+                             f"{int(self.config.bin_width_hz) * 2} Hz (two FFT bins); the sample rate is "
+                             f"{int(self.config.sample_rate_hz or 0)} Hz.")
         low, high = self.gain_limits
         if not low <= int(self.config.gain_db) <= high:
             raise ValueError(f"{self.sweep_tool} gain must be {low}..{high} dB")

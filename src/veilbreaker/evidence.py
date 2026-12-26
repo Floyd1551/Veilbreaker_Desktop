@@ -24,8 +24,36 @@ def write_manifest(folder, metadata):
     (folder / MANIFEST).write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def verify_bundle(path):
-    """Read without extraction; reject ambiguous archives and bound decompression."""
+def manifest_digest(path):
+    """SHA-256 of the evidence manifest inside a ZIP, or None when it has none."""
+    try:
+        with zipfile.ZipFile(path) as archive:
+            return hashlib.sha256(archive.read(MANIFEST)).hexdigest()
+    except (OSError, KeyError, zipfile.BadZipFile):
+        return None
+
+
+def _history_check(manifest_bytes, metadata, history):
+    """(failed message or None, text to add). history: run_id -> manifest SHA-256 from local history."""
+    run_id = metadata.get("run_id") if isinstance(metadata, dict) else None
+    if history is None or not run_id:
+        return None, ""
+    if metadata.get("derived_from"):
+        return None, " It is a shared copy, so it was not compared with local history."
+    expected = history.get(run_id)
+    if expected is None:
+        return None, " Its run is not in this computer's history, so it was not compared with a record."
+    if hashlib.sha256(manifest_bytes).hexdigest() != expected:
+        return (f"The manifest differs from the one recorded in local history when run {run_id} was saved: "
+                "the bundle was changed and its manifest rebuilt."), ""
+    return None, " Its manifest matches the one recorded in local history when the run was saved."
+
+
+def verify_bundle(path, history=None):
+    """Read without extraction; reject ambiguous archives and bound decompression.
+
+    history (run_id -> manifest SHA-256) also checks the manifest against local history, which
+    catches an edited bundle whose manifest was regenerated to match."""
     try:
         with zipfile.ZipFile(path) as archive:
             entries = archive.infolist()
@@ -38,7 +66,8 @@ def verify_bundle(path):
                 raise ValueError("Bundle exceeds the 512 MiB verification limit")
             if MANIFEST not in names:
                 return {"status": "unverified", "message": "Legacy bundle has no integrity manifest; contents cannot be verified."}
-            manifest = json.loads(archive.read(MANIFEST))
+            manifest_bytes = archive.read(MANIFEST)
+            manifest = json.loads(manifest_bytes)
             if not isinstance(manifest, dict) or manifest.get("schema_version") != 1:
                 raise ValueError("Unsupported evidence manifest schema")
             files = manifest.get("files")
@@ -53,7 +82,10 @@ def verify_bundle(path):
                     digest = hashlib.file_digest(stream, "sha256").hexdigest()
                 if archive.getinfo(name).file_size != expected.get("bytes") or digest != expected.get("sha256"):
                     raise ValueError(f"Integrity mismatch: {name}")
-            return {"status": "verified", "message": f"All {len(files)} files match the SHA-256 manifest. This does not authenticate the author.",
+            failed, extra = _history_check(manifest_bytes, manifest.get("metadata", {}), history)
+            if failed:
+                raise ValueError(failed)
+            return {"status": "verified", "message": f"All {len(files)} files match the SHA-256 manifest.{extra} This does not authenticate the author.",
                     "metadata": manifest.get("metadata", {}), "application_version": manifest.get("application_version")}
     except (OSError, ValueError, zipfile.BadZipFile, RuntimeError, NotImplementedError) as exc:
         return {"status": "failed", "message": str(exc)}

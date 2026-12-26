@@ -52,6 +52,7 @@ Antwort von 10.0.0.1: Zielhost nicht erreichbar.
 
 LINUX = """PING 192.0.2.1 (192.0.2.1) 56(84) bytes of data.
 64 bytes from 192.0.2.1: icmp_seq=1 ttl=117 time=12.1 ms
+64 bytes from 192.0.2.1: icmp_seq=3 ttl=117 time=16.0 ms
 
 --- 192.0.2.1 ping statistics ---
 3 packets transmitted, 2 received, 33.3333% packet loss, time 2003ms
@@ -111,7 +112,8 @@ class LinuxPingTests(unittest.TestCase):
         self.assertTrue(r.reachable)
         self.assertEqual((r.transmitted, r.received), (3, 2))
         self.assertAlmostEqual(r.loss_pct, 33.3333)
-        self.assertEqual((r.min_ms, r.avg_ms, r.max_ms, r.jitter_ms), (12.1, 14.05, 16.0, 1.95))
+        # Jitter is the mean successive difference of reply times on every platform (review I-7), not mdev.
+        self.assertEqual((r.min_ms, r.avg_ms, r.max_ms, r.jitter_ms), (12.1, 14.05, 16.0, 3.9))
 
 
 if __name__ == "__main__":
