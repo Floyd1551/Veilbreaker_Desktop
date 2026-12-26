@@ -37,7 +37,7 @@ def import_capture(config, path, expected_sha256, observation_id, cell_index, al
         (artifact_dir / 'android-capture.json').write_bytes(capture['raw_bytes'])
         (artifact_dir / 'android-selection.json').write_text(json.dumps(provenance, indent=2, ensure_ascii=False), encoding='utf-8')
         pack = core.write_evidence_pack(config, run_id, metrics, report, notes, [], collection)
-        app.store.save_run(run_id, config.site_id, config.scenario, metrics, report, artifact_dir=str(artifact_dir), note='Android public-API import')
+        app.store.save_run(run_id, config.site_id, config.scenario, metrics, report, artifact_dir=str(artifact_dir), note='Android public-API import', evidence_zip=pack)
         return {'run_id':run_id, 'site_id':config.site_id, 'report':report.to_dict(), 'metrics':metrics,
                 'notes':notes, 'collection':collection, 'sweeps':[], 'artifact_dir':str(artifact_dir), 'evidence_zip':str(pack)}
     finally:

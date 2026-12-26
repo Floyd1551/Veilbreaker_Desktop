@@ -52,11 +52,15 @@ def compare_sweeps(before, after, before_serial=None, after_serial=None):
     before_serial = captures[0].get("device_serial") or before_serial
     after_serial = captures[1].get("device_serial") or after_serial
     if not before_serial or not after_serial or before_serial != after_serial:
-        raise ValueError("Comparison requires the same recorded HackRF serial number.")
+        raise ValueError("Comparison requires the same recorded receiver: a HackRF serial number, "
+                         "or a SoapySDR/RTL-SDR device named in the configuration.")
     for key in ("min_mhz", "max_mhz", "bin_width_hz"):
         if before.get(key) != after.get(key):
             raise ValueError(f"Capture ranges or frequency resolution differ ({key}).")
     keys = ("bin_width_hz", "sweeps", "lna_gain_db", "vga_gain_db", "amp_enable", "antenna_power")
+    receiver = captures[0].get("settings", {}).get("receiver") or "hackrf"
+    if receiver != "hackrf":
+        keys += ("receiver", "device", "gain_db", "sample_rate_hz")
     for key in keys:
         values = [capture.get("settings", {}).get(key) for capture in captures]
         if values[0] is None or values[1] is None or values[0] != values[1]:

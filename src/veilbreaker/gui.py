@@ -1341,6 +1341,8 @@ class MainWindow(QMainWindow):
                     self.show_workspace("Surveys")
                     self.survey_page.show_session(obj["result"]["survey"], obj["result"]["survey_path"])
                     self.statusBar().showMessage("Survey " + obj["result"]["survey"]["status"] + " • Evidence saved locally")
+                    if obj["result"].get("export_warning"):
+                        self.error(obj["result"]["export_warning"])
                 elif "report" in obj["result"]:
                     self.display_payload(obj["result"])
                     self.show_workspace("Investigate")

@@ -106,6 +106,25 @@ _NAME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]*')
 _EXTRA = re.compile(r'''extra\s*==\s*['"]([^'"]+)['"]''')
 
 
+# Data that a prepared build can include in offline-data/ (docs/offline-deployment-data.md).
+DATA_NOTICES = [
+    'Included offline data',
+    '---------------------',
+    'CONUS overview map: a Protomaps basemap built from OpenStreetMap data.',
+    '  (c) OpenStreetMap contributors - https://www.openstreetmap.org/copyright',
+    '  The data is available under the Open Database License (ODbL 1.0):',
+    '  https://opendatacommons.org/licenses/odbl/1-0/. Protomaps describes the basemap as an ODbL',
+    '  produced work: https://docs.protomaps.com/basemaps/downloads',
+    'Cell reference: contains cell data from OpenCellID (https://opencellid.org), licensed',
+    '  CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Changes: converted to SQLite;',
+    '  unsupported and invalid records removed. Cell positions are community estimates.',
+    'Structure snapshot: FCC Antenna Structure Registration (ASR) public data from the U.S. Federal',
+    '  Communications Commission, from https://data.fcc.gov/download/pub/uls/complete/r_tower.zip',
+    '  Converted into regional packs. Veilbreaker is not affiliated with or endorsed by the FCC.',
+    'Each included data set records its source, date and SHA-256 in offline-data/manifest.json.',
+]
+
+
 def identify(filename):
     """The component a vendored library file belongs to, or None."""
     stem = _HASHED.sub('', filename).lower()
@@ -253,9 +272,14 @@ def write_notices(bundle, distributions=None, libraries=None):
 
     _copy(TEXTS / 'LGPL-3.0.txt', licenses / 'Qt' / 'LGPL-3.0.txt')
     _copy(TEXTS / 'GPL-3.0.txt', licenses / 'Qt' / 'GPL-3.0.txt')
-    qt = next((d.version for d in distributions if d.metadata['Name'] == 'PySide6'), 'unknown')
+    pyside = next((d.version for d in distributions if d.metadata['Name'] == 'PySide6'), 'unknown')
+    try:  # the Qt runtime version, which can differ from the PySide6 package version
+        from PySide6.QtCore import qVersion
+        qt = qVersion()
+    except ImportError:
+        qt = pyside
     lines += ['', 'Qt and Qt for Python', '--------------------',
-              f'Qt for Python (PySide6, shiboken6) {qt} and the Qt {qt} libraries it contains are used under',
+              f'Qt for Python (PySide6, shiboken6) {pyside} and the Qt {qt} libraries it contains are used under',
               'the GNU Lesser General Public License version 3 (third-party-licenses/Qt/). They are',
               'shipped as separate shared libraries in the application folder and can be replaced',
               'with compatible builds. Their source code is available from:']
@@ -292,6 +316,7 @@ def write_notices(bundle, distributions=None, libraries=None):
     lines += ['', *WRITTEN_OFFER]
     lines += ['', 'Map display assets', '------------------',
               'MapLibre GL JS, PMTiles and Protomaps basemaps (BSD-3-Clause) and Noto Sans (OFL-1.1):',
-              'licence files are in veilbreaker/assets/maps/ inside the application folder.', '']
+              'licence files are in veilbreaker/assets/maps/ inside the application folder.']
+    lines += ['', *DATA_NOTICES, '']
     (bundle / 'THIRD-PARTY-NOTICES.txt').write_text('\n'.join(lines), encoding='utf-8')
     return bundle / 'THIRD-PARTY-NOTICES.txt'

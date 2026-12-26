@@ -41,6 +41,21 @@ def _default_factory(config, artifact_dir):
     return make_receiver(config, artifact_dir)
 
 
+def count_sweeps(csv_path):
+    """Sweeps in an rtl_power-format CSV: rows per hop start frequency (column 3), fewest wins."""
+    import csv
+    from collections import Counter
+    hops = Counter()
+    try:
+        with open(csv_path, newline='', encoding='utf-8', errors='replace') as fh:
+            for row in csv.reader(fh):
+                if len(row) > 6:
+                    hops[row[2].strip()] += 1
+    except OSError:
+        return 0
+    return min(hops.values()) if hops else 0
+
+
 def default_rate(span_mhz):
     """First-guess sweeps per second before any rate has been measured: one 20 MHz step ≈ 50 ms."""
     return 20.0 / max(1, math.ceil(span_mhz / 20.0))
@@ -96,6 +111,9 @@ class BandSurveyCollector:
         sweeps = int(min(MAX_SWEEPS_PER_CALL, max(3, round(rate * call_budget))))
         timeout = min(120.0, 3 * call_budget + 10)
         config = dataclasses.replace(self.sdr_config, bin_width_hz=profile.bin_width_hz, sweeps=sweeps)
+        # rtl_power is run with -1 (one sweep per call), so the requested count does not apply:
+        # the record counts the sweeps actually in the CSV and the stored rate is left alone.
+        single_shot = receiver == 'rtl_power'
         done, spent = 0, 0.0
         for _ in range(calls):
             receiver = self.factory(config, self.artifact_dir)
@@ -107,11 +125,13 @@ class BandSurveyCollector:
                     rates[key] = min(1000.0, max(0.05, sweeps / timeout))
                 raise
             elapsed = max(1e-3, self.clock() - started)
-            done, spent = done + sweeps, spent + elapsed
+            made = count_sweeps(summary.csv_path) if single_shot else sweeps
+            done, spent = done + made, spent + elapsed
             records.append({'min_mhz': low, 'max_mhz': high, 'bin_width_hz': profile.bin_width_hz,
-                            'sweeps': sweeps, 'elapsed_s': round(elapsed, 2), 'csv': str(summary.csv_path)})
+                            'sweeps': made, 'elapsed_s': round(elapsed, 2), 'csv': str(summary.csv_path)})
             paths.append(summary.csv_path)
-        rates[key] = min(1000.0, max(0.05, done / spent))
+        if not single_shot:
+            rates[key] = min(1000.0, max(0.05, done / spent))
         return records, paths
 
     @staticmethod
@@ -219,7 +239,10 @@ class BandSurveyCollector:
                          'selected); actual time is recorded per range.',
                          'Levels are relative dB from an uncalibrated receiver. A quiet channel is not proof that '
                          'nothing transmits there: antenna, gain, sweep length and position all limit what a sweep sees.']
+        from .receivers import RECEIVER_TYPES
+        receiver_type = getattr(self.sdr_config, 'receiver', 'hackrf') or 'hackrf'
         metrics['band_survey'] = {'schema': 1, 'duration': duration, 'threshold_db': self.wireless.threshold_db,
+                                  'receiver': RECEIVER_TYPES.get(receiver_type, receiver_type),
                                   'floor_percentile': FLOOR_PERCENTILE, 'level_unit': LEVEL_UNIT,
                                   'noaa_reference': self.reference is not None, 'position_known': self.position is not None,
                                   'profiles': profiles, 'notes': summary_notes + notes}

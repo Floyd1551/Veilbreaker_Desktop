@@ -40,6 +40,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, asdict
 from enum import Enum
 from typing import Any, Dict, List, Mapping, Optional, Sequence
+import ipaddress
 import json
 import math
 
@@ -243,6 +244,20 @@ def _yes_no(value):
     return None
 
 
+_CELLULAR_KEYS = ("rsrp", "rsrq", "sinr", "rssi", "modem_registered", "apn_attached", "sim_ready",
+                  "lte_band", "nr_band", "cellular_port", "cellular_driver", "registration_state")
+
+
+def _cellular_context(m: Mapping[str, Any]) -> bool:
+    """A cellular radio took part in the run (a modem answered or cellular values were supplied)."""
+    return any(m.get(k) is not None for k in _CELLULAR_KEYS)
+
+
+def _satellite_context(m: Mapping[str, Any]) -> bool:
+    return (str(m.get("satellite_provider") or "").lower() != ""
+            or any(str(k).startswith("satellite_") or str(k).startswith("starlink_") for k in m))
+
+
 class MetricNormalizer:
     FLOATS = {"path_trace_destination_loss_pct",
         "band_survey_noaa_busiest_pct", "band_survey_ism433_busiest_pct", "band_survey_ism915_busiest_pct",
@@ -393,16 +408,15 @@ class VeilbreakerLogicEngine:
                 bad.append(f"{key}={m[key]!r}")
                 score -= 18
 
-        satellite_context = (
-            str(m.get("satellite_provider") or "").lower() != ""
-            or any(str(k).startswith("satellite_") or str(k).startswith("starlink_") for k in m)
-        )
-        cellular_context = any(m.get(k) is not None for k in (
-            "rsrp", "rsrq", "sinr", "modem_registered", "apn_attached", "lte_band", "nr_band"
-        ))
+        satellite_context = _satellite_context(m)
+        cellular_context = _cellular_context(m)
         if satellite_context and not cellular_context:
             core = ["satellite_registered", "satellite_latency_ms", "satellite_packet_loss_pct", "satellite_obstructed_pct"]
             coverage_action = "Capture terminal state, obstruction, Starlink/access-path latency/drop, and an independent downstream path test together whenever possible."
+        elif not cellular_context:
+            # Wired or Wi-Fi only: no cellular radio was part of this run.
+            core = ["latency_ms", "packet_loss_pct", "jitter_ms", "download_mbps"]
+            coverage_action = "Capture loss/latency on each path stage and throughput together whenever possible."
         else:
             core = ["rsrp", "rsrq", "sinr", "latency_ms", "packet_loss_pct", "download_mbps"]
             coverage_action = "Capture RF quality, loss/latency and throughput together whenever possible."
@@ -695,7 +709,7 @@ class VeilbreakerLogicEngine:
         dns_ms = m.get("dns_latency_ms")
         if dns_ms is not None and dns_ms >= self.profile.dns_critical_ms:
             self._finding(findings, "DNS-002", Severity.WARNING, Domain.DNS,
-                "Very slow DNS resolution", f"DNS resolution latency is {dns_ms:.1f} ms.",
+                "Very slow DNS resolution", f"DNS resolution through the system resolver (may be cached) took {dns_ms:.1f} ms.",
                 "DNS delay can make applications feel slow even if raw IP transport is acceptable.",
                 "Compare configured resolver performance and private-DNS forwarding/tunnel dependencies.",
                 0.90, ["dns_latency_ms"])
@@ -938,11 +952,7 @@ class VeilbreakerLogicEngine:
             if not any(t.test_id == test_id for t in tests):
                 tests.append(NextTest(test_id, title, purpose, action, expected, priority, value, list(domains)))
 
-        satellite_only = (
-            (str(m.get("satellite_provider") or "").lower() != "" or any(str(k).startswith("starlink_") for k in m))
-            and not any(m.get(k) is not None for k in ("rsrp", "rsrq", "sinr", "modem_registered", "lte_band", "nr_band"))
-        )
-        if not satellite_only and any(m.get(k) is None for k in ("rsrp", "rsrq", "sinr")):
+        if _cellular_context(m) and any(m.get(k) is None for k in ("rsrp", "rsrq", "sinr")):
             add("TEST-RF-SNAPSHOT", "Capture a complete radio snapshot",
                 "Separate weak coverage from interference/load.",
                 "Capture RSRP, RSRQ, SINR, serving cell, LTE/NR bands, PCI, EARFCN/NRARFCN and carrier aggregation state at the same time.",
@@ -1236,6 +1246,7 @@ class StarlinkConfig:
     backend: str = "auto"              # auto | python | grpcurl
     timeout_s: float = 7.0
     collect_location: bool = False      # explicit opt-in; location can be sensitive
+    collect_device_identifiers: bool = False  # explicit opt-in: the terminal ID is a unique hardware identifier
 
 
 @dataclass
@@ -1536,7 +1547,7 @@ class AppConfig:
         star_raw = raw.get("starlink")
         if isinstance(star_raw, Mapping):
             st = StarlinkConfig()
-            for name in ("enabled", "host", "port", "backend", "timeout_s", "collect_location"):
+            for name in ("enabled", "host", "port", "backend", "timeout_s", "collect_location", "collect_device_identifiers"):
                 if name in star_raw:
                     setattr(st, name, star_raw[name])
             st.port = int(st.port)
@@ -1593,7 +1604,7 @@ def load_config(path: Optional[str]) -> AppConfig:
         if path:
             raise FileNotFoundError(f"Configuration not found: {p}")
         return AppConfig()
-    with p.open("r", encoding="utf-8") as fh:
+    with p.open("r", encoding="utf-8-sig") as fh:
         return AppConfig.from_dict(json.load(fh))
 
 
@@ -1678,6 +1689,11 @@ class VeilbreakerStore:
                 removed_utc TEXT NOT NULL, metadata_json TEXT NOT NULL,
                 UNIQUE(kind, item_id)
             );
+            -- SHA-256 of each run's evidence manifest when it was written. A ZIP edited
+            -- later, with its manifest rebuilt to match, no longer matches this record.
+            CREATE TABLE IF NOT EXISTS evidence_records (
+                run_id TEXT PRIMARY KEY, manifest_sha256 TEXT NOT NULL, recorded_utc TEXT NOT NULL
+            );
             CREATE VIEW IF NOT EXISTS active_runs AS SELECT * FROM runs
                 WHERE run_id NOT IN (SELECT item_id FROM trash_entries WHERE kind='run');
             CREATE INDEX IF NOT EXISTS idx_runs_site_time ON runs(site_id, ts_utc DESC);
@@ -1709,14 +1725,25 @@ class VeilbreakerStore:
         self.db.commit()
 
     def save_run(self, run_id: str, site_id: str, scenario: str, metrics: Mapping[str, Any], report: DiagnosticReport,
-                 artifact_dir: Optional[str] = None, note: Optional[str] = None) -> None:
+                 artifact_dir: Optional[str] = None, note: Optional[str] = None,
+                 evidence_zip: Optional[Any] = None) -> None:
         self.db.execute(
             """INSERT OR REPLACE INTO runs
                (run_id, ts_utc, site_id, scenario, metrics_json, report_json, artifact_dir, note)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
             (run_id, utcnow_iso(), site_id, scenario, json.dumps(dict(metrics), default=str), report.to_json(), artifact_dir, note),
         )
+        if evidence_zip is not None:
+            from .evidence import manifest_digest
+            digest = manifest_digest(evidence_zip)
+            if digest:
+                self.db.execute("INSERT OR REPLACE INTO evidence_records(run_id, manifest_sha256, recorded_utc) VALUES (?, ?, ?)",
+                                (run_id, digest, utcnow_iso()))
         self.db.commit()
+
+    def evidence_records(self) -> Dict[str, str]:
+        """run_id -> manifest SHA-256, including runs in Trash."""
+        return dict(self.db.execute("SELECT run_id, manifest_sha256 FROM evidence_records").fetchall())
 
     def get_run(self, run_id: str) -> Optional[sqlite3.Row]:
         return self.db.execute("SELECT * FROM active_runs WHERE run_id=?", (run_id,)).fetchone()
@@ -1746,14 +1773,15 @@ class VeilbreakerStore:
             (row["site_id"], row["scenario"], row["ts_utc"], row["ts_utc"], row["run_id"])).fetchone()
 
     def recent_metric_sets(self, site_id: str, scenario: Optional[str], limit: int) -> List[Dict[str, Any]]:
+        """Measured runs for baselines: phone imports (android-) and analysed files (analysis-) are left out."""
         if scenario:
             rows = self.db.execute(
-                "SELECT metrics_json FROM active_runs WHERE site_id=? AND scenario=? AND run_id NOT LIKE 'android-%' ORDER BY ts_utc DESC LIMIT ?",
+                "SELECT metrics_json FROM active_runs WHERE site_id=? AND scenario=? AND run_id NOT LIKE 'android-%' AND run_id NOT LIKE 'analysis-%' ORDER BY ts_utc DESC LIMIT ?",
                 (site_id, scenario, limit),
             )
         else:
             rows = self.db.execute(
-                "SELECT metrics_json FROM active_runs WHERE site_id=? AND run_id NOT LIKE 'android-%' ORDER BY ts_utc DESC LIMIT ?",
+                "SELECT metrics_json FROM active_runs WHERE site_id=? AND run_id NOT LIKE 'android-%' AND run_id NOT LIKE 'analysis-%' ORDER BY ts_utc DESC LIMIT ?",
                 (site_id, limit),
             )
         out = []
@@ -3047,6 +3075,9 @@ class QuectelRM5xxDriver(ModemDriver):
                         if "NR5G" in str(m.get("quectel_network_info_rat", "")): m["nr_nrarfcn"] = m["nrarfcn"] = ch
                         else: m["lte_earfcn"] = m["earfcn"] = ch
 
+        # LTE SINR is a coded value here: the RM500Q/RM520N manuals give dB = 2X - 20, but their
+        # own examples disagree and no RM5xx has been read yet. It is kept as quectel_lte_sinr_raw
+        # and lte_sinr stays unknown until hardware settles the scale.
         qeng = responses.get('AT+QENG="servingcell"', "")
         parsed_lines = []
         for line in _at_lines(qeng, 'AT+QENG="servingcell"'):
@@ -3070,7 +3101,7 @@ class QuectelRM5xxDriver(ModemDriver):
                 m["lte_bandwidth_code_ul"] = _intnum(vals[10])
                 m["lte_bandwidth_code_dl"] = _intnum(vals[11])
                 m["tac"] = vals[12]
-                m["lte_rsrp"], m["lte_rsrq"], m["lte_rssi"], m["lte_sinr"] = map(_num, vals[13:17])
+                m["lte_rsrp"], m["lte_rsrq"], m["lte_rssi"], m["quectel_lte_sinr_raw"] = map(_num, vals[13:17])
             # NSA LTE anchor line: LTE,duplex,mcc,mnc,cell,pci,earfcn,band,ulbw,dlbw,tac,rsrp,rsrq,rssi,sinr,...
             elif vals[0].upper() == "LTE" and len(vals) >= 15:
                 m["technology"] = "5G NSA"
@@ -3083,7 +3114,7 @@ class QuectelRM5xxDriver(ModemDriver):
                 m["lte_bandwidth_code_ul"] = _intnum(vals[8])
                 m["lte_bandwidth_code_dl"] = _intnum(vals[9])
                 m["tac"] = vals[10]
-                m["lte_rsrp"], m["lte_rsrq"], m["lte_rssi"], m["lte_sinr"] = map(_num, vals[11:15])
+                m["lte_rsrp"], m["lte_rsrq"], m["lte_rssi"], m["quectel_lte_sinr_raw"] = map(_num, vals[11:15])
             # NSA NR line: NR5G-NSA,mcc,mnc,pci,rsrp,sinr,rsrq,arfcn,band,bw,scs
             elif vals[0].upper() == "NR5G-NSA" and len(vals) >= 10:
                 m["technology"] = "5G NSA"
@@ -3124,7 +3155,7 @@ class QuectelRM5xxDriver(ModemDriver):
                         m.setdefault("nr_sinr", q_sinr); m.setdefault("nr_rsrq", q_rsrq)
                     else:
                         m.setdefault("lte_rssi", q_rssi); m.setdefault("lte_rsrp", q_rsrp)
-                        m.setdefault("lte_sinr", q_sinr); m.setdefault("lte_rsrq", q_rsrq)
+                        m.setdefault("quectel_lte_sinr_raw", q_sinr); m.setdefault("lte_rsrq", q_rsrq)
 
         neigh = responses.get('AT+QENG="neighbourcell"', "")
         raw_neigh = [x for x in _at_lines(neigh, 'AT+QENG="neighbourcell"') if x.upper().startswith("+QENG:")]
@@ -3438,6 +3469,8 @@ class StarlinkCollector(Collector):
             "gps_enabled": "starlink_gps_enabled",
             "gps_sats": "starlink_gps_sats",
         }
+        if not getattr(self.config, "collect_device_identifiers", False):
+            simple_map.pop("id")
         for src, dst in simple_map.items():
             if st.get(src) is not None:
                 out[dst] = st.get(src)
@@ -3567,7 +3600,9 @@ class StarlinkCollector(Collector):
         if not command_exists("grpcurl"):
             return {}, ["grpcurl is not installed or not on PATH"]
         argv = [
-            "grpcurl", "-plaintext", "-d", '{"get_status":{}}',
+            # proto3 JSON leaves out zero values unless asked, so a clean dish (0 drop,
+            # 0 obstruction, not obstructed) would otherwise read as unknown.
+            "grpcurl", "-plaintext", "-emit-defaults", "-d", '{"get_status":{}}',
             self.target, self.SERVICE,
         ]
         result = run_command(argv, self.config.timeout_s)
@@ -3630,6 +3665,13 @@ class PingResult:
     measured: bool = True
 
 
+def _successive_jitter(times: Sequence[float]) -> Optional[float]:
+    """Mean absolute difference between successive reply times (RFC 3550-style), in ms."""
+    if len(times) < 2:
+        return None
+    return round(statistics.mean(abs(times[i] - times[i - 1]) for i in range(1, len(times))), 3)
+
+
 def _parse_ping_output(text: str, system: Optional[str] = None, returncode: int = 0) -> PingResult:
     """Parse Linux ping output, or Windows ping.exe output in any display language.
 
@@ -3666,9 +3708,7 @@ def _parse_ping_output(text: str, system: Optional[str] = None, returncode: int 
             mn, mx, avg = map(float, timing.groups())
         elif times:
             mn, mx, avg = min(times), max(times), round(statistics.mean(times), 3)
-        if len(times) >= 2:
-            deltas = [abs(times[i] - times[i-1]) for i in range(1, len(times))]
-            jit = statistics.mean(deltas)
+        jit = _successive_jitter(times)
         # ping.exe exits 0 or 1 when it ran; any other code (124 timeout with no reply,
         # 126 cannot run, 127 missing) with no summary and no reply measured nothing.
         measured = bool(stats) or echo_replies > 0 or returncode in (0, 1)
@@ -3681,7 +3721,9 @@ def _parse_ping_output(text: str, system: Optional[str] = None, returncode: int 
     timing = re.search(r"(?:rtt|round-trip) min/avg/max(?:/(?:mdev|stddev))? = ([\d.]+)/([\d.]+)/([\d.]+)(?:/([\d.]+))?", text)
     if timing:
         mn, avg, mx = map(float, timing.groups()[:3])
-        jit = float(timing.group(4)) if timing.group(4) else None
+    # Same estimator as Windows (mean successive difference of reply times), not mdev,
+    # so one jitter threshold and one site baseline apply to both platforms.
+    jit = _successive_jitter([float(t) for t in re.findall(r"\btime[=<]([\d.]+)\s*ms", text)])
     # Without the summary line ping did not run, was refused (no raw socket) or was cut off.
     return PingResult(bool(rx > 0 and returncode in (0, 1)), tx, rx, loss, mn, avg, mx, jit, text.strip(),
                       bool(stats))
@@ -3708,9 +3750,16 @@ def ping_host(target: str, count: int = 5, timeout_s: float = 8.0, payload_size:
             argv += ["-M", "do"]
         argv.append(target)
 
+    # Each lost echo waits up to 2 s; a shorter limit kills ping before its summary,
+    # which loses the packet-loss figure exactly when loss is high.
+    timeout_s = max(float(timeout_s), max(1, count) * 2.0 + 4.0)
     res = run_command(argv, timeout_s, env={"LC_ALL": "C"} if system == "linux" else None)
     text = (res.stdout or "") + "\n" + (res.stderr or "")
     return _parse_ping_output(text, system=system, returncode=res.returncode)
+
+
+# A lookup faster than this did not leave the host: no network round trip is that quick.
+DNS_CACHE_THRESHOLD_MS = 2.0
 
 
 def _ping_not_run_note(label: str, p: PingResult) -> str:
@@ -3759,7 +3808,13 @@ class ActiveNetworkCollector(Collector):
                 infos = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
                 elapsed = (time.monotonic() - t0) * 1000.0
                 m["dns_success"] = bool(infos)
-                m["dns_latency_ms"] = round(elapsed, 2)
+                # The system resolver (Windows DNS Client, systemd-resolved) may answer from its cache.
+                m["dns_test_basis"] = "system_resolver"
+                if elapsed < DNS_CACHE_THRESHOLD_MS:
+                    notes.append(f"DNS for {host} answered in {elapsed:.2f} ms, almost certainly from the system cache; "
+                                 "resolver latency was not measured and an upstream resolver fault can be hidden.")
+                else:
+                    m["dns_latency_ms"] = round(elapsed, 2)
             except Exception as exc:
                 m["dns_success"] = False
                 notes.append(f"DNS test failed for {host}: {exc}")
@@ -4103,14 +4158,39 @@ class ActiveTestExecutor:
         system = platform.system().lower()
         if system not in {"linux", "windows"}:
             return {}, [f"PMTU active test is not implemented for {platform.system()} ping semantics"]
+        try:
+            if ipaddress.ip_address(target).version == 6:
+                return {}, [f"PMTU test supports IPv4 targets only; {target} is IPv6 (different header size, "
+                            "and Windows ping cannot set don't-fragment for IPv6)."]
+        except ValueError:
+            pass  # a host name: ping resolves it, normally to IPv4 first
+
+        def answers(payload: int) -> Optional[bool]:
+            # Retry once, so a single lost probe does not lower the result.
+            for _ in range(2):
+                p = ping_host(target, count=2, timeout_s=6, payload_size=payload, do_not_fragment=True)
+                if not p.measured:
+                    return None
+                if p.reachable and (p.loss_pct is None or p.loss_pct < 100):
+                    return True
+            return False
+
+        # A target that ignores small pings says nothing about the path MTU.
+        small = answers(64)
+        if small is None:
+            return {}, [f"PMTU test could not run ping for {target}."]
+        if not small:
+            return {}, [f"PMTU test skipped: {target} does not answer a 64-byte ping, so the path MTU cannot be tested."]
         lo, hi = min_payload, max_payload
         best = None
         attempts = 0
         while lo <= hi and attempts < 12:
             attempts += 1
             mid = (lo + hi) // 2
-            p = ping_host(target, count=2, timeout_s=6, payload_size=mid, do_not_fragment=True)
-            if p.reachable and (p.loss_pct is None or p.loss_pct < 100):
+            result = answers(mid)
+            if result is None:
+                return {}, [f"PMTU test could not run ping for {target}."]
+            if result:
                 best = mid
                 lo = mid + 1
             else:
@@ -4969,6 +5049,20 @@ def _copyright_footer() -> str:
     return finish_html("")
 
 
+def evidence_history(config: AppConfig) -> Dict[str, str]:
+    """Manifest digests recorded in local history; empty when there is no history yet."""
+    if not Path(config.db_path).exists():
+        return {}
+    try:
+        store = VeilbreakerStore(config.db_path)
+    except sqlite3.Error:
+        return {}
+    try:
+        return store.evidence_records()
+    finally:
+        store.close()
+
+
 def write_evidence_pack(config: AppConfig, run_id: str, metrics: Mapping[str, Any], report: DiagnosticReport,
                         notes: Sequence[str], sweep_summaries: Sequence[SweepSummary], collection=None) -> Path:
     run_dir = config.artifacts_dir / run_id
@@ -5047,6 +5141,11 @@ def write_evidence_pack(config: AppConfig, run_id: str, metrics: Mapping[str, An
 # APPLICATION ORCHESTRATOR
 # =============================================================================
 
+def _imported_summary(keys: Sequence[str]) -> str:
+    shown = ", ".join(keys[:12]) + (f" and {len(keys) - 12} more" if len(keys) > 12 else "")
+    return f"Imported (not measured by Veilbreaker): {shown}."
+
+
 @dataclass
 class RunResult:
     run_id: str
@@ -5110,7 +5209,7 @@ class VeilbreakerApplication:
         if path == "-":
             obj = json.load(sys.stdin)
         else:
-            with open(path, "r", encoding="utf-8") as fh:
+            with open(path, "r", encoding="utf-8-sig") as fh:
                 obj = json.load(fh)
         if not isinstance(obj, Mapping):
             raise ValueError("Metrics input must be a JSON object")
@@ -5140,10 +5239,17 @@ class VeilbreakerApplication:
         self.acquisition.persist()
 
         metrics, notes = self.collect_passive(include_starlink=starlink, include_cellular=cellular)
+        imported_keys: List[str] = []
         if metrics_file:
             imported = self.load_metrics_file(metrics_file)
             part, _ = self.acquisition.collect("imported_metrics", lambda: (imported, []))
-            metrics.update(part)
+            # Measured values win: an imported file never replaces what Veilbreaker measured.
+            kept = sorted(k for k in part if k in metrics)
+            added = {k: v for k, v in part.items() if k not in metrics}
+            metrics.update(added)
+            if kept:
+                notes.append("imported_metrics: kept the measured value for " + ", ".join(kept))
+            imported_keys = sorted(added)
         sweep_summaries: List[SweepSummary] = []
 
         if wifi_scan:
@@ -5215,11 +5321,11 @@ class VeilbreakerApplication:
             notes.extend(f"band_survey: {x}" for x in n)
 
         if sweep_summaries:
-            from .sdr_assessment import capture_context, compare_capture_context
+            from .sdr_assessment import capture_context, qualify_baseline
             metrics['sdr_capture_context'] = capture_context(self.config.sdr, metrics)
             prior = self.store.recent_metric_sets(self.config.site_id, self.config.scenario, self.config.baseline_run_count)
-            metrics['sdr_baseline_qualified'] = len(prior) >= self.config.baseline_min_samples and all(
-                compare_capture_context(metrics['sdr_capture_context'], item.get('sdr_capture_context', {}))['compatible'] for item in prior)
+            metrics['sdr_baseline_qualified'] = qualify_baseline(metrics['sdr_capture_context'], prior,
+                                                                 self.config.baseline_min_samples)
             if not metrics['sdr_baseline_qualified']:
                 notes.append('SDR baseline comparison unqualified: insufficient captures or missing/different receiver, coverage, bin width or gain settings. Repeat with identical settings and antenna placement.')
 
@@ -5289,9 +5395,11 @@ class VeilbreakerApplication:
         if phone:
             collection['android'] = phone['provenance']
         report.summary.append(collection_summary(collection))
+        if imported_keys:
+            report.summary.append(_imported_summary(imported_keys))
         evidence_zip = write_evidence_pack(self.config, run_id, metrics, report, notes, sweep_summaries, collection)
         self.store.save_run(run_id, self.config.site_id, self.config.scenario, metrics, report,
-                            artifact_dir=str(artifact_dir), note=note)
+                            artifact_dir=str(artifact_dir), note=note, evidence_zip=evidence_zip)
         from .recovery import mark_checkpoint_complete
         mark_checkpoint_complete(artifact_dir / "recovery.json")
         return RunResult(run_id, metrics, report, notes, evidence_zip, sweep_summaries, collection)
@@ -5306,9 +5414,11 @@ class VeilbreakerApplication:
                                        self.config.baseline_run_count, self.config.baseline_min_samples)
         cases = self.store.match_cases(metrics)
         report = self.engine.analyze(metrics, {"baseline": baseline, "case_matches": cases})
+        report.summary.insert(0, "IMPORTED METRICS: every value in this report was imported from a file; "
+                                 "Veilbreaker did not measure it. Analysed files are not used as site baselines.")
         zip_path = write_evidence_pack(self.config, run_id, metrics, report, [], [], self.acquisition.to_dict())
         self.store.save_run(run_id, self.config.site_id, self.config.scenario, metrics, report,
-                            artifact_dir=str(self.config.artifacts_dir / run_id))
+                            artifact_dir=str(self.config.artifacts_dir / run_id), evidence_zip=zip_path)
         return RunResult(run_id, metrics, report, [], zip_path, [], self.acquisition.to_dict())
 
 
@@ -5601,6 +5711,7 @@ def build_parser() -> argparse.ArgumentParser:
     actions.add_argument("--list", action="store_true")
     verify = sub.add_parser("verify", help="Verify evidence bundle integrity")
     verify.add_argument("bundle")
+    verify.add_argument("--config", default=argparse.SUPPRESS)
     recovery = sub.add_parser("recover", help="Recover interrupted acquisitions without contacting hardware")
     recovery.add_argument("--config", default=argparse.SUPPRESS)
 
@@ -5618,11 +5729,11 @@ def build_parser() -> argparse.ArgumentParser:
     runp = sub.add_parser("run", help="Collect, reason, save history, and produce an evidence pack")
     runp.add_argument("--active", action="store_true", help="Allow bounded ping/DNS measurements")
     runp.add_argument("--guided", action="store_true", help="Execute one bounded next-best-test cycle and re-analyze")
-    runp.add_argument("--sdr", action="store_true", help="Run configured receive-only HackRF sweeps")
+    runp.add_argument("--sdr", action="store_true", help="Run configured receive-only spectrum receiver sweeps")
     runp.add_argument("--throughput", action="store_true", help="Run configured iperf3 test")
     runp.add_argument("--path-trace", action="store_true", help="Trace the route to the public ping target and ping each hop")
     runp.add_argument("--wifi-scan", action="store_true", help="Read the operating system's list of nearby Wi-Fi networks (receive-only)")
-    runp.add_argument("--band-survey", action="store_true", help="Sweep the configured wireless band profiles with the HackRF (receive-only)")
+    runp.add_argument("--band-survey", action="store_true", help="Sweep the configured wireless band profiles with the spectrum receiver (receive-only)")
     runp.add_argument("--ble-scan", action="store_true", help="Passively listen for Bluetooth LE advertisements (no scan requests, no connections)")
     runp.add_argument("--starlink", action="store_true", help="Collect read-only Starlink terminal telemetry for this run")
     runp.add_argument("--cellular", action="store_true", help="Collect native/read-only cellular modem telemetry for this run")
@@ -5638,9 +5749,9 @@ def build_parser() -> argparse.ArgumentParser:
     analyze.add_argument("--scenario", choices=sorted(SCENARIO_OVERRIDES))
     analyze.add_argument("--json", action="store_true")
 
-    sdr = sub.add_parser("sdr", help="HackRF Pro receive-only tools")
+    sdr = sub.add_parser("sdr", help="Receive-only spectrum receiver tools (HackRF, SoapySDR, RTL-SDR)")
     sdrsub = sdr.add_subparsers(dest="sdr_command", required=True)
-    sdrsub.add_parser("info", help="Show HackRF discovery information")
+    sdrsub.add_parser("info", help="Show spectrum receiver discovery information")
     sweep = sdrsub.add_parser("sweep", help="Run one or more receive-only spectrum sweeps")
     sweep.add_argument("--range", dest="ranges", type=_parse_range, action="append", required=True,
                        help="min:max or label:min:max in MHz; repeatable")
@@ -5700,7 +5811,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     if args.command == "verify":
         from .evidence import verify_bundle
-        result = verify_bundle(args.bundle)
+        result = verify_bundle(args.bundle, evidence_history(load_config(getattr(args, "config", None))))
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return {"verified": 0, "failed": 1, "unverified": 2}[result["status"]]
     if args.command == "recover":
@@ -5735,7 +5846,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             print(json.dumps(saved_trend(cfg,args.trend,args.point,args.metric),indent=2))
             return 0
         if args.plan:
-            result = execute_survey(cfg, args.name, json.loads(Path(args.plan).read_text(encoding="utf-8")), manual=args.manual)
+            result = execute_survey(cfg, args.name, json.loads(Path(args.plan).read_text(encoding="utf-8-sig")), manual=args.manual)
             print(json.dumps(result, indent=2))
             return 0 if result["survey"]["status"] in ("complete", "paused") else 3
         if args.resume:
