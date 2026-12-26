@@ -176,7 +176,7 @@ class WorkspaceTests(unittest.TestCase):
         self.window.display_payload(payload)
         self.window.metric_search.setText("CELLULAR")
         visible = [self.window.metrics.item(row, 0).text() for row in range(3) if not self.window.metrics.isRowHidden(row)]
-        self.assertEqual(visible, ["rsrp"])
+        self.assertEqual(visible, ["RSRP"])  # titles since 1.0 review G-17
         self.window.metric_search.setText("latency")
         self.assertEqual(self.window.metrics.item(1, 1).text(), "0")
         self.assertFalse(self.window.metrics.isRowHidden(1))
@@ -242,9 +242,11 @@ class WorkspaceTests(unittest.TestCase):
         self.window.nav.setCurrentRow(1)
         self.window.focus_search()
         self.assertEqual(self.window.tabs.tabText(self.window.tabs.currentIndex()), 'Metrics')
-        self.window.nav.setCurrentRow(0)
+        # Since the 1.0 review (G-20) Ctrl+F stays on the current page; Evidence uses its own run search.
+        self.window.nav.setCurrentRow(2)
         self.window.focus_search()
         self.assertEqual(self.window.nav.currentRow(), 2)
+        self.assertIs(self.window.focusWidget(), self.window.history_search)
         self.assertIn("No saved runs", self.window.history_empty.text())
 
     def test_survey_queue_actions_reflect_available_work(self):

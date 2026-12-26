@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 
-from PySide6.QtCore import Qt, QSize, QProcess, QSignalBlocker, QTimer, QUrl
+from PySide6.QtCore import Qt, QByteArray, QSize, QProcess, QSignalBlocker, QTimer, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QIcon, QFontDatabase, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout, QFrame,
@@ -24,11 +24,12 @@ from .jobs import demo_payload
 from .spectrum import SpectrumView
 from .widgets import FlowLayout
 from .scenarios import SCENARIOS, scenario_help
-from .ui_icons import ui_icon, brand_icon
+from .ui_icons import ui_icon, brand_icon, set_button_icon
 
 STYLE = """
 QWidget { background: #0d151c; color: #dce8ed; font-family: 'Segoe UI', 'DejaVu Sans'; font-size: 13px; }
 QWidget#surfaceContainer { background: transparent; }
+QWidget#diagnosticCollectionActions, QWidget#diagnosticInputActions { background: transparent; }
 QLabel { background: transparent; }
 QMainWindow { background: #0d151c; }
 QFrame#sidebar { background: #080f15; border-right: 1px solid #263944; }
@@ -36,6 +37,9 @@ QLabel#brand { color: #f4f8ff; font-size: 17px; font-weight: 700; letter-spacing
 QLabel#eyebrow { color: #65dbe7; font-size: 11px; font-weight: 700; letter-spacing: 1px; }
 QLabel#title { font-size: 27px; font-weight: 600; color: #f4f8ff; }
 QLabel#muted { color: #adbec8; }
+QLabel#evidenceResult { color: #d7e3ea; padding: 8px 10px; border-radius: 6px; background: #13202b; border: 1px solid #2a3a46; }
+QLabel#evidenceResult[tone="ok"] { border-color: #2f8f86; }
+QLabel#evidenceResult[tone="bad"] { border-color: #d46a6a; color: #ffd0d0; }
 QLabel#metric { font-size: 29px; color: #72e2ed; font-weight: 600; }
 QFrame#card { background: #121e27; border: 1px solid #304653; border-radius: 8px; }
 QFrame#card QLabel { background: transparent; border: none; }
@@ -64,15 +68,15 @@ QPushButton:disabled { color: #63738a; background: #192232; border-color: #26324
 QPushButton#primary { background: #65dbe7; color: #07232a; font-weight: 700; border: 1px solid #65dbe7; }
 QPushButton#primary:hover { background: #9cecf2; }
 QPushButton#primary:disabled { background: #31564f; color: #a6bab6; border-color: #31564f; }
-QLineEdit, QComboBox, QSpinBox, QPlainTextEdit, QTextBrowser { background: #111b29; border: 1px solid #35465e; border-radius: 5px; padding: 8px; selection-background-color: #28574e; }
-QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QPlainTextEdit:focus, QTableWidget:focus { border-color: #65dbe7; }
+QLineEdit, QComboBox, QAbstractSpinBox, QPlainTextEdit, QTextBrowser { background: #111b29; border: 1px solid #35465e; border-radius: 5px; padding: 8px; selection-background-color: #28574e; }
+QLineEdit:focus, QComboBox:focus, QAbstractSpinBox:focus, QPlainTextEdit:focus, QTableWidget:focus { border-color: #65dbe7; }
 QComboBox::drop-down { border: none; width: 24px; }
 QComboBox::down-arrow { image: url(ASSET_ROOT/chevron-down.svg); width: 12px; height: 12px; }
-QSpinBox { padding: 2px 24px 2px 8px; min-height: 30px; }
-QSpinBox QLineEdit { border: none; padding: 0; background: transparent; }
-QSpinBox::up-button, QSpinBox::down-button { width: 22px; background: #223249; border: none; }
-QSpinBox::up-arrow { image: url(ASSET_ROOT/chevron-up.svg); width: 12px; height: 12px; }
-QSpinBox::down-arrow { image: url(ASSET_ROOT/chevron-down.svg); width: 12px; height: 12px; }
+QAbstractSpinBox { padding: 2px 24px 2px 8px; min-height: 30px; }
+QAbstractSpinBox QLineEdit { border: none; padding: 0; background: transparent; }
+QAbstractSpinBox::up-button, QAbstractSpinBox::down-button { width: 22px; background: #223249; border: none; }
+QAbstractSpinBox::up-arrow { image: url(ASSET_ROOT/chevron-up.svg); width: 12px; height: 12px; }
+QAbstractSpinBox::down-arrow { image: url(ASSET_ROOT/chevron-down.svg); width: 12px; height: 12px; }
 QCheckBox { padding: 6px 0; }
 QCheckBox::indicator { width: 17px; height: 17px; background: #111b29; border: 1px solid #71839b; border-radius: 3px; }
 QCheckBox::indicator:checked { background: #65dbe7; border-color: #65dbe7; image: url(ASSET_ROOT/check.svg); }
@@ -191,6 +195,19 @@ def fill(widget, rows):
     widget.resizeRowsToContents()
 
 
+# Window size and last workspace, kept in the data folder (1.0 review G-25).
+WINDOW_STATE_FILE = "desktop-window.json"
+# Below this window height the sidebar footer hides (1366x768 at 125% leaves about 534).
+SIDEBAR_FOOTER_MIN_HEIGHT = 700
+
+
+def application_folder():
+    """The installed application folder (README, notices, docs), or the source checkout."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parents[2]
+
+
 def page(title, subtitle):
     widget = QWidget()
     layout = QVBoxLayout(widget)
@@ -210,7 +227,7 @@ class MainWindow(QMainWindow):
         self.cancelled = False
         self.payload = None
         self.history_rows = []
-        self.setWindowTitle(f"Veilbreaker • Network Intelligence {__version__}")
+        self.setWindowTitle(f"Veilbreaker Desktop {__version__}")
         self.setWindowIcon(brand_icon())
         available = QApplication.primaryScreen().availableGeometry()
         self.resize(min(1320, available.width()), min(890, available.height()))
@@ -255,7 +272,7 @@ class MainWindow(QMainWindow):
         for index, name in enumerate(('overview', 'investigate', 'evidence', 'surveys',
                                       'configuration', 'tools', 'settings')):
             self.nav.item(index).setIcon(ui_icon(name))
-        navigation = self.menuBar().addMenu("Navigate")
+        navigation = self.menuBar().addMenu("&Navigate")
         for index, title in enumerate(sections):
             action = navigation.addAction(title, lambda checked=False, i=index: self.nav.setCurrentRow(i))
             action.setIcon(self.nav.item(index).icon())
@@ -263,13 +280,25 @@ class MainWindow(QMainWindow):
         navigation.addSeparator()
         search_action = navigation.addAction("Search Veilbreaker…", self.open_command_palette)
         search_action.setShortcut(QKeySequence("Ctrl+K"))
-        help_menu = self.menuBar().addMenu("Help")
-        help_menu.addAction("About Veilbreaker", self.show_about)
+        help_menu = self.menuBar().addMenu("&Help")
+        help_menu.addAction("&Keyboard shortcuts", self.show_shortcuts)
+        help_menu.addAction("&User guide", lambda: self.open_application_file("README.md", "The user guide"))
+        help_menu.addAction("Third-party &notices",
+                            lambda: self.open_application_file("THIRD-PARTY-NOTICES.txt", "Third-party notices"))
+        help_menu.addAction("Open &data folder", self.open_data_folder)
+        help_menu.addSeparator()
+        help_menu.addAction("&About Veilbreaker", self.show_about)
         rail.addWidget(self.nav)
-        rail.addWidget(label("FIELD WORKSPACE", "eyebrow"))
-        rail.addWidget(label("Evidence first.\nExplain every conclusion.", "muted"))
-        rail.addSpacing(12)
-        rail.addWidget(label(f"Desktop + CLI\nv{__version__}", "muted"))
+        # The footer gives way on short windows so the seven workspaces never need their own scroll bar.
+        self.sidebar_footer = QWidget()
+        self.sidebar_footer.setObjectName("surfaceContainer")
+        footer = QVBoxLayout(self.sidebar_footer)
+        footer.setContentsMargins(0, 0, 0, 0)
+        footer.addWidget(label("FIELD WORKSPACE", "eyebrow"))
+        footer.addWidget(label("Evidence first.\nExplain every conclusion.", "muted"))
+        footer.addSpacing(12)
+        footer.addWidget(label(f"Desktop + CLI\nv{__version__}", "muted"))
+        rail.addWidget(self.sidebar_footer)
         self.pages = QStackedWidget()
         row.addWidget(side)
         workspace = QVBoxLayout()
@@ -308,7 +337,7 @@ class MainWindow(QMainWindow):
         self.build_tools()
         self.build_toolbox()
         self.build_settings()
-        for spin in self.findChildren(QSpinBox):
+        for spin in self.findChildren(QSpinBox) + self.findChildren(QDoubleSpinBox):
             spin.lineEdit().setStyleSheet("padding: 0; border: none; background: transparent;")
         self.nav.currentRowChanged.connect(self.pages.setCurrentIndex)
         self.show_workspace("Overview")
@@ -318,6 +347,37 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage("Ready • Choose a workflow or explore the synthetic demo")
         self.statusBar().messageChanged.connect(self.update_task_status)
         self.refresh_history()
+        self.restore_window_state()
+
+    def window_state_path(self):
+        return self.config.root / WINDOW_STATE_FILE
+
+    def restore_window_state(self):
+        """Size and last workspace from the previous session; anything unreadable is ignored."""
+        try:
+            path = self.window_state_path()
+            if not path.is_file() or path.stat().st_size > 65536:
+                return
+            state = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        if not isinstance(state, dict):
+            return
+        geometry = state.get("geometry")
+        if isinstance(geometry, str):
+            self.restoreGeometry(QByteArray.fromBase64(geometry.encode("ascii", "ignore")))
+        if state.get("workspace") in WORKSPACES:
+            self.show_workspace(state["workspace"])
+
+    def save_window_state(self):
+        from .recovery import atomic_json
+        try:
+            self.config.root.mkdir(parents=True, exist_ok=True)
+            atomic_json(self.window_state_path(), {
+                "geometry": bytes(self.saveGeometry().toBase64()).decode("ascii"),
+                "workspace": self.current_workspace()})
+        except (OSError, ValueError):
+            pass  # Remembering the window is a convenience; never block closing.
 
     def build_overview(self):
         from .overview_ui import OverviewWorkspace
@@ -330,6 +390,21 @@ class MainWindow(QMainWindow):
         self.about_box = QMessageBox(QMessageBox.Icon.Information, 'About Veilbreaker', head, parent=self)
         self.about_box.setInformativeText(rest)
         self.about_box.open()
+
+    def show_shortcuts(self):
+        lines = [f"Alt+{index + 1}  {name}" for index, name in enumerate(WORKSPACES)]
+        lines += ["Ctrl+K  Search Veilbreaker", "Ctrl+F  Search the current page",
+                  "Alt+N  Navigate menu", "Alt+H  Help menu", "Alt+R  Run diagnostic (Investigate)"]
+        self.shortcuts_box = QMessageBox(QMessageBox.Icon.Information, "Keyboard shortcuts", "Keyboard shortcuts", parent=self)
+        self.shortcuts_box.setInformativeText("\n".join(lines))
+        self.shortcuts_box.open()
+
+    def open_application_file(self, name, title):
+        path = application_folder() / name
+        if not path.is_file():
+            self.error(f"{title} ({name}) is in the installed application folder; it was not found at {path.parent}.")
+            return
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
     def open_command_palette(self):
         from .command_palette import CommandPalette
@@ -382,6 +457,7 @@ class MainWindow(QMainWindow):
         if hasattr(self, "compact_navigation"):
             compact = self.width() < 1050
             self.sidebar.setVisible(not compact)
+            self.sidebar_footer.setVisible(self.height() >= SIDEBAR_FOOTER_MIN_HEIGHT)
             self.compact_navigation.setVisible(compact)
             for name in ("tabs", "configuration_tabs"):
                 navigator = getattr(self, name, None)
@@ -389,12 +465,22 @@ class MainWindow(QMainWindow):
                     navigator.set_compact(compact)
 
     def focus_search(self):
-        if self.current_workspace() == "Investigate":
+        """Ctrl+F: the current page's own search; pages without one open Search Veilbreaker."""
+        workspace = self.current_workspace()
+        if workspace == "Investigate":
             self.show_result("Metrics")
             field = self.metric_search
-        else:
-            self.show_workspace("Evidence")
+        elif workspace == "Evidence":
             field = self.history_search
+        elif workspace == "Surveys":
+            self.survey_page.show_landing()
+            field = self.survey_page.session_search
+        elif workspace == "Tools":
+            field = self.toolbox_page.global_search
+        else:
+            self.open_command_palette()
+            return
+        self.pages.currentWidget().ensureWidgetVisible(field)
         field.setFocus()
         field.selectAll()
 
@@ -464,6 +550,11 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.workflow_strip)
         self.diagnostic_heading.append(self.workflow_strip)
         page_layout = layout
+        # Run and its companions sit above the setup card, so they stay near the top whether
+        # setup is expanded or collapsed (1.0 review G-7).
+        self.collection_row = QVBoxLayout()
+        self.collection_row.setSpacing(8)
+        page_layout.addLayout(self.collection_row)
         self.show_setup = QCheckBox("Configure next run")
         self.show_setup.setChecked(True)
         self.show_setup.toggled.connect(self.toggle_setup)
@@ -535,8 +626,10 @@ class MainWindow(QMainWindow):
             card_icon = QLabel()
             card_icon.setObjectName('collectorIcon')
             card_icon.setAccessibleName(title + ' collector icon')
-            card_icon.setPixmap(ui_icon({'active': 'network', 'guided': 'guided', 'wifi_scan': 'wifi', 'path_trace': 'network',
-                                   'band_survey': 'sdr', 'ble_scan': 'wifi'}.get(key, key)).pixmap(22, 22))
+            icon_name = {'active': 'network', 'guided': 'guided', 'wifi_scan': 'wifi', 'path_trace': 'network',
+                         'band_survey': 'sdr', 'ble_scan': 'bluetooth'}.get(key, key)
+            card_icon.setPixmap(ui_icon(icon_name).pixmap(22, 22))
+            check.setProperty('iconKey', icon_name)
             card_header.addWidget(card_icon)
             card_header.addWidget(check, 1)
             card_layout.addLayout(card_header)
@@ -561,8 +654,9 @@ class MainWindow(QMainWindow):
             check.toggled.connect(self.reset_readiness_badges)
         self.update_run_plan()
         actions = FlowLayout()
-        self.run_button = button("Run diagnostic", self.run_diagnostic, True)
-        self.run_button.setIcon(ui_icon('investigate'))
+        self.run_button = button("&Run diagnostic", self.run_diagnostic, True)
+        set_button_icon(self.run_button, 'investigate')
+        self.update_run_plan()
         self.import_button = button("Import metrics…", self.import_metrics)
         self.cancel_button = button("Cancel task", self.cancel_task)
         self.cancel_button.setEnabled(False)
@@ -581,7 +675,7 @@ class MainWindow(QMainWindow):
         action_panel = QWidget()
         action_panel.setObjectName("diagnosticCollectionActions")
         action_panel.setLayout(actions)
-        layout.addWidget(action_panel)
+        self.collection_row.addWidget(action_panel)
         layout.addWidget(label("INPUTS & WORKSPACE", "eyebrow"))
         input_actions = FlowLayout()
         input_actions.addWidget(self.import_button)
@@ -603,11 +697,11 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.result_caption)
         result_actions = FlowLayout()
         self.view_report_button = button("View report", self.view_current_report)
-        self.view_report_button.setIcon(ui_icon('evidence'))
+        set_button_icon(self.view_report_button, 'evidence')
         self.view_report_button.setEnabled(False)
         result_actions.addWidget(self.view_report_button)
         self.map_button = button('Map GPS evidence', self.view_current_map)
-        self.map_button.setIcon(ui_icon('surveys'))
+        set_button_icon(self.map_button, 'surveys')
         self.map_button.setEnabled(False)
         result_actions.addWidget(self.map_button)
         result_actions.addWidget(self.export_button)
@@ -635,7 +729,8 @@ class MainWindow(QMainWindow):
         self.summary = QTextBrowser()
         self.summary.setOpenExternalLinks(False)
         self.summary.setPlainText("Your evidence summary will appear here. Missing measurements remain unknown.")
-        self.hypotheses = table(["Likely cause", "Score", "Status", "Supporting / contradicting evidence"])
+        self.hypotheses = table(["Likely cause", "Heuristic score", "Status", "Supporting / contradicting evidence"])
+        self.hypotheses.horizontalHeaderItem(1).setToolTip(core.SCORE_NOTICE)
         self.findings = table(["Severity", "Finding", "Observation", "Recommended action"])
         self.next_tests = table(["Priority", "Next test", "Why", "Action"])
         followup_panel = QWidget()
@@ -655,7 +750,7 @@ class MainWindow(QMainWindow):
         followup_layout.addLayout(followup_actions)
         self.next_tests.itemSelectionChanged.connect(self.select_followup)
 
-        self.metrics = table(["Metric", "Value", "Sources (last source supplies value)"])
+        self.metrics = table(["Measurement", "Value", "Unit", "Sources (last source supplies value)"])
         metrics_panel = QWidget()
         metrics_layout = QVBoxLayout(metrics_panel)
         self.metric_search = QLineEdit()
@@ -701,8 +796,11 @@ class MainWindow(QMainWindow):
         self.spectrum_report_button = button("View SDR report", lambda: self.show_result("SDR report"))
         band_actions.addWidget(self.spectrum_report_button)
 
-        spectrum_actions.addWidget(button("+", lambda: self.spectrum.zoom(0.75)))
-        spectrum_actions.addWidget(button("−", lambda: self.spectrum.zoom(1.333333)))
+        for text, factor, name in (("+", 0.75, "Zoom in on the spectrum"), ("−", 1.333333, "Zoom out on the spectrum")):
+            zoom = button(text, lambda checked=False, f=factor: self.spectrum.zoom(f))
+            zoom.setAccessibleName(name)
+            zoom.setToolTip(name)
+            spectrum_actions.addWidget(zoom)
         spectrum_actions.addWidget(button("Reset", self.spectrum.reset_view))
         spectrum_actions.addWidget(button("Expand chart", self.expand_spectrum))
         while spectrum_actions.count():
@@ -808,7 +906,8 @@ class MainWindow(QMainWindow):
         connection_buttons = FlowLayout()
         self.save_connections = button("Save connection settings", self.save_network_settings, True)
         connection_buttons.addWidget(self.save_connections)
-        connection_buttons.addWidget(button("Reload saved settings", self.reload_settings))
+        self.reload_connections = button("Reload saved settings", self.reload_settings)
+        connection_buttons.addWidget(self.reload_connections)
         connection_bar.addLayout(connection_buttons)
         layout.addWidget(self.connection_actions)
         connection_count = len(CONFIGURATION_GROUPS[0][1])
@@ -818,9 +917,10 @@ class MainWindow(QMainWindow):
         receiver = QWidget()
         receiver_layout = QVBoxLayout(receiver)
         sdr_actions = FlowLayout()
-        sdr_actions.addWidget(button("Discover receivers", lambda: self.start_job("receiver_info")))
+        self.discover_receivers_button = button("Discover receivers", lambda: self.start_job("receiver_info"))
+        sdr_actions.addWidget(self.discover_receivers_button)
         capture = button("Capture selected preset", self.capture_preset, True)
-        capture.setIcon(ui_icon('sdr'))
+        set_button_icon(capture, 'sdr')
         self.capture_button = capture
         capture.setToolTip("Receive-only capture using the settings below. RF amplifier and antenna power stay off.")
         sdr_actions.addWidget(capture)
@@ -856,7 +956,7 @@ class MainWindow(QMainWindow):
             preset_form.addRow(title, control)
         self.rf_preset_form = preset_form
         receiver_layout.addLayout(preset_form)
-        receiver_layout.addWidget(label("Smaller bins resolve finer frequency detail and produce more data. Record antenna and placement changes when comparing captures. These controls apply to Capture selected preset; diagnostic SDR sweeps use Settings.", "muted"))
+        receiver_layout.addWidget(label("Smaller bins resolve finer frequency detail and produce more data. Record antenna and placement changes when comparing captures. These controls apply to Capture selected preset; diagnostic SDR sweeps use Configuration › Spectrum receivers.", "muted"))
         self.configuration_tabs.addTab(receiver, "RF receiver")
         self.hardware_settings.fields["sdr.receiver"].currentIndexChanged.connect(self.show_receiver_controls)
         self.show_receiver_controls()
@@ -870,10 +970,13 @@ class MainWindow(QMainWindow):
         readiness_layout = QVBoxLayout(readiness)
         readiness_layout.addWidget(label("Readiness checks the tests selected on Investigate using the connection details in this workspace. Serial-port listing does not open ports. Results are snapshots, not live connection status.", "muted"))
         actions = FlowLayout()
+        self.readiness_buttons = []
         for title, action in [("Check readiness", "doctor"), ("List serial ports", "ports"),
                               ("Modem driver matrix", "drivers"), ("Engine self-test", "selftest")]:
-            actions.addWidget(button(title, lambda checked=False, a=action: self.start_job(a)))
-        actions.addWidget(button("Check selected diagnostic prerequisites", self.check_selected_readiness))
+            self.readiness_buttons.append(button(title, lambda checked=False, a=action: self.start_job(a)))
+        self.readiness_buttons.append(button("Check selected diagnostic prerequisites", self.check_selected_readiness))
+        for control in self.readiness_buttons:
+            actions.addWidget(control)
         readiness_layout.addLayout(actions)
         self.readiness_caption = label("No selected-test check yet. Results are snapshots; recheck after changing settings or devices.", "muted")
         readiness_layout.addWidget(self.readiness_caption)
@@ -968,7 +1071,7 @@ class MainWindow(QMainWindow):
         for field in self.hardware_settings.fields.values():
             signal = field.currentIndexChanged if isinstance(field, QComboBox) else field.valueChanged if isinstance(field, QSpinBox) else field.textChanged
             signal.connect(self.update_settings_feedback)
-        for signal in self.instrument_settings.signals():
+        for signal in self.instrument_settings.signals() + self.wireless_settings.signals():
             signal.connect(self.update_settings_feedback)
         self.config_editor.textChanged.connect(self.update_settings_feedback)
         self.add_scroll_page(widget)
@@ -1137,6 +1240,8 @@ class MainWindow(QMainWindow):
         if getattr(self, 'android_live', None):
             parts.append(f"live Android USB session ({self.android_live['duration_s']} seconds)")
         self.run_plan.setText("This run: " + "; ".join(parts) + ".")
+        if hasattr(self, "run_button"):
+            self.run_button.setToolTip("Runs: " + "; ".join(parts) + ".")
 
     def selected_capture_settings(self):
         settings = {"preset": self.rf_preset.currentText(), "sweeps": self.rf_sweeps.value(),
@@ -1246,6 +1351,7 @@ class MainWindow(QMainWindow):
         job_path = Path(self.job_dir.name)
         self.live_usb_job = bool(extra.get('options', {}).get('android_live'))
         self.usb_cancel_requested = False
+        self.job_action = action
         request = {"action": action, "config": cfg.to_dict(), **extra}
         if self.live_usb_job: request['cancel_path'] = str(job_path / 'cancel')
         (job_path / "request.json").write_text(json.dumps(request), encoding="utf-8")
@@ -1304,7 +1410,10 @@ class MainWindow(QMainWindow):
         self.retry_button.setEnabled(not busy and bool(getattr(self, "last_run_request", None)))
         self.retry_button.setVisible(not busy and bool(getattr(self, "last_run_request", None)))
         self.progress.setVisible(busy)
-        self.pages.widget(4).setEnabled(not busy)
+        # Configuration stays browsable while busy (its Cancel included); only start and save controls lock.
+        for control in self.readiness_buttons + [self.discover_receivers_button, self.save_connections,
+                                                 self.reload_connections, self.wireless_settings.save_button]:
+            control.setEnabled(not busy)
         self.survey_page.set_busy(busy)
         self.update_history_actions()
         for control in (self.capture_button, self.rf_preset, self.rf_sweeps, self.rf_bins, self.rf_lna, self.rf_vga):
@@ -1351,10 +1460,7 @@ class MainWindow(QMainWindow):
                     self.statusBar().showMessage("Partial collection • Review Collection tab • Evidence saved locally"
                         if obj["result"].get("collection", {}).get("status") in ("partial", "interrupted") else "Diagnostic complete • Evidence saved locally")
                 else:
-                    self.tool_output.setPlainText(obj["result"]["text"])
-                    if self.current_workspace() == "Configuration":
-                        self.pages.widget(4).ensureWidgetVisible(self.tool_output)
-                    self.statusBar().showMessage("Check complete" if not obj["result"].get("returncode") else "Check completed with issues • Review the output")
+                    self.show_tool_result(getattr(self, "job_action", None), obj["result"])
             else:
                 stderr = bytes(self.process.readAllStandardError()).decode("utf-8", errors="replace")
                 self.error(f"Task exited ({code}) without a result. {stderr[-1800:]}")
@@ -1364,6 +1470,22 @@ class MainWindow(QMainWindow):
             self.cleanup_job()
             self.refresh_history()
             self.survey_page.refresh()
+
+    def show_tool_result(self, action, result):
+        """Evidence utilities answer on the Evidence page in words; other checks use Configuration's output."""
+        self.tool_output.setPlainText(result["text"])
+        if action in ("verify", "recover"):
+            from .evidence_ui import utility_summary
+            text, ok = utility_summary(action, result["text"])
+            self.evidence_result.setText(text)
+            self.evidence_result.setProperty("tone", "ok" if ok else "bad")
+            self.evidence_result.style().polish(self.evidence_result)
+            self.evidence_result.show()
+            self.statusBar().showMessage(text.splitlines()[0])
+            return
+        if self.current_workspace() == "Configuration":
+            self.pages.widget(4).ensureWidgetVisible(self.tool_output)
+        self.statusBar().showMessage("Check complete" if not result.get("returncode") else "Check completed with issues • Review the output")
 
     def cleanup_job(self):
         process, self.process = self.process, None
@@ -1464,9 +1586,9 @@ class MainWindow(QMainWindow):
         status_color = {"critical": "#ff8585", "impaired": "#ffb36b", "degraded": "#f3d27a", "healthy": "#6be0ca", "unknown": "#a8b8cc"}.get(report["status"].lower(), "#a8b8cc")
         self.stat_labels[-1].setStyleSheet(f"color: {status_color};")
         self.summary.setPlainText("\n\n".join(readable_text(line) for line in report["summary"]) + "\n\n" + core.SCORE_NOTICE)
-        fill(self.hypotheses, [[h["title"], f"{h['confidence']:.0%}", h["status"],
-                               "\n".join(f"{e['direction']}: {e['statement']}" for e in h["evidence"])] for h in report["hypotheses"]])
-        from .display_labels import severity_label
+        from .display_labels import direction_label, severity_label
+        fill(self.hypotheses, [[h["title"], f"{round(h['confidence'] * 100)} / 100", severity_label(h["status"]),
+                               "\n".join(f"{direction_label(e['direction'])}: {e['statement']}" for e in h["evidence"])] for h in report["hypotheses"]])
         fill(self.findings, [[severity_label(f["severity"]), f["title"], f["observation"], f["recommendation"]] for f in report["findings"]])
         fill(self.next_tests, [[t["priority"], t["title"], t["purpose"], t["action"]] for t in report["next_tests"]])
         self.next_tests.clearSelection()
@@ -1482,9 +1604,14 @@ class MainWindow(QMainWindow):
                                     for r in collection.get("collectors", [])])
         shown_in = {'wifi_scan': 'Nearby Wi-Fi', 'path_trace': 'Path trace', 'band_survey': 'Band activity',
                     'ble_scan': 'Nearby Bluetooth'}
-        fill(self.metrics, [[k, f'Shown in the {shown_in[k]} section' if k in shown_in and isinstance(v, dict)
+        from .survey_metrics import metric_title_unit
+        ordered = sorted(payload["metrics"].items())
+        fill(self.metrics, [[metric_title_unit(k)[0], f'Shown in the {shown_in[k]} section' if k in shown_in and isinstance(v, dict)
                              else json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else v,
-                             " → ".join(source_label(source) for source in sources.get(k, [])) or "Not recorded"] for k, v in sorted(payload["metrics"].items())])
+                             metric_title_unit(k)[1],
+                             " → ".join(source_label(source) for source in sources.get(k, [])) or "Not recorded"] for k, v in ordered])
+        for row, (key, _) in enumerate(ordered):
+            self.metrics.item(row, 0).setToolTip('Key: ' + key)
         for index, record in enumerate(collection.get('collectors', [])):
             self.collection_table.item(index, 0).setToolTip('Technical source: ' + record['source'])
         self.collection_table.setSortingEnabled(True)
@@ -1498,7 +1625,8 @@ class MainWindow(QMainWindow):
         self.bluetooth_panel.show_scan(payload["metrics"].get("ble_scan"))
         self.export_button.setEnabled(bool(payload.get("evidence_zip")))
         self.view_report_button.setEnabled(bool(payload.get("evidence_zip") or payload.get("artifact_dir")))
-        self.map_button.setEnabled(bool(payload.get("run_id")))
+        # The synthetic demo has no recorded position, so its map would be empty.
+        self.map_button.setEnabled(bool(payload.get("run_id")) and payload.get("run_id") != "demo")
         with QSignalBlocker(self.sweep_selector):
             self.sweep_selector.clear()
             for sweep in payload.get("sweeps", []):
@@ -1524,7 +1652,7 @@ class MainWindow(QMainWindow):
         visible = 0
         for row in range(self.metrics.rowCount()):
             matches = any(query in self.metrics.item(row, column).text().casefold()
-                          for column in range(self.metrics.columnCount()))
+                          for column in range(self.metrics.columnCount())) or query in self.metrics.item(row, 0).toolTip().casefold()
             self.metrics.setRowHidden(row, not matches)
             visible += matches
         total = self.metrics.rowCount()
@@ -1857,10 +1985,10 @@ class MainWindow(QMainWindow):
         try:
             deps = run_dependencies(self.config, row['run_id'])
             if deps['cases'] or deps['surveys']:
-                self.error('Test is referenced by ' + ', '.join(deps['surveys'] + deps['cases']) + '. Manage the survey from Surveys; case evidence must be retained.')
+                self.error('Run is referenced by ' + ', '.join(deps['surveys'] + deps['cases']) + '. Manage the survey from Surveys; case evidence must be retained.')
                 if deps['surveys']: self.show_workspace("Surveys")
                 return
-            if QMessageBox.question(self, 'Delete saved test?', 'Move ' + row['run_id'] + ' and its reports to Trash? Evidence is retained and can be restored.') != QMessageBox.StandardButton.Yes:
+            if QMessageBox.question(self, 'Delete saved run?', 'Move ' + row['run_id'] + ' and its reports to Trash? Evidence is retained and can be restored.') != QMessageBox.StandardButton.Yes:
                 return
             trash_run(self.config, row['run_id'])
             if self.payload and self.payload['run_id'] == row['run_id']: self.clear_workspace()
@@ -2027,9 +2155,12 @@ class MainWindow(QMainWindow):
         self.update_settings_feedback()
 
     def connection_values(self):
-        return {"network": {key: field.text() for key, field in self.network_fields.items()},
-                "port": self.throughput_port.value(), "hardware": self.hardware_settings.values(),
-                "instruments": self.instrument_settings.values()}
+        values = {"network": {key: field.text() for key, field in self.network_fields.items()},
+                  "port": self.throughput_port.value(), "hardware": self.hardware_settings.values(),
+                  "instruments": self.instrument_settings.values()}
+        if hasattr(self, "wireless_settings"):
+            values["wireless"] = self.wireless_settings.values()
+        return values
 
     def update_settings_feedback(self):
         if not hasattr(self, "connection_snapshot"):
@@ -2055,25 +2186,22 @@ class MainWindow(QMainWindow):
                                          self.network_fields["iperf3_server"].text(), self.throughput_port.value())
             cfg = apply_hardware_settings(cfg.to_dict(), self.hardware_settings.values())
             cfg = apply_instrument_settings(cfg.to_dict(), self.instrument_settings.values())
-            self.persist_settings(cfg, update_context=False)
+            # Wireless survey values are part of the same save, so they are never silently reloaded.
+            wireless = self.wireless_settings.values()
+            if not wireless["profiles"]:
+                raise ValueError("Tick at least one wireless band profile")
+            raw = cfg.to_dict()
+            raw["wireless"] = wireless
+            self.persist_settings(core.AppConfig.from_dict(raw), update_context=False)
+            return True
         except (OSError, ValueError, TypeError) as exc:
             self.error(f"Settings were not saved: {exc}")
+            return False
 
     def save_wireless_settings(self):
-        try:
-            raw = json.loads(self.config_editor.toPlainText())
-            if raw != self.config.to_dict():
-                raise ValueError("Save or reload your advanced JSON edits before saving wireless survey settings")
-            if self.connection_values() != self.connection_snapshot:
-                raise ValueError("Save or reload your connection edits before saving wireless survey settings")
-            values = self.wireless_settings.values()
-            if not values["profiles"]:
-                raise ValueError("Tick at least one band profile")
-            raw["wireless"] = values
-            self.persist_settings(core.AppConfig.from_dict(raw), update_context=False)
+        # One save for connection and wireless values: neither discards the other's edits.
+        if self.save_network_settings():
             self.wireless_settings.feedback.setText("Wireless survey settings saved. They apply to the next run.")
-        except (OSError, ValueError, TypeError) as exc:
-            self.error(f"Settings were not saved: {exc}")
 
     def persist_settings(self, cfg, update_context=True):
         from .recovery import atomic_json
@@ -2128,6 +2256,14 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event):
         from .background_dialog import defer_background_close
         if defer_background_close(self,event):return
+        if self.process is not None and not getattr(self, 'close_after_job', False):
+            answer = QMessageBox.question(
+                self, "Veilbreaker", "A task is still running. Cancel it and close Veilbreaker?\n\n"
+                "Results already collected are kept; the unfinished part is not.",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+            if answer != QMessageBox.Yes:
+                event.ignore()
+                return
         if self.process is not None and getattr(self, 'live_usb_job', False):
             self.close_after_job = True
             event.ignore()
@@ -2138,6 +2274,8 @@ class MainWindow(QMainWindow):
             self.process.waitForFinished(5000)
         for window in list(getattr(self, 'map_windows', [])): window.close()
         self.instruments_panel.shutdown()
+        if self.isVisible():
+            self.save_window_state()
         event.accept()
 
 
@@ -2206,7 +2344,6 @@ def main():
         return smoke(sys.argv[2])
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("Veilbreaker")
-    app.setOrganizationName("Outpost Relay")
     app.setStyle("Fusion")
     app.setStyleSheet(STYLE)
     try:

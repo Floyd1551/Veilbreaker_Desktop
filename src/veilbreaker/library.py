@@ -36,7 +36,7 @@ def trash_run(config, run_id):
             row = store.db.execute('SELECT * FROM runs WHERE run_id=?',(run_id,)).fetchone()
             if row is None: raise ValueError('Test no longer exists')
             deps = run_dependencies(config,run_id,store)
-            if deps['cases'] or deps['surveys']: raise ValueError('Test is referenced by '+', '.join(deps['surveys']+deps['cases'])+'. Manage it through the owning survey or case.')
+            if deps['cases'] or deps['surveys']: raise ValueError('Run is referenced by '+', '.join(deps['surveys']+deps['cases'])+'. Manage it through the owning survey or case.')
             return _insert(store,'run',run_id,dict(row))
     finally: store.close()
 

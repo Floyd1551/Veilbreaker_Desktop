@@ -54,8 +54,13 @@ class GuiTextHygieneTests(unittest.TestCase):
     def test_no_label_contains_an_accidental_mnemonic(self):
         texts = list(self.visible_texts())
         self.assertGreater(len(texts), 50)
-        offenders = [(kind, text) for kind, text in texts if SINGLE_AMPERSAND.search(text or '')]
+        # Mnemonics added on purpose in the 1.0 review (G-19, G-24); any other single & is accidental.
+        intentional = {'&Navigate', '&Help', '&Run diagnostic', '&Keyboard shortcuts', '&User guide',
+                       'Third-party &notices', 'Open &data folder', '&About Veilbreaker'}
+        offenders = [(kind, text) for kind, text in texts
+                     if SINGLE_AMPERSAND.search(text or '') and text not in intentional]
         self.assertEqual(offenders, [])
+        self.assertTrue(intentional <= {text for _, text in texts})
 
     def test_references_tab_shows_ampersand(self):
         tabs = [bar.tabText(i) for bar in self.window.findChildren(QTabBar) for i in range(bar.count())]

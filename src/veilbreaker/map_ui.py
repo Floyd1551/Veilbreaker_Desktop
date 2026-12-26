@@ -1,7 +1,7 @@
 """Offline map window with native evidence fallback."""
 import json
 from pathlib import Path
-from PySide6.QtCore import QObject,Signal,Slot,Qt,QUrl,QSettings,QTimer,QStandardPaths
+from PySide6.QtCore import QObject,Signal,Slot,Qt,QUrl,QSettings,QTimer
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QCheckBox,QComboBox,QSplitter,QTableWidget,QTableWidgetItem,QHeaderView,QFileDialog,QMessageBox,QWidget)
 from .map_data import map_bounds
 from .map_server import MapServer
@@ -38,25 +38,38 @@ class MapBridge(QObject):
     def failed(self,message):
         self.window.renderer_status.setText('Map unavailable: '+message[:240]+'. Evidence remains available below.')
 
+def _data_root(config):
+    if config is not None:
+        return config.root
+    from . import core
+    try:
+        return core.load_config(None).root
+    except (OSError, ValueError, TypeError):
+        return core.AppConfig().root
+
+
 class MapWindow(QDialog):
     def __init__(self,parent,model,open_run,enable_web=True,restore_pack=True,config=None,pick_callback=None):
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.setWindowTitle('Veilbreaker · Survey map');self.resize(1200,850)
+        self.setWindowTitle('Veilbreaker · Survey map')
+        from .widgets import FlowLayout, fit_to_screen, scroll_body
+        fit_to_screen(self,1200,850)
         self.config=config;self.cell_overlay=None
         self.pick_callback=pick_callback
         self.base_model=model;self.model=model;self.open_run_callback=open_run;self.selected=None;self.ready=False;self.web=None
         self.bridge=MapBridge(self);self.settings=QSettings('Veilbreaker','Maps')
-        from .map_catalog import PackCatalog
-        self.catalog=PackCatalog(Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation))/'map-catalog.json')
+        from .map_catalog import PackCatalog, catalog_path
+        self.catalog=PackCatalog(catalog_path(_data_root(config)))
         self.server=MapServer(Path(__file__).parent/'assets/maps');self.server.start()
-        outer=QVBoxLayout(self)
+        # Scrolls on small screens (1280x720 at 125%); on larger ones it lays out as before.
+        outer=scroll_body(self,(12,12,12,12))
         title=QLabel('Survey map');title.setObjectName('title');outer.addWidget(title)
         if pick_callback:
             hint=QLabel('Placement mode: click the map to choose coordinates, then review and save in the placement editor.')
             hint.setWordWrap(True);outer.addWidget(hint)
         self.summary=QLabel();self.summary.setWordWrap(True);outer.addWidget(self.summary)
-        actions=QHBoxLayout()
+        action_row=QWidget();actions=FlowLayout(action_row)
         def action(text,callback):
             b=QPushButton(text);b.clicked.connect(callback);actions.addWidget(b);return b
         action('Fit measurements',lambda:self.bridge.fit.emit())
@@ -65,7 +78,7 @@ class MapWindow(QDialog):
         action('Export map data…',self.export)
         if config:action('Cell references / assess path…',self.cell_references)
         self.questionable=QCheckBox('Show questionable fixes');actions.addWidget(self.questionable)
-        outer.addLayout(actions)
+        outer.addWidget(action_row)
         packs=QHBoxLayout()
         self.pack_selector=QComboBox();self.pack_selector.setAccessibleName('Saved offline maps');packs.addWidget(self.pack_selector,1)
         use_pack=QPushButton('Use selected map');use_pack.clicked.connect(self.use_saved_pack);packs.addWidget(use_pack)
@@ -121,7 +134,7 @@ class MapWindow(QDialog):
         self.pack_status=QLabel('Basemap unavailable · Import a Protomaps .pmtiles regional map. Points work without a basemap.')
         self.pack_status.setTextFormat(Qt.TextFormat.PlainText);self.pack_status.setWordWrap(True);outer.addWidget(self.pack_status)
         self.renderer_status=QLabel('Loading offline map…');self.renderer_status.setWordWrap(True);self.renderer_status.setTextFormat(Qt.TextFormat.PlainText);outer.addWidget(self.renderer_status)
-        self.splitter=QSplitter(Qt.Orientation.Vertical);outer.addWidget(self.splitter,1)
+        self.splitter=QSplitter(Qt.Orientation.Vertical);self.splitter.setMinimumHeight(320);outer.addWidget(self.splitter,1)
         self.map_container=QWidget();self.map_layout=QVBoxLayout(self.map_container);self.map_layout.setContentsMargins(0,0,0,0);self.splitter.addWidget(self.map_container)
         self.table=QTableWidget(0,6);self.table.setHorizontalHeaderLabels(['Run / point','Observation','GPS quality','Accuracy (m)','Age (ms)','Selected run metric'])
         if model.get('mobile_survey_preview'): self.table.setHorizontalHeaderLabels(['Mobile point','Observation','GPS quality','Accuracy (m)','Age (ms)','Metric'])

@@ -88,7 +88,8 @@ class FollowUpTests(unittest.TestCase):
             payload['metrics'] = dict(payload['metrics'], wifi_scan={'aps': [], 'congestion': [], 'summary': {}},
                                       path_trace={'rows': [], 'onset': {}, 'summary': {}})
             window.display_payload(payload)
-            cells = {window.metrics.item(r, 0).text(): window.metrics.item(r, 1).text()
+            # Rows show titles since the 1.0 review (G-17); the raw key is in the tooltip.
+            cells = {window.metrics.item(r, 0).toolTip().removeprefix('Key: '): window.metrics.item(r, 1).text()
                      for r in range(window.metrics.rowCount())}
             window.close()
         self.assertEqual(cells['wifi_scan'], 'Shown in the Nearby Wi-Fi section')

@@ -34,7 +34,7 @@ class EvidenceWorkspaceTests(unittest.TestCase):
 
                 def inspect(menu):
                     actions = {action.text(): action for action in menu.actions() if not action.isSeparator()}
-                    self.assertFalse(actions['Delete selected test'].isEnabled())
+                    self.assertFalse(actions['Delete selected run'].isEnabled())
                     self.assertFalse(actions['Add to survey…'].isEnabled())
                     self.assertTrue(actions['View report'].isEnabled())
                     self.assertEqual(window.selected_run()['run_id'], 'second')

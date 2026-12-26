@@ -29,8 +29,10 @@ class CellReferenceDialog(JobDialog):
     def __init__(self,parent,config,run_ids=(),survey_path=None,on_candidate=None):
         super().__init__(parent);self.config=config;self.root=config.root/'cell-references'
         self.survey_path=survey_path;self.on_candidate=on_candidate;self.matches={};self.choices=[];self.assessments=[]
-        self.setWindowTitle('Cell references and path assessment');self.resize(1100,760)
-        layout=QVBoxLayout(self)
+        self.setWindowTitle('Cell references and path assessment')
+        from .widgets import fit_to_screen, scroll_body
+        fit_to_screen(self,1100,760)
+        layout=scroll_body(self,(12,12,12,12))
         intro=QLabel('Match full serving-cell identities against local references. Estimated cell positions are not verified towers. No online lookup is performed. OpenCellID data: opencellid.org · CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0/).')
         intro.setWordWrap(True);layout.addWidget(intro)
         self.datasets=QComboBox();layout.addWidget(self.datasets)

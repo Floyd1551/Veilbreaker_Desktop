@@ -1,5 +1,6 @@
 """Evidence-first command center backed by saved diagnostic data."""
 import json
+import math
 import shutil
 import sqlite3
 
@@ -12,7 +13,7 @@ from PySide6.QtWidgets import (
 from . import core
 from .display_labels import readable_text, status_label
 from .survey_metrics import clean_metrics
-from .ui_icons import brand_icon, ui_icon
+from .ui_icons import brand_icon, set_button_icon, ui_icon
 from .widgets import FlowLayout
 
 
@@ -27,10 +28,10 @@ def _label(value, name=None):
 def _action(title, callback, icon=None, primary=False):
     item = QPushButton(title)
     item.clicked.connect(callback)
-    if icon:
-        item.setIcon(ui_icon(icon))
     if primary:
         item.setObjectName('primary')
+    if icon:
+        set_button_icon(item, icon)
     return item
 
 
@@ -43,6 +44,32 @@ def _latest_metrics(row):
         return clean_metrics(json.loads(raw))
     except (TypeError, ValueError, OverflowError):
         return {}
+
+
+def _recorded_numbers(row):
+    """Finite numbers recorded on the run, any key; never inferred."""
+    try:
+        raw = row.get('metrics_json')
+        if not isinstance(raw, str) or len(raw) > 2 * 1024 * 1024:
+            return {}
+        values = json.loads(raw)
+    except (TypeError, ValueError, OverflowError):
+        return {}
+    if not isinstance(values, dict):
+        return {}
+    return {key: value for key, value in values.items()
+            if isinstance(key, str) and type(value) in (int, float) and math.isfinite(value)}
+
+
+def _spectrum_lines(numbers):
+    ranges = [key for key in numbers if key.startswith('sdr_') and key.endswith('_median_db')]
+    excess = [value for key, value in numbers.items() if key.startswith('sdr_') and key.endswith('_peak_excess_db')]
+    if not ranges:
+        return []
+    lines = [f'Ranges swept  {len(ranges)}']
+    if excess:
+        lines.append(f'Strongest peak  {max(excess):g} dB above median (relative)')
+    return lines
 
 
 class OverviewWorkspace(QWidget):
@@ -62,7 +89,7 @@ class OverviewWorkspace(QWidget):
         header.addWidget(window.overview_mark)
         heading = QVBoxLayout()
         heading.setSpacing(2)
-        heading.addWidget(_label('Command Center', 'title'))
+        heading.addWidget(_label('Overview', 'title'))
         heading.addWidget(_label('Operational overview · Evidence first', 'muted'))
         header.addLayout(heading, 1)
         outer.addLayout(header)
@@ -72,9 +99,6 @@ class OverviewWorkspace(QWidget):
         actions.addWidget(_action('Import metrics…', window.import_metrics))
         actions.addWidget(_action('View evidence', lambda: window.show_workspace("Evidence"), 'evidence'))
         actions.addWidget(_action('Site surveys', lambda: window.show_workspace("Surveys"), 'surveys'))
-        spectrum_action = _action('Spectrum inspector', self._open_spectrum, 'sdr')
-        spectrum_action.setToolTip('View spectrum from the diagnostic currently loaded in Investigate. Run or open an SDR capture first.')
-        actions.addWidget(spectrum_action)
         actions.addWidget(_action('Explore demo', window.show_demo))
         outer.addLayout(actions)
 
@@ -262,8 +286,12 @@ class OverviewWorkspace(QWidget):
                         ('live_phone_nr_rsrp', 'USB NR SS-RSRP', 'dBm'), ('live_phone_nr_rsrq', 'USB NR SS-RSRQ', 'dB'),
                         ('live_phone_nr_sinr', 'USB NR SS-SINR', 'dB')]
         show('cellular', cellular)
-        self.card_values['satellite'].setText('Open a saved report for satellite details')
-        self.card_values['spectrum'].setText('Open a saved capture to inspect spectrum')
+        numbers = _recorded_numbers(latest) if latest else {}
+        satellite = [f'{title}  {numbers[name]:g} {unit}' for name, title, unit in (
+            ('satellite_latency_ms', 'Latency', 'ms'), ('satellite_packet_loss_pct', 'Loss', '%'),
+            ('satellite_obstructed_pct', 'Obstructed', '%')) if name in numbers]
+        self.card_values['satellite'].setText('\n'.join(satellite) or 'No saved measurement')
+        self.card_values['spectrum'].setText('\n'.join(_spectrum_lines(numbers)) or 'No saved measurement')
         self.latest_time.setText(('Saved ' + str(latest.get('ts_utc', 'time unavailable'))) if latest else
                                  ('History unavailable' if error else 'No diagnostic saved yet'))
         self.recent.setRowCount(len(rows))

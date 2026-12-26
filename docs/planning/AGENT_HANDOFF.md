@@ -2,6 +2,47 @@
 
 Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest entries at the top. Record what was verified, not just what was changed. The project owner has final authority over scope, architecture and releases.
 
+## 2026-12-26 — Claude: 1.0 review wave 3, GUI fixes (branch `claude/sleepy-maxwell-cb546k`)
+
+Every item from G-1 to G-26 in [the 1.0 review](../qualification/1.0-review-2026-12-25.md) is fixed. Each fix has a test in `tests/test_review_wave3.py` that failed first.
+
+**Results and evidence**
+- **G-1:** Hypotheses shows "Heuristic score" as "75 / 100" with a tooltip saying it is not a probability, and readable severity and Supports/Contradicts labels (`display_labels.direction_label`).
+- **G-4:** Verify evidence ZIP and Recover answer on the Evidence page in words, red for a failure (`evidence_ui.utility_summary`, `MainWindow.show_tool_result`). The raw text still goes to Configuration's output.
+- **G-17:** Metrics columns are Measurement, Value, Unit and Sources (`survey_metrics.metric_title_unit`). The raw key is in the row tooltip, and the filter matches it. Three older tests that read the key from column 0 now read the tooltip; each says why.
+- **G-21:** Map GPS evidence is off for the demo.
+- **G-22:** the setup-card action panels are transparent, Bluetooth has its own icon, and Evidence says "run" throughout (Delete selected run, Delete saved run?, Run is referenced by…).
+
+**Safety of edits and tasks**
+- **G-2:** closing during a task asks first. No keeps the task running. `test_close_waits_for_usb_cleanup` now answers Yes.
+- **G-3:** wireless survey values are part of the connection dirty check and save. Either save keeps the other's edits.
+- **G-10:** while busy, Configuration stays browsable and its Cancel works. Only start and save buttons lock.
+
+**Layout at 125%**
+- **G-5, G-11:** the map window and the Cell reference dialog fit the screen and scroll (`widgets.fit_to_screen`, `widgets.scroll_body`). Map actions wrap.
+- **G-6:** the sidebar footer hides below 700 px window height, so the seven workspaces never need a scroll bar.
+- **G-7:** Run diagnostic and its companions sit above the setup card, so they stay near the top expanded or collapsed. The Run tooltip lists what runs.
+- **G-8:** `tools/gui_screenshots.py --scale` sizes the window as Windows does, less taskbar and title bar: 1024×496 and 1093×534 logical.
+- **G-25:** window size and last workspace are kept in `desktop-window.json` in the data folder and restored, fitted to the current screen. A damaged file is ignored.
+
+**Navigation and naming**
+- **G-9:** `map-catalog.json` moves into the data folder. The Outpost Relay copy is copied once and never moved or deleted (`map_catalog.catalog_path`). The Qt organisation name is gone, and the shortcut AppUserModelID is `Veilbreaker.Desktop`. The old pinning test in `test_legal` became a test that the old location is still migrated. **Note for the next install:** a pinned taskbar icon from an older build may appear as a separate entry, because the AppUserModelID changed.
+- **G-12:** Ctrl+K finds Instruments, Wireless survey and every Investigate result section.
+- **G-13, G-14:** primary buttons use dark icon variants (`<name>-dark.svg`, `ui_icons.set_button_icon`), and the wireless save button uses `#primary`.
+- **G-15:** QAbstractSpinBox is styled, so decimal spin boxes match.
+- **G-16:** two labels name the current places (Configuration › Spectrum receivers, Configuration › RF receiver).
+- **G-18:** the page is titled Overview. Satellite and RF spectrum cards show recorded values or "No saved measurement". The duplicate Spectrum inspector button is gone.
+- **G-19, G-24:** menus and Run have mnemonics. `test_gui_text_hygiene` lists these eight on purpose, and any other single & still fails. The spectrum ± buttons have accessible names. Help has Keyboard shortcuts, User guide, Third-party notices and Open data folder.
+- **G-20:** Ctrl+F focuses the current page's search (Investigate, Evidence, Surveys, Tools). Other pages open Search Veilbreaker. One `test_gui_enhancements` expectation changed on purpose.
+- **G-23:** the window title is "Veilbreaker Desktop" and the version.
+- **G-26:** the survey builder shows the tests, site and scenario new points use, with Change in Investigate….
+
+Screenshots: after images at 1280×720 and 1366×768 at 125%, and 1920×1080 at 100% (41 each), plus setup, survey builder and map at 1366×768 at 125%. They show Run near the top, no sidebar scroll bar, visible primary icons and the fitted map.
+
+The wave 3 test base sets the stylesheet once and deletes each window after its test. Re-applying the stylesheet every test had repolished every leftover window, which made the module hang.
+
+Gate: 1,632 tests OK, 1 Windows-only skip (exit 0). No hardware was used; these are source and offscreen GUI tests, not hardware validation.
+
 ## 2026-12-26 — Claude: 1.0 review wave 2, correctness fixes (branch `claude/sleepy-maxwell-cb546k`)
 
 Every item from I-1 to I-21 in [the 1.0 review](../qualification/1.0-review-2026-12-25.md) is fixed; I-19 and I-20 were already done in wave 1. Each fix has a test in `tests/test_review_wave2.py` that failed first.

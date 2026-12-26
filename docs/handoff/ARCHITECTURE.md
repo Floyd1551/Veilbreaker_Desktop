@@ -39,7 +39,7 @@ Actual top-level navigation is **Overview, Investigate, Evidence, Surveys, Confi
 
 | UI responsibility | Source entry points |
 | --- | --- |
-| Saved-evidence Command Center | [overview_ui.py](../../src/veilbreaker/overview_ui.py) |
+| Saved-evidence Overview | [overview_ui.py](../../src/veilbreaker/overview_ui.py) |
 | Diagnostic setup, result tabs, workspace clearing, common action coordination | [gui.py](../../src/veilbreaker/gui.py) |
 | Evidence listing, search/filter/paging/context actions | [evidence_ui.py](../../src/veilbreaker/evidence_ui.py) |
 | Survey landing, builder, lifecycle and guided field progression | [survey_ui.py](../../src/veilbreaker/survey_ui.py), [survey_flow_ui.py](../../src/veilbreaker/survey_flow_ui.py) |

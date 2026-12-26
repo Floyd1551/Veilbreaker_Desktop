@@ -197,9 +197,11 @@ class LicenceFileTests(unittest.TestCase):
         self.assertTrue(iss.isascii(), 'Inno Setup reads a script without a BOM as ANSI')
         self.assertIn('Maintainer: Jesse C. Floyd <', (ROOT / 'tools' / 'build_linux.py').read_text(encoding='utf-8'))
 
-    def test_qt_storage_name_is_unchanged(self):
-        # Qt keeps the map-pack catalog under %LOCALAPPDATA%\\Outpost Relay\\Veilbreaker; renaming it orphans the catalog.
-        self.assertIn('app.setOrganizationName("Outpost Relay")', (ROOT / 'src' / 'veilbreaker' / 'gui.py').read_text(encoding='utf-8'))
+    def test_old_map_catalog_location_is_still_migrated(self):
+        # Since 1.0 (review G-9) the catalog lives in the data folder. Releases before that kept it
+        # under %LOCALAPPDATA%\\Outpost Relay\\Veilbreaker; that copy must still be found and copied in.
+        source = (ROOT / 'src' / 'veilbreaker' / 'map_catalog.py').read_text(encoding='utf-8')
+        self.assertIn("LEGACY_ORGANIZATION = 'Outpost Relay'", source)
 
 
 class AboutBoxTests(unittest.TestCase):

@@ -65,3 +65,30 @@ class FlowLayout(QLayout):
             x += width + self.spacing()
             row_height = max(row_height, height)
         return y + row_height - rect.y() + margins.bottom()
+
+
+def fit_to_screen(widget, width, height, margin=(40, 60)):
+    """Resize to width x height, but never larger than the screen's available area less a margin."""
+    from PySide6.QtWidgets import QApplication
+    screen = widget.screen() or QApplication.primaryScreen()
+    available = screen.availableGeometry()
+    widget.resize(max(200, min(int(width), available.width() - margin[0])),
+                  max(150, min(int(height), available.height() - margin[1])))
+
+
+def scroll_body(widget, margins=None):
+    """Give widget a scrolling body and return the body's layout, so tall content fits small screens."""
+    from PySide6.QtWidgets import QFrame, QScrollArea, QVBoxLayout, QWidget
+    outer = QVBoxLayout(widget)
+    outer.setContentsMargins(0, 0, 0, 0)
+    scroll = QScrollArea(widget)
+    scroll.setWidgetResizable(True)
+    scroll.setFrameShape(QFrame.Shape.NoFrame)
+    body = QWidget()
+    body.setObjectName('scrollBody')
+    layout = QVBoxLayout(body)
+    if margins is not None:
+        layout.setContentsMargins(*margins)
+    scroll.setWidget(body)
+    outer.addWidget(scroll)
+    return layout

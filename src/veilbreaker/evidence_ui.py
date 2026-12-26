@@ -3,8 +3,30 @@
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QMenu, QPlainTextEdit, QPushButton, QWidget
 
-from .ui_icons import ui_icon
+from .ui_icons import set_button_icon
 from .widgets import FlowLayout
+
+
+def utility_summary(action, text):
+    """(readable text, ok) for a verify or recover worker result."""
+    import json
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return f"{'Verification' if action == 'verify' else 'Recovery'} returned an unreadable result.", False
+    if action == "verify":
+        status, message = data.get("status"), data.get("message", "")
+        if status == "verified":
+            return f"Verified. {message}", True
+        if status == "unverified":
+            return f"Not verified: {message}", False
+        return f"This bundle failed verification. {message}", False
+    recovered, notes = data.get("recovered") or [], data.get("notes") or []
+    lines = [f"Recovered {len(recovered)} interrupted capture{'s' if len(recovered) != 1 else ''}. "
+             "They are partial and are labelled as recovered in History." if recovered
+             else "No interrupted captures needed recovery."]
+    lines += [f"Skipped {note}" for note in notes]
+    return "\n".join(lines), not notes
 
 
 def _disclosure(title, expanded_title, contents):
@@ -83,7 +105,7 @@ def build_evidence_page(window, page, label, button, table):
 
     actions = FlowLayout()
     window.history_open = button("Open selected run", window.open_history, True)
-    window.history_open.setIcon(ui_icon("evidence"))
+    set_button_icon(window.history_open, "evidence")
     window.history_report = button("View report", window.view_history_report)
     actions.addWidget(window.history_open)
     actions.addWidget(window.history_report)
@@ -94,7 +116,7 @@ def build_evidence_page(window, page, label, button, table):
     window.history_export = button("Export selected evidence…", window.export_history)
     window.history_compare = button("Compare to previous", window.compare_history)
     window.history_survey = button("Add to survey…", window.add_history_to_survey)
-    window.history_delete = button("Delete selected test", window.delete_history)
+    window.history_delete = button("Delete selected run", window.delete_history)
     for action in (window.history_export, window.history_compare, window.history_survey, window.history_delete):
         more_actions.addWidget(action)
     window.history_more_button = _disclosure("More run actions", "Hide run actions", more)
@@ -135,10 +157,16 @@ def build_evidence_page(window, page, label, button, table):
     utility_actions.addWidget(button("Trash / restore", window.open_trash))
     from .case_ui import show_cases
     utility_actions.addWidget(button("Confirmed cases…", lambda: show_cases(window)))
+    window.evidence_result = label("", "muted")
+    window.evidence_result.setObjectName("evidenceResult")
+    window.evidence_result.setWordWrap(True)
+    window.evidence_result.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+    window.evidence_result.hide()
     window.evidence_utilities_button = _disclosure("Evidence utilities", "Hide evidence utilities", utilities)
     utilities_row = QHBoxLayout()
     utilities_row.addWidget(window.evidence_utilities_button)
     utilities_row.addStretch(1)
     layout.addLayout(utilities_row)
     layout.addWidget(utilities)
+    layout.addWidget(window.evidence_result)
     window.add_scroll_page(widget)

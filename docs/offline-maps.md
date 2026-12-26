@@ -29,7 +29,10 @@ Development checks cover synthetic captures and a small real Protomaps Dallas ex
 
 Imported maps appear in the saved-map selector with size, zoom range and source
 date when known. Select **Use selected map** to switch. **Remove registration**
-only removes the list entry; it never deletes the archive. The prepared CONUS
+only removes the list entry; it never deletes the archive. The list is
+`map-catalog.json` in the data folder. Releases before 1.0 kept it under
+`%LOCALAPPDATA%\Outpost Relay\Veilbreaker`; 1.0 copies that file into the data
+folder once and leaves the original in place. The prepared CONUS
 zoom 0–10 overview is a separate approximately 379 MiB file, not installer content.
 
 In **Site Surveys**, open a survey and choose **Prepare report map…**:

@@ -40,7 +40,7 @@ Type: filesandordirs; Name: "{app}\offline-data"
 [Files]
 Source: "..\dist\Veilbreaker\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
-Name: "{autoprograms}\Veilbreaker"; Filename: "{app}\VeilbreakerDesktop.exe"; WorkingDir: "{app}"; AppUserModelID: "OutpostRelay.Veilbreaker"
-Name: "{autodesktop}\Veilbreaker"; Filename: "{app}\VeilbreakerDesktop.exe"; WorkingDir: "{app}"; Tasks: desktopicon; AppUserModelID: "OutpostRelay.Veilbreaker"
+Name: "{autoprograms}\Veilbreaker"; Filename: "{app}\VeilbreakerDesktop.exe"; WorkingDir: "{app}"; AppUserModelID: "Veilbreaker.Desktop"
+Name: "{autodesktop}\Veilbreaker"; Filename: "{app}\VeilbreakerDesktop.exe"; WorkingDir: "{app}"; Tasks: desktopicon; AppUserModelID: "Veilbreaker.Desktop"
 [Run]
 Filename: "{app}\VeilbreakerDesktop.exe"; Description: "Launch Veilbreaker"; Flags: nowait postinstall skipifsilent
