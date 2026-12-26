@@ -78,4 +78,4 @@ These are implemented code paths. They are not physical qualification; see below
 1. Field acceptance with the owner's equipment, listed in [OWNER_HARDWARE.md](docs/planning/OWNER_HARDWARE.md). See the [readiness tracker](docs/qualification/1.0-readiness-2026-12-23.md).
 2. Veilbreaker Mobile update to match the Desktop work (D-3).
 3. Version 1.0.0, then a tagged build, install on the owner's PC with data preserved, merge to main and the consistency review.
-4. Owner items: OpenCellID exports for MCC 310 and 312–316 (D-5; without them AT&T and T-Mobile cells show "not found"), the FreeXL/SpatiaLite licence option, attorney review of the licence agreement before release to others, and code signing when others install it.
+4. Owner items: OpenCellID exports for MCC 310 and 312–316 (D-5; without them AT&T and T-Mobile cells show "not found"), attorney review of the licence agreement before release to others, and code signing when others install it.

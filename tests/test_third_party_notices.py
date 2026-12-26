@@ -90,6 +90,34 @@ class ThirdPartyNoticeTests(unittest.TestCase):
             self.assertTrue((licenses / 'PyInstaller').is_dir() or 'PyInstaller' not in {d.metadata['Name'] for d in md.distributions()})
 
 
+class MplElectionTests(unittest.TestCase):
+    """FreeXL and SpatiaLite are offered under MPL-1.1, GPL-2.0+ or LGPL-2.1+; Veilbreaker uses MPL-1.1."""
+
+    def test_notice_records_the_chosen_licence_and_source(self):
+        with tempfile.TemporaryDirectory() as folder:
+            bundle = Path(folder)
+            notices.write_notices(bundle, libraries=[Path(n) for n in WINDOWS])
+            text = (bundle / 'THIRD-PARTY-NOTICES.txt').read_text(encoding='utf-8')
+        for component in ('FreeXL', 'SpatiaLite'):
+            with self.subTest(component=component):
+                lines = text.split(f'\n{component} - ', 1)[1].split('\n')
+                block = []
+                for line in lines[1:]:
+                    if not line.startswith('  '):
+                        break
+                    block.append(line.strip())
+                statement = ' '.join(block)
+                self.assertIn('used under the Mozilla Public License 1.1', statement)
+                self.assertIn('unmodified', statement)
+                self.assertIn(notices.COMPONENTS[component][1], statement)
+
+    def test_written_offer_covers_the_mpl_components(self):
+        offer = ' '.join(notices.WRITTEN_OFFER)
+        for component in ('FreeXL', 'SpatiaLite', 'Qt', 'GEOS', 'libiconv'):
+            self.assertIn(component, offer)
+        self.assertNotIn('versions listed in this file', offer)
+
+
 class NativeLicenceTextTests(unittest.TestCase):
     """Licensing item 1: every vendored native component ships its licence text."""
 

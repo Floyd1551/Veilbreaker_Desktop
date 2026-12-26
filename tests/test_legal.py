@@ -110,8 +110,23 @@ class SourceArchiveTests(unittest.TestCase):
         from PySide6.QtCore import qVersion
         seen = {}
         with patch.object(self.tool, 'archive', lambda folder, versions: seen.update(versions) or {'archives': []}):
-            self.tool.main(['unused', '--geos', '3.13.1'])
+            self.tool.main(['unused', '--geos', '3.13.1', '--freexl', '2.0.0', '--spatialite', '5.1.0'])
         self.assertEqual((seen['Qt'], seen['PySide6']), (qVersion(), md.version('PySide6')))
+
+    def test_mpl_components_are_archived_for_the_offer(self):
+        """FreeXL and SpatiaLite are used under MPL 1.1, which requires their source to stay available (s.3.2)."""
+        rows = {row[0]: row for row in self.tool.sources({'FreeXL': '2.0.0', 'SpatiaLite': '5.1.0'})}
+        self.assertEqual(rows['FreeXL'][2], 'https://www.gaia-gis.it/gaia-sins/freexl-sources/freexl-2.0.0.tar.gz')
+        self.assertEqual(rows['SpatiaLite'][2],
+                         'https://www.gaia-gis.it/gaia-sins/libspatialite-sources/libspatialite-5.1.0.tar.gz')
+        for component in ('FreeXL', 'SpatiaLite'):
+            with self.subTest(component=component):
+                self.assertIsNone(rows[component][3])
+                self.assertIn('not checked', rows[component][4])
+
+    def test_the_offer_needs_the_mpl_versions(self):
+        with self.assertRaises(SystemExit), patch('sys.stderr'):
+            self.tool.main(['unused', '--geos', '3.13.1'])
 
     def test_refuses_a_folder_inside_the_repository(self):
         with self.assertRaisesRegex(ValueError, 'outside the repository'):

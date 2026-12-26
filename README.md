@@ -119,4 +119,4 @@ Release history is in the [changelog](docs/history/CHANGELOG.md); the draft [1.0
 
 ## Licence
 
-Copyright © 2026 Jesse C. Floyd. All rights reserved. Veilbreaker is proprietary software; see [LICENSE](LICENSE) for the terms of use (`LICENSE.txt` in a build). It includes open-source components under their own licences. Their notices and the written offer for LGPL source are in `THIRD-PARTY-NOTICES.txt` and the `third-party-licenses` folder of every build, and in the app under **Help › Third-party notices**.
+Copyright © 2026 Jesse C. Floyd. All rights reserved. Veilbreaker is proprietary software; see [LICENSE](LICENSE) for the terms of use (`LICENSE.txt` in a build). It includes open-source components under their own licences. Their notices and the written offer for LGPL and MPL source are in `THIRD-PARTY-NOTICES.txt` and the `third-party-licenses` folder of every build, and in the app under **Help › Third-party notices**.
