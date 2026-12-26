@@ -41,6 +41,23 @@ METRICS = {
 }
 
 
+_SUFFIX_UNITS = (('_dbm', 'dBm'), ('_db', 'dB'), ('_ms', 'ms'), ('_pct', '%'), ('_mbps', 'Mbps'), ('_mhz', 'MHz'),
+                 ('_hz', 'Hz'), ('_deg', '°'), ('_bytes', 'bytes'), ('_m', 'm'), ('_s', 's'), ('_c', '°C'))
+
+
+def metric_title_unit(key):
+    """(title, unit) for a metric key; unit is '' when the key does not say. Presentation only."""
+    if key in METRICS:
+        return METRICS[key]
+    text = str(key)
+    unit = ''
+    for suffix, name in _SUFFIX_UNITS:
+        if text.endswith(suffix) and len(text) > len(suffix):
+            text, unit = text[:-len(suffix)], name
+            break
+    return text.replace('_', ' ').strip().capitalize(), unit
+
+
 def clean_metrics(values):
     if not isinstance(values, dict):
         return {}

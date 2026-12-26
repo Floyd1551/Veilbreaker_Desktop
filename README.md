@@ -194,7 +194,7 @@ Advanced configuration remains under **Show advanced configuration JSON** with i
 
 ## GUI workflow improvements (0.17.0rc1)
 
-The desktop adapts navigation and action rows to narrower windows. A workspace-wide task banner keeps collection progress and cancellation available across pages. Alt+1 through Alt+6 navigate pages; Ctrl+F focuses history search, or metric filtering while on Diagnostics. The Metrics tab filters names, values and contributing collectors without modifying captured evidence.
+The desktop adapts navigation and action rows to narrower windows. A workspace-wide task banner keeps collection progress and cancellation available across pages. Alt+1 through Alt+7 navigate pages. Ctrl+F searches the current page (metrics on Investigate, runs on Evidence, sessions on Surveys, Tools); on other pages it opens Search Veilbreaker. **Help** lists the shortcuts and opens the user guide, the third-party notices and the data folder. Veilbreaker remembers the window size and the last workspace. The Metrics tab filters names, values and contributing collectors without modifying captured evidence.
 
 Settings groups Network, Cellular, Starlink, spectrum receiver, GPS and instrument connection fields into tabs. **Save connection settings** validates and saves all form fields together without starting collection or changing the current investigation site. Acquisition ranges, gains, power settings, privacy choices and external adapter commands are preserved. **Advanced JSON** has a separate save action; unsaved edits in either editor are protected from the other editor's save. Reload restores saved configuration.
 

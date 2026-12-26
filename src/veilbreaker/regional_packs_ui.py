@@ -3,7 +3,7 @@ from functools import partial
 import threading
 import json
 
-from PySide6.QtCore import Qt, Slot, QStandardPaths, QSignalBlocker
+from PySide6.QtCore import Qt, Slot, QSignalBlocker
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout,
                                QHeaderView, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea,
                                QListWidget, QListWidgetItem, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
@@ -619,7 +619,8 @@ class RegionalPacksDialog(JobDialog):
             bounds = _bounds([float(part.strip()) for part in self.coverage_bounds.text().split(',')])
         except ValueError as exc:
             self.status.setText('Enter valid area bounds: '+str(exc));return
-        catalog = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation))/'map-catalog.json'
+        from .map_catalog import catalog_path
+        catalog = catalog_path(self.config.root)
         self.coverage_result = None
         self.coverage_save.setEnabled(False)
         self.coverage_table.setRowCount(0)

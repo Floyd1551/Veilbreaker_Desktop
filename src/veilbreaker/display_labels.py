@@ -25,6 +25,12 @@ def severity_label(value):
     return str(getattr(value, 'value', value)).replace('_', ' ').capitalize()
 
 
+def direction_label(value):
+    """'Supports' / 'Contradicts' for a hypothesis evidence direction (enum or its value)."""
+    value = str(getattr(value, 'value', value)).lower()
+    return {'support': 'Supports', 'contradict': 'Contradicts'}.get(value, value.capitalize())
+
+
 def status_label(value):
     return STATES.get(value, str(value).replace('_', ' ').capitalize())
 

@@ -46,3 +46,32 @@ class PackCatalog:
     def remove(self, path):
         target = str(Path(path).resolve())
         atomic_json(self.path, [r for r in self.entries() if r['path'] != target])
+
+
+CATALOG_NAME = 'map-catalog.json'
+# Releases before 1.0 kept the catalog under the Qt organisation folder "Outpost Relay".
+LEGACY_ORGANIZATION = 'Outpost Relay'
+
+
+def legacy_catalog_path():
+    """Where releases before 1.0 kept the catalog: <generic app data>/Outpost Relay/Veilbreaker."""
+    from PySide6.QtCore import QStandardPaths
+    base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.GenericDataLocation)
+    return Path(base) / LEGACY_ORGANIZATION / 'Veilbreaker' / CATALOG_NAME
+
+
+def catalog_path(root, legacy=None):
+    """The catalog in the data folder. The first time, copy an older catalog in; never move or delete it."""
+    root = Path(root)
+    root.mkdir(parents=True, exist_ok=True)
+    target = root / CATALOG_NAME
+    if not target.exists():
+        source = Path(legacy) if legacy is not None else legacy_catalog_path()
+        try:
+            if source.is_file() and source.stat().st_size <= 1024 * 1024:
+                temporary = target.with_suffix('.json.migrating')
+                temporary.write_bytes(source.read_bytes())
+                temporary.replace(target)
+        except OSError:
+            pass  # The old catalog stays where it is; maps can be registered again.
+    return target

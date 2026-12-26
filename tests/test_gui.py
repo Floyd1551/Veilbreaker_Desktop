@@ -131,7 +131,7 @@ class GuiTests(unittest.TestCase):
         self.window.open_history()
         self.assertEqual(self.window.metrics.rowCount(), len(DEMO_METRICS))
         self.assertEqual(self.window.collection_table.rowCount(), 1)
-        self.assertEqual(self.window.metrics.item(0, 2).text(), "Imported measurements")
+        self.assertEqual(self.window.metrics.item(0, 3).text(), "Imported measurements")
         collection_file = Path(self.window.history_rows[0]["artifact_dir"]) / "collection.json"
         collection_file.unlink()
         self.window.open_history()
@@ -316,7 +316,10 @@ class GuiTests(unittest.TestCase):
         self.window.process = process
         self.window.live_usb_job = True
         event = Mock()
-        with patch.object(self.window, 'cancel_task') as cancel:
+        from PySide6.QtWidgets import QMessageBox
+        # Since the 1.0 review (G-2) closing during a task asks first; the operator agrees here.
+        with patch.object(self.window, 'cancel_task') as cancel, \
+                patch.object(QMessageBox, 'question', return_value=QMessageBox.Yes):
             self.window.closeEvent(event)
             self.window.process = None
             event.ignore.assert_called_once()

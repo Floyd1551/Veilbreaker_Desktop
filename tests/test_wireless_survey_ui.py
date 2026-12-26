@@ -244,7 +244,8 @@ class MainWindowWirelessTests(unittest.TestCase):
         self.window.display_payload(payload)
         self.assertEqual(self.window.band_activity_panel.profile.count(), 2)
         self.assertEqual(self.window.bluetooth_panel.table.rowCount(), 2)
-        shown = {self.window.metrics.item(r, 0).text(): self.window.metrics.item(r, 1).text()
+        # Rows show titles since the 1.0 review (G-17); the raw key is in the tooltip.
+        shown = {self.window.metrics.item(r, 0).toolTip().removeprefix('Key: '): self.window.metrics.item(r, 1).text()
                  for r in range(self.window.metrics.rowCount())}
         self.assertEqual(shown['band_survey'], 'Shown in the Band activity section')
         self.assertEqual(shown['ble_scan'], 'Shown in the Nearby Bluetooth section')

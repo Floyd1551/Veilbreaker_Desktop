@@ -416,7 +416,7 @@ class WirelessSurveySettings(QWidget):
         layout.addWidget(_label('Levels are relative dB from an uncalibrated receiver. Survey length is shared between the '
                                 'ticked profiles; fewer profiles get more sweeps each.', True))
         self.save_button = QPushButton('Save wireless survey settings')
-        self.save_button.setObjectName('primaryButton')
+        self.save_button.setObjectName('primary')
         layout.addWidget(self.save_button, 0, Qt.AlignmentFlag.AlignLeft)
         self.feedback = _label('', True)
         layout.addWidget(self.feedback)
@@ -429,6 +429,11 @@ class WirelessSurveySettings(QWidget):
         self.duration.setCurrentIndex(max(0, self.duration.findData(wireless.duration)))
         self.threshold.setValue(float(wireless.threshold_db))
         self.ble_seconds.setValue(int(wireless.ble_seconds))
+
+    def signals(self):
+        """Change signals, so the window can mark wireless edits as unsaved."""
+        return ([check.toggled for check in self.checks.values()]
+                + [self.duration.currentIndexChanged, self.threshold.valueChanged, self.ble_seconds.valueChanged])
 
     def values(self):
         return {'profiles': [key for key, check in self.checks.items() if check.isChecked()],

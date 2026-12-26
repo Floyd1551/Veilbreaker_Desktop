@@ -1,7 +1,7 @@
 """Survey planning and comparison UI; acquisition remains in the worker."""
 import json
 from pathlib import Path
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLineEdit, QSpinBox, QComboBox, QCheckBox, QFileDialog, QHeaderView, QPlainTextEdit, QDialog, QInputDialog, QFrame, QMessageBox, QScrollArea
 from .gui import label, button, table, fill
 from .survey_templates import save_template, load_template
@@ -54,6 +54,19 @@ class SurveyPage(QWidget):
         layout.addLayout(templates)
         self.template_hint = label("Add up to 20 tests or reuse a template. Collectors, site and scenario come from Investigate; each visit uses your current configuration.", "muted")
         layout.addWidget(self.template_hint)
+        # What new points will use, so the operator never has to remember Investigate's hidden controls.
+        selection = QHBoxLayout()
+        self.selection_summary = label("", "muted")
+        self.selection_summary.setAccessibleName("Tests, site and scenario for new points")
+        selection.addWidget(self.selection_summary, 1)
+        self.change_selection_button = button("Change in Investigate…", self.change_selection)
+        selection.addWidget(self.change_selection_button, 0, Qt.AlignmentFlag.AlignTop)
+        layout.addLayout(selection)
+        for box in window.flags.values():
+            box.toggled.connect(self.update_selection_summary)
+        window.site.textChanged.connect(self.update_selection_summary)
+        window.scenario.currentIndexChanged.connect(self.update_selection_summary)
+        self.update_selection_summary()
         add = QHBoxLayout()
         self.step_name = QLineEdit()
         self.step_name.setMaxLength(90)
@@ -75,7 +88,7 @@ class SurveyPage(QWidget):
         self.queue_hint = label("No points yet. Name your first point and choose Add selected tests.", "muted")
         layout.addWidget(self.queue_hint)
         layout.addWidget(self.queue)
-        self.preset = QCheckBox("Use Tools receive preset for SDR steps")
+        self.preset = QCheckBox("Use the Configuration › RF receiver preset for SDR steps")
         self.preset.setChecked(True)
         survey_options = FlowLayout()
         survey_options.addWidget(self.preset)
@@ -528,6 +541,19 @@ class SurveyPage(QWidget):
     def open_mobile_survey_library(self):
         from .mobile_survey_library_ui import MobileSurveyLibraryDialog
         MobileSurveyLibraryDialog(self, self.window.config, attach_input=self.attach_mobile_input).exec()
+
+    def update_selection_summary(self, *_):
+        tests = [box.text() for box in self.window.flags.values() if box.isChecked()]
+        site = self.window.site.text().strip() or self.window.config.site_id
+        self.selection_summary.setText(
+            "New points run: " + (", ".join(tests) if tests else "host and link snapshot only") +
+            f".\nSite: {site} · Scenario: {self.window.scenario.currentText()}")
+
+    def change_selection(self):
+        self.window.show_workspace("Investigate")
+        self.window.show_setup.setChecked(True)
+        self.window.pages.currentWidget().ensureWidgetVisible(self.window.show_setup)
+        self.window.statusBar().showMessage("Choose tests, site and scenario here, then return to Surveys and add points.")
 
     def refresh(self):
         self.session_cache = list_sessions(self.window.config)

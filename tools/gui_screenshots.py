@@ -1,6 +1,10 @@
 """Capture every workspace and section of the desktop GUI for visual review.
 
-Usage: python tools/gui_screenshots.py OUT_DIR WIDTH HEIGHT [demo]
+Usage: python tools/gui_screenshots.py OUT_DIR WIDTH HEIGHT [demo] [--scale 1.25]
+
+WIDTH and HEIGHT are the physical screen size. The window gets the client area a
+maximised Windows window has at that display scale: the screen divided by the
+scale, less the taskbar and the title bar. Images are saved at physical pixels.
 
 Renders offscreen with the application style. Writes <workspace>.png and
 <workspace>__<section>.png. These are offscreen renders, not validation of a
@@ -12,6 +16,19 @@ import sys
 import tempfile
 from pathlib import Path
 
+# Windows 11 defaults, in logical pixels.
+TASKBAR_LOGICAL = 48
+TITLE_BAR_LOGICAL = 32
+
+
+def logical_client_size(width, height, scale=1.0):
+    """Client area of a maximised window on a WIDTHxHEIGHT screen at the given display scale."""
+    return round(width / scale), round(height / scale) - TASKBAR_LOGICAL - TITLE_BAR_LOGICAL
+
+
+if __name__ == "__main__" and "--scale" in sys.argv:
+    # Must be set before QApplication exists.
+    os.environ["QT_SCALE_FACTOR"] = sys.argv[sys.argv.index("--scale") + 1]
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
@@ -36,7 +53,7 @@ def _slug(text):
     return re.sub(r"[^A-Za-z0-9]+", "_", text.replace("&&", "and")).strip("_")
 
 
-def capture(out, width, height, demo=False):
+def capture(out, width, height, demo=False, scale=1.0):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     app = QApplication.instance() or QApplication([])
@@ -46,7 +63,7 @@ def capture(out, width, height, demo=False):
     with tempfile.TemporaryDirectory(prefix="veilbreaker-shots-") as folder:
         window = MainWindow(core.AppConfig(data_dir=folder))
         window.error = lambda *args: None
-        window.resize(width, height)
+        window.resize(*logical_client_size(width, height, scale))
         window.show()
         if demo:
             window.show_demo()
@@ -71,7 +88,13 @@ def capture(out, width, height, demo=False):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 4:
+    args = list(sys.argv[1:])
+    scale = 1.0
+    if "--scale" in args:
+        at = args.index("--scale")
+        scale = float(args[at + 1])
+        del args[at:at + 2]
+    if len(args) < 3:
         sys.exit(__doc__)
-    names = capture(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), len(sys.argv) > 4 and sys.argv[4] == "demo")
+    names = capture(args[0], int(args[1]), int(args[2]), len(args) > 3 and args[3] == "demo", scale)
     print(f"{len(names)} screenshots written to {sys.argv[1]}")

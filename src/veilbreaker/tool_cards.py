@@ -2,7 +2,7 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QVBoxLayout, QHBoxLayout
 
-from .ui_icons import ui_icon
+from .ui_icons import set_button_icon, ui_icon
 
 
 class ToolCard(QFrame):
@@ -38,7 +38,7 @@ class ToolCard(QFrame):
         layout.addWidget(purpose)
         tabbed = record.kind in ('calculator', 'reference')
         self.open_button = QPushButton('Open tab' if tabbed else 'Open')
-        self.open_button.setIcon(ui_icon('tools' if tabbed else icon_name))
+        set_button_icon(self.open_button, 'tools' if tabbed else icon_name)
         self.open_button.setAccessibleName('Open ' + record.title + (' in tab' if tabbed else ''))
         self.open_button.clicked.connect(lambda: self.activated.emit(record.record_id))
         layout.addWidget(self.open_button)
