@@ -1,10 +1,10 @@
 # Wireless survey
 
-Status as of 2026-12-23. Implemented and fixture-tested. **Not yet qualified with real hardware**: the field acceptance protocol, section 13, has the steps (WS-1 to WS-10).
+Status as of 2026-12-23. Implemented and fixture-tested. **Not yet qualified with real hardware**: the field acceptance protocol, section 12, has the steps (WS-1 to WS-10).
 
 The wireless survey adds two run options that show which other wireless systems are active where you stand:
 
-- **Band survey**: receive-only HackRF sweeps of common bands, with how busy each channel was.
+- **Band survey**: receive-only sweeps of common bands with the chosen spectrum receiver (HackRF, a SoapySDR device or an RTL-SDR), with how busy each channel was.
 - **Nearby Bluetooth**: a passive listen for Bluetooth Low Energy advertisements.
 
 Neither one diagnoses your connection directly. They record the radio surroundings of a point, so you can compare points, visits and times of day.
@@ -29,7 +29,7 @@ Neither one diagnoses your connection directly. They record the radio surroundin
    - Set the busy threshold (3–30 dB above the floor; default 10 dB).
    - Set the Bluetooth listening time (10–60 s; default 20 s).
    - Press **Save wireless survey settings**.
-2. **Band survey** needs a HackRF and its host tools (`hackrf_info`, `hackrf_sweep`), set up as in Configuration › RF receiver. The amplifier and antenna power settings there apply.
+2. **Band survey** needs a spectrum receiver and its sweep tool, chosen in Configuration › Spectrum receivers: `hackrf_sweep` for a HackRF, `soapy_power` for a SoapySDR device such as a USRP B210, or `rtl_power` for an RTL-SDR. See [Spectrum receivers](receivers.md). The gain settings in Configuration › RF receiver apply; for a HackRF, so do the amplifier and antenna power settings. An RTL-SDR covers 24–1766 MHz only, so the 2.4 GHz and 5.8 GHz profiles cannot run on it.
 3. **Nearby Bluetooth** needs a Bluetooth adapter and the bundled `bleak` library.
    - **Windows:** any adapter Windows supports.
    - **Linux:** BlueZ 5.56 or later running with experimental features (`bluetoothd --experimental`), and kernel 5.10 or later. Otherwise the scan says why it cannot run. It never falls back to active scanning.
@@ -53,7 +53,7 @@ Neither one diagnoses your connection directly. They record the radio surroundin
 Select **Band survey**, **Nearby Bluetooth** or both, under Run diagnostic or in a survey step. Each saves its notes and evidence even when it cannot run, and the rest of the run carries on.
 
 - When both the SDR sweep and the band survey are selected, the SDR sweep runs first. Band-survey sweeps never enter the SDR report or its baseline.
-- Each range is swept in calls of at most about 35 s and 1,000 sweeps; a call is stopped if it runs past three times its expected length (at most 120 s). Veilbreaker learns how fast your HackRF sweeps each range and stores that in `wireless-sweep-rates.json`. Later surveys then fit their time budget more closely.
+- Each range is swept in calls of at most about 35 s and 1,000 sweeps; a call is stopped if it runs past three times its expected length (at most 120 s). Veilbreaker learns how fast your receiver sweeps each range and stores that in `wireless-sweep-rates.json`. Later surveys then fit their time budget more closely. `rtl_power` makes one sweep per call, so for an RTL-SDR the survey counts the sweeps it actually got and learns no rate.
 
 ## Band survey
 
@@ -134,8 +134,8 @@ What Veilbreaker does not do:
 
 - If Veilbreaker stops during a band survey, recovery keeps the band-survey sweep files as evidence but does not analyse them; repeat the survey.
 
-- HackRF levels are relative and uncalibrated. Compare points only with the same receiver, antenna, gain and placement.
-- The band survey does not decode or identify anything. The HackRF's own spurs and strong nearby signals can show as activity.
+- Levels are relative and uncalibrated, whichever receiver is used. Compare points only with the same receiver, antenna, gain and placement. The survey report names the receiver.
+- The band survey does not decode or identify anything. The receiver's own spurs and strong nearby signals can show as activity.
 - Channel grids are the published US plans.
 - Passive Bluetooth scans miss devices that are connected and not advertising.
 - Adapters and operating systems filter advertisements differently.

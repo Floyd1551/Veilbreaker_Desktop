@@ -63,6 +63,52 @@ USER_DOCS = (
 )
 
 
+def source_state(root: Path) -> dict:
+    """The commit a build came from and whether the checkout had local changes.
+
+    Outside a Git checkout, or without git, both are None: unknown, not assumed clean."""
+    try:
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, timeout=30)
+        status = subprocess.run(["git", "status", "--porcelain"], cwd=root, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return {"commit": None, "clean": None}
+    if commit.returncode or status.returncode:
+        return {"commit": None, "clean": None}
+    return {"commit": commit.stdout.strip(), "clean": not status.stdout.strip()}
+
+
+def check_version(root: Path, version: str) -> None:
+    """Stop the build when pyproject.toml and the package disagree about the version."""
+    import tomllib
+    declared = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    if declared != version:
+        raise RuntimeError(f"pyproject.toml says {declared} but veilbreaker.__version__ is {version}.")
+
+
+def check_release_tag(tag: str, version: str) -> None:
+    """A tagged release build must be tagged v<version>. An untagged build passes."""
+    if tag and tag != f"v{version}":
+        raise RuntimeError(f"Release tag {tag} does not match version {version} (expected v{version}).")
+
+
+def _newest_with_sidecar(folder: Path, pattern: str):
+    for path in sorted(folder.glob(pattern), reverse=True):
+        sidecar = path.with_suffix(".json")
+        if sidecar.is_file():
+            return path, sidecar
+    return None, None
+
+
+def offline_inputs(root: Path) -> dict:
+    """The newest staged CONUS map and FCC archive that each have their JSON sidecar.
+
+    Staged names carry the snapshot date (CONUS-overview-YYYYMMDD.pmtiles,
+    fcc-r_tower-YYYYMMDD.zip), so the newest sorts last."""
+    map_file, map_sidecar = _newest_with_sidecar(root / "map-packs", "CONUS-overview-*.pmtiles")
+    fcc_file, fcc_sidecar = _newest_with_sidecar(root / "offline-input", "fcc-r_tower-*.zip")
+    return {"map": map_file, "map_sidecar": map_sidecar, "fcc": fcc_file, "fcc_sidecar": fcc_sidecar}
+
+
 def copy_user_docs(root: Path, bundle: Path) -> None:
     for name in USER_DOCS:
         source = root / "docs" / name
@@ -105,10 +151,14 @@ def freezer_environment():
 
 def main():
     skip_tests = "--skip-tests" in sys.argv
+    check_version(ROOT, __version__)
+    check_release_tag(os.environ.get("VEILBREAKER_RELEASE_TAG", ""), __version__)
+    source = source_state(ROOT)
     source_modules = []
     if not skip_tests:
         source_modules = run_source_tests(ROOT / 'tests')
     run(sys.executable, "tools/make_icon.py")
+    run(sys.executable, "tools/make_version_info.py", ROOT / "build/version-info")
     run(sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "Veilbreaker.spec", env=freezer_environment())
     bundle = ROOT / "dist/Veilbreaker"
     exe = bundle / ("veilbreaker.exe" if os.name == "nt" else "veilbreaker")
@@ -161,17 +211,16 @@ def main():
     shutil.copy2(ROOT / "LICENSE", bundle / "LICENSE.txt")
     copy_user_docs(ROOT, bundle)
     offline_manifest = None
-    map_file = ROOT / "map-packs/CONUS-overview-20261019.pmtiles"
-    map_sidecar = ROOT / "map-packs/CONUS-overview-20261019.json"
+    staged = offline_inputs(ROOT)
+    map_file, map_sidecar = staged["map"], staged["map_sidecar"]
     # Every OpenCellID country export staged as offline-input/<MCC>.csv[.gz] with <MCC>.json.
     from prepare_offline_data import cell_exports
     exports = cell_exports(ROOT / "offline-input")
-    fcc_file = ROOT / "offline-input/fcc-r_tower-20261025.zip"
-    fcc_metadata = ROOT / "offline-input/fcc-r_tower-20261025.json"
-    if exports and map_file.is_file() and map_sidecar.is_file():
+    fcc_file, fcc_metadata = staged["fcc"], staged["fcc_sidecar"]
+    if exports and map_file:
         from prepare_offline_data import combine_cell_exports, prepare
         fcc_options = {}
-        if fcc_file.is_file() and fcc_metadata.is_file():
+        if fcc_file:
             fcc_info = json.loads(fcc_metadata.read_text(encoding="utf-8-sig"))
             from prepare_offline_data import _hash
             if fcc_info.get('sha256') != _hash(fcc_file):
@@ -197,7 +246,7 @@ def main():
         (bundle / "installer").mkdir(exist_ok=True)
         shutil.copy2(ROOT / "installer/install-linux.sh", bundle / "installer/install-linux.sh")
         shutil.copy2(ROOT / "installer/uninstall-linux.sh", bundle / "installer/uninstall-linux.sh")
-    manifest = {"version": __version__, "python": platform.python_version(), "platform": platform.platform(),
+    manifest = {"version": __version__, "source": source, "python": platform.python_version(), "platform": platform.platform(),
                 "packages": {d.metadata["Name"]: d.version for d in importlib.metadata.distributions()},
                 "passed": not skip_tests, "tests_skipped": skip_tests, "offline_data": offline_manifest,
                 "source_test_modules": source_modules,

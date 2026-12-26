@@ -20,4 +20,4 @@ The Windows portable ZIP grew from approximately 48 MiB to 217 MiB because the e
 
 Work used a feature branch in the existing clean checkout to retain the configured build runtime; this provides less filesystem isolation than a separate worktree. Native Windows rendering was used for map smoke tests because Qt's offscreen platform lost its graphics context on this host; those tests briefly display a synthetic map window. No review findings were deferred.
 
-See [offline map instructions](offline-maps.md) for regional map preparation and usage.
+See [offline map instructions](../offline-maps.md) for regional map preparation and usage.

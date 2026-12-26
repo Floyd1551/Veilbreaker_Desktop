@@ -1,4 +1,5 @@
 .venv/
+venv/
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -38,3 +39,10 @@ android-companion/local.properties
 # Downloaded offline maps and reference datasets are separate from source releases.
 map-packs/
 offline-input/
+
+# Local tool and editor state.
+.claude/settings.local.json
+.idea/
+.vscode/
+*.log
+installer/.validation.iss

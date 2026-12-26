@@ -1,7 +1,7 @@
 """Third-party notices for the frozen build: what it bundles and under which licence.
 
 Run by build_release.py after PyInstaller. The Python packages come from the installed
-dependency closure of veilbreaker-desktop[desktop,terrain]; the native libraries come
+dependency closure of veilbreaker-desktop[desktop,terrain,bluetooth]; the native libraries come
 from the wheels' vendored ``*.libs`` folders. A library this module cannot identify
 stops the build, so a dependency upgrade cannot ship an unlisted component.
 """

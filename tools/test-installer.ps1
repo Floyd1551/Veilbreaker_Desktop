@@ -59,6 +59,14 @@ try {
         if (-not (Test-Path -LiteralPath $link) -or $shell.CreateShortcut($link).TargetPath -ne $exe) { throw "Missing or incorrect shortcut: $link" }
     }
     $checks.Add('Start menu and optional desktop shortcuts')
+    $expectedVersion = (Get-Content -LiteralPath (Join-Path $projectRoot 'dist/Veilbreaker/build-manifest.json') -Raw | ConvertFrom-Json).version
+    foreach ($binary in @($exe, $cli)) {
+        $info = (Get-Item -LiteralPath $binary).VersionInfo
+        if ($info.ProductVersion -ne $expectedVersion -or $info.CompanyName -ne 'Jesse C. Floyd' -or $info.ProductName -ne 'Veilbreaker') {
+            throw "Missing or wrong version resource in ${binary}: '$($info.ProductVersion)' '$($info.CompanyName)'"
+        }
+    }
+    $checks.Add('Executables carry the release version resource')
     $process = Start-Process -FilePath $cli -ArgumentList 'selftest' -WindowStyle Hidden -PassThru -Wait -RedirectStandardOutput (Join-Path $testRoot 'installed-cli.txt')
     if ($process.ExitCode -ne 0) { throw 'Installed CLI self-test failed.' }
     $process = Start-Process -FilePath $cli -ArgumentList 'init' -WindowStyle Hidden -PassThru -Wait -RedirectStandardOutput (Join-Path $testRoot 'installed-init.txt')

@@ -1,0 +1,25 @@
+# Full dependency lock for the linux build: pyproject.toml extras desktop, build, terrain and bluetooth, Python 3.13.
+# CI and setup.ps1 install with -c this file. Regenerate after changing a pin in pyproject.toml:
+#   uv pip compile pyproject.toml --extra desktop --extra build --extra terrain --extra bluetooth --python-version 3.13 --python-platform x86_64-manylinux_2_39 --no-header --no-annotate
+affine==3.0.1
+altgraph==0.17.5
+attrs==26.1.0
+bleak==3.1.0
+certifi==2026.11.20
+click==8.5.1
+click-plugins==1.1.1.2
+cligj==0.7.2
+dbus-fast==5.2.0
+numpy==2.5.5
+packaging==26.4
+pyinstaller==6.22.0
+pyinstaller-hooks-contrib==2026.11
+pyparsing==3.3.4
+pyproj==3.7.2
+pyserial==3.5
+pyside6==6.11.2
+pyside6-addons==6.11.2
+pyside6-essentials==6.11.2
+rasterio==1.4.4
+setuptools==84.2.1
+shiboken6==6.11.2

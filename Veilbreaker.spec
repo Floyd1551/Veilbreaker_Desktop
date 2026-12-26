@@ -18,6 +18,16 @@ a = Analysis(
 )
 pyz = PYZ(a.pure)
 icon = str(root / 'src/veilbreaker/assets/app.ico') if sys.platform == 'win32' else None
-cli = EXE(pyz, [s for s in a.scripts if s[0] != 'gui_entry'], [], exclude_binaries=True, name='veilbreaker', console=True, icon=icon)
-gui = EXE(pyz, [s for s in a.scripts if s[0] != 'cli_entry'], [], exclude_binaries=True, name='VeilbreakerDesktop', console=False, icon=icon)
+
+
+def version_resource(name):
+    # Written by tools/make_version_info.py, which build_release.py runs first.
+    path = root / 'build/version-info' / f'{name}.txt'
+    return str(path) if sys.platform == 'win32' and path.is_file() else None
+
+
+cli = EXE(pyz, [s for s in a.scripts if s[0] != 'gui_entry'], [], exclude_binaries=True, name='veilbreaker', console=True, icon=icon,
+          version=version_resource('veilbreaker'))
+gui = EXE(pyz, [s for s in a.scripts if s[0] != 'cli_entry'], [], exclude_binaries=True, name='VeilbreakerDesktop', console=False, icon=icon,
+          version=version_resource('VeilbreakerDesktop'))
 coll = COLLECT(cli, gui, a.binaries, a.datas, name='Veilbreaker')

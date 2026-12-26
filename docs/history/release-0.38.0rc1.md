@@ -48,7 +48,7 @@ Run History now offers **Add to survey**. Survey details offer **Add existing
 diagnostics**, with search and multiple selection. Original evidence is linked,
 not recollected. Duplicate tests and additions beyond 20 are blocked. Completed
 surveys must be reopened. Removing a survey with its owned tests preserves linked
-diagnostics. See [workflow](existing-diagnostics-in-surveys.md).
+diagnostics. See [workflow](../existing-diagnostics-in-surveys.md).
 
 Existing evidence bundles are not rewritten. Newly generated diagnostic reports
 include capture findings when the underlying phone/SDR evidence is available.

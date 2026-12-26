@@ -20,7 +20,7 @@ ARTICLES = (
 <h3>DC spike</h3>
 <p>Direct-conversion receivers, including HackRF, can show a narrow <b>DC</b> offset spike exactly at the tuned centre frequency. It is an artefact of the receiver, not a signal. If a spike moves when you retune by a small amount, so that it stays at the centre, it is the DC offset.</p>
 <h3>In Veilbreaker</h3>
-<p>Veilbreaker drives HackRF through <code>hackrf_sweep</code>. You choose bin width and gain; Veilbreaker does not set a sample rate. Presets in <a href="veilbreaker://configuration/RF%20receiver">Configuration › RF receiver</a> keep the RF amplifier and antenna port power off. A before/after comparison is refused unless the receiver serial, range, bin width, sweep count, LNA, VGA, amplifier and antenna power settings all match. Keep antenna port power off unless the connected equipment is designed for it. See <a href="veilbreaker://reference/reading-a-spectrum-display">Reading a spectrum display</a> and <a href="veilbreaker://reference/rf-thermal-noise-and-receiver-noise-figure">RF thermal noise</a>. Use the <a href="veilbreaker://tool/noise">noise</a> and <a href="veilbreaker://tool/receiver_sensitivity">receiver sensitivity</a> calculators for estimates.</p>
+<p>Veilbreaker sweeps through one of three receive-only tools: <code>hackrf_sweep</code> for a HackRF, <code>soapy_power</code> for a SoapySDR device such as a USRP B210, and <code>rtl_power</code> for an RTL-SDR. You choose bin width and gain. Veilbreaker sets a sample rate only for <code>soapy_power</code> (default 2 MHz). A HackRF has separate LNA and VGA gains; SoapySDR and RTL-SDR take one overall gain. Presets in <a href="veilbreaker://configuration/RF%20receiver">Configuration › RF receiver</a> keep the RF amplifier and antenna port power off. A before/after comparison is refused unless the receiver, its serial or device string, range, bin width, sweep count and gain settings all match (for a HackRF, also the amplifier and antenna power). Keep antenna port power off unless the connected equipment is designed for it. See <a href="veilbreaker://reference/reading-a-spectrum-display">Reading a spectrum display</a> and <a href="veilbreaker://reference/rf-thermal-noise-and-receiver-noise-figure">RF thermal noise</a>. Use the <a href="veilbreaker://tool/noise">noise</a> and <a href="veilbreaker://tool/receiver_sensitivity">receiver sensitivity</a> calculators for estimates.</p>
 <p><b>Limitations:</b> Levels are relative, uncalibrated dB, not dBm. Gain and bin width change the displayed level, so compare only captures taken with identical settings. These checks suggest overload; they do not prove it.</p>
 <p><b>Sources:</b> <a href="https://hackrf.readthedocs.io/en/latest/hackrf_one.html">Great Scott Gadgets, HackRF One documentation</a>; <a href="https://hackrf.readthedocs.io/en/latest/faq.html">Great Scott Gadgets, HackRF FAQ (DC offset, maximum input)</a>.</p>''',
             related_tools=('noise', 'receiver_sensitivity'),
@@ -66,35 +66,35 @@ ARTICLES = (
 <p><b>Sources:</b> Keysight Application Note 150, <i>Spectrum Analysis Basics</i> (resolution bandwidth and displayed noise); <a href="https://hackrf.readthedocs.io/en/latest/faq.html">Great Scott Gadgets, HackRF FAQ</a>.</p>''',
             related_tools=('noise', 'power_dbm'),
             keywords=('spectrum', 'median', 'maximum', 'noise floor', 'peak', 'bin width', 'occupancy', 'relative dB', 'compare', 'band reference')),
-    Article('troubleshooting-sdr-not-found', 'Troubleshooting: SDR not found', GROUP, '2026-12-21', '''<h2>SDR not found</h2>
-<p><b>Reviewed 2026-12-21.</b> A guide for when Veilbreaker cannot find, open or sweep a HackRF.</p>
+    Article('troubleshooting-sdr-not-found', 'Troubleshooting: SDR not found', GROUP, '2026-12-26', '''<h2>SDR not found</h2>
+<p><b>Reviewed 2026-12-26.</b> A guide for when Veilbreaker cannot find, open or sweep a spectrum receiver: a HackRF, a SoapySDR device such as a USRP B210, or an RTL-SDR.</p>
 <h3>Symptom</h3>
-<p><b>Discover receivers</b> reports no board. Readiness shows <code>hackrf_info</code> or <code>hackrf_sweep</code> as Missing. Collection notes report "No HackRF boards found", a permissions error, a timeout, or a sweep that "Couldn't transfer any data".</p>
+<p><b>Discover receivers</b> reports no device. Readiness shows the receiver's tool as Missing (<code>hackrf_info</code> or <code>hackrf_sweep</code>; <code>soapy_power</code>; <code>rtl_test</code> or <code>rtl_power</code>). Collection notes report "No HackRF boards found", "soapy_power --detect found no SoapySDR devices", "rtl_test found no RTL-SDR devices", a permissions error, a timeout, or a sweep that "Couldn't transfer any data".</p>
 <h3>Checks</h3>
 <ol>
-<li>Check that the host tools are installed. Readiness must show <code>hackrf_info</code> and <code>hackrf_sweep</code> as Available.</li>
-<li>Close any other program that may be holding the HackRF, such as another SDR application or a running capture.</li>
+<li>Check that the receiver chosen in Configuration › Spectrum receivers is the one plugged in, and that its tools are installed. Readiness must show them as Available: <code>hackrf_info</code> and <code>hackrf_sweep</code> for a HackRF, <code>soapy_power</code> for SoapySDR, <code>rtl_test</code> and <code>rtl_power</code> for an RTL-SDR.</li>
+<li>Close any other program that may be holding the receiver, such as another SDR application, a running capture or a private cellular network that uses the same radio.</li>
 <li>Reseat the USB cable. Try a known data-capable cable and a direct port rather than an unpowered hub.</li>
 <li>Confirm that the operating system sees the device: <code>lsusb</code> on Linux, Device Manager on Windows.</li>
-<li>Linux: check USB permissions. Install the HackRF udev rule (53-hackrf.rules in the HackRF host software), reload the rules and replug the device.</li>
-<li>Windows: check the driver. The HackRF must be bound to a libusb-accessible driver such as WinUSB. Zadig can install WinUSB for a selected device.</li>
-<li>Clear <b>HackRF serial</b> in Configuration › Spectrum receivers if it names a different board.</li>
-<li>Run <code>hackrf_info</code> outside Veilbreaker to separate an app problem from a device problem.</li>
+<li>Linux: check USB permissions. Install the device's udev rule (for example 53-hackrf.rules from the HackRF host software, or the rules that come with rtl-sdr or UHD), reload the rules and replug the device.</li>
+<li>Windows: check the driver. A HackRF or RTL-SDR must be bound to a libusb-accessible driver such as WinUSB; Zadig can install WinUSB for a selected device. A USRP uses the USB driver that comes with UHD.</li>
+<li>Clear <b>HackRF serial</b> or <b>Device</b> in Configuration › Spectrum receivers if it names a different device.</li>
+<li>Run the discovery tool outside Veilbreaker to separate an app problem from a device problem: <code>hackrf_info</code>, <code>soapy_power --detect</code> or <code>rtl_test -t</code>.</li>
 </ol>
 <h3>What it means</h3>
 <table border="1" cellpadding="6"><tr><th>Result</th><th>Indicates</th></tr>
 <tr><td>Tools Missing</td><td>The tools are not installed, or not in the Host tools folder, PATH or the common Radioconda locations.</td></tr>
-<tr><td>"No HackRF boards found"</td><td>USB was enumerated and no HackRF answered. The cause is cable, port, driver, or a device that is not powered.</td></tr>
+<tr><td>"No HackRF boards found", or "found no SoapySDR devices" or "found no RTL-SDR devices"</td><td>USB was enumerated and no receiver answered. The cause is cable, port, driver, or a device that is not powered.</td></tr>
 <tr><td>Board found, but open or read failed (access denied or busy)</td><td>Permissions (udev or driver) or another program holding the board. Board details Veilbreaker could not read stay unknown.</td></tr>
 <tr><td><code>hackrf_info</code> timed out</td><td>Presence is unknown, not absent. Replug the device and retry.</td></tr>
 <tr><td>Sweep stalled ("Couldn't transfer any data")</td><td>A USB transfer problem. Try another port or cable. A sweep that times out has its partial capture discarded.</td></tr>
 <tr><td>Works outside Veilbreaker only</td><td>Check Host tools folder and Receiver serial.</td></tr></table>
-<p>When using Zadig, select only the HackRF entry. Replacing the driver of the wrong device can stop that device from working.</p>
+<p>When using Zadig, select only the receiver's entry. Replacing the driver of the wrong device can stop that device from working.</p>
 <h3>In Veilbreaker</h3>
 <ul>
 <li>In Investigate, select <b>SDR sweep</b>, then in <a href="veilbreaker://configuration/Readiness">Configuration › Readiness</a> press <b>Check selected diagnostic prerequisites</b>. It checks for the tools without opening the device.</li>
-<li><b>Check readiness</b> (CLI <code>veilbreaker doctor</code>) also runs <code>hackrf_info</code> and reports "HackRF detected". On Windows it adds a USB driver note.</li>
-<li><a href="veilbreaker://configuration/Spectrum%20receivers">Configuration › Spectrum receivers</a>: Host tools folder and HackRF serial, then <b>Save connection settings</b>. The environment variable <code>VEILBREAKER_HACKRF_DIR</code> also sets the tools folder.</li>
+<li><b>Check readiness</b> (CLI <code>veilbreaker doctor</code>) also runs the receiver's discovery tool, for example <code>hackrf_info</code>, which reports "HackRF detected". On Windows it adds a USB driver note.</li>
+<li><a href="veilbreaker://configuration/Spectrum%20receivers">Configuration › Spectrum receivers</a>: receiver, Host tools folder, HackRF serial or Device, then <b>Save connection settings</b>. The environment variable <code>VEILBREAKER_HACKRF_DIR</code> also sets the tools folder.</li>
 <li>Configuration › RF receiver › <b>Discover receivers</b>; CLI <code>veilbreaker sdr info</code>.</li>
 <li>Investigate › <a href="veilbreaker://result/Collection%20notes">Collection notes</a> shows the tool's error lines. Use <b>Retry after reconnect</b> after replugging.</li>
 </ul>

@@ -10,7 +10,7 @@
   and new evidence ZIPs without rewriting original diagnostic evidence.
 - Cancel background imports safely when the map or main application closes.
 
-See [workflow and input requirements](cell-references-and-terrain.md). Real tower
+See [workflow and input requirements](../cell-references-and-terrain.md). Real tower
 matching needs an authorized reference dataset; the installer includes no tower
 inventory. Terrain modelling excludes buildings and vegetation and does not predict
 connectivity. Linux packaging and a real surveyed-endpoint field trial are not

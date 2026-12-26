@@ -30,7 +30,7 @@ ARTICLES = (
     Article('site-survey-checklist', 'Site survey checklist', GROUP, '2026-12-21', '''<h2>Site survey checklist</h2>
 <p><b>Reviewed 2026-12-21.</b> A repeatable survey using the Veilbreaker <a href="veilbreaker://workspace/Surveys">Surveys</a> workspace: Prepare → Check → Capture → Review.</p>
 <h3>Before leaving</h3>
-<ul><li>Set targets and hardware in <a href="veilbreaker://workspace/Configuration">Configuration</a> (Network, Cellular, Starlink, HackRF) and save.</li>
+<ul><li>Set targets and hardware in <a href="veilbreaker://workspace/Configuration">Configuration</a> (Network, Cellular, Starlink, Spectrum receivers, GPS) and save.</li>
 <li><a href="veilbreaker://configuration/Readiness">Configuration › Readiness</a>: <b>Check readiness</b>. "Available" does not mean connected.</li>
 <li><a href="veilbreaker://configuration/Offline%20data">Configuration › Offline data</a>: prepare <b>Regional terrain and structure packs…</b> for the area.</li>
 <li>Charge batteries and estimate runtime with the <a href="veilbreaker://tool/battery_runtime">battery runtime</a> tool. Pack antennas, cables, adapters, tape measure and a compass.</li></ul>
