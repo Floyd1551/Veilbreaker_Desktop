@@ -1,6 +1,6 @@
 # Radar and instruments
 
-Status as of 2026-12-23, Desktop 0.77.0rc1. Implemented and fixture-tested. **Not yet qualified with real modules**: the field acceptance protocol, section 12, has the steps.
+Status as of 2026-12-23, Desktop 0.77.0rc1. Implemented and fixture-tested. **Not yet qualified with real modules**: the field acceptance protocol, section 11, has the steps.
 
 Veilbreaker can listen to up to four serial instruments at once:
 

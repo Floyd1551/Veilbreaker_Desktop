@@ -27,7 +27,7 @@ retained only as attribution. This is aerial photography, not live satellite dat
 Linux source support is retained; this Windows release does not claim a Linux
 installer or Linux graphical validation. No new hardware field trial was performed.
 
-See [offline map and imagery instructions](offline-maps.md) for import requirements.
+See [offline map and imagery instructions](../offline-maps.md) for import requirements.
 
 Windows portable release qualification passed frozen CLI selftest, Unicode
 analysis-worker/evidence verification, six-page GUI smoke checks and offline map

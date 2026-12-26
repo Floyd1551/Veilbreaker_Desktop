@@ -1,6 +1,6 @@
 # Authorization and scope register
 
-Audit date 2026-12-20, America/Chicago. This register records available evidence, not additional authority. A runtime permission setting controls tools, while the user's request defines the task.
+Audit date 2026-12-20, America/Chicago; owner decisions added through 2026-12-26. This register records available evidence, not additional authority. A runtime permission setting controls tools, while the user's request defines the task.
 
 ## Current assignment
 
@@ -29,6 +29,25 @@ On 2026-12-21 the owner explicitly instructed: “Commit the documents. I’m re
 | Use Claude as an additional peer development agent | Current owner request | Shared objectives, architecture and source of truth. Neither agent independently overrides the owner or the other agent's assigned files. |
 
 The user supplied an OpenCellID key during earlier work and confirmed saving it on the phone. Its value is intentionally absent from this documentation. That event authorizes the described application integration, rather than publication of a credential.
+
+## Owner decisions, 2026-12-21 to 2026-12-26
+
+Recorded in the coordination log as given in the owner's conversation with Claude:
+
+| Decision | Scope |
+| --- | --- |
+| Install development builds over the existing Veilbreaker install whenever needed | Keep run history and offline data (CONUS map, cell references, structures). Verify them before and after each install |
+| Copyright holder is Jesse C. Floyd; licensing is proprietary | `LICENSE`, About box, report footers, installer metadata. Outpost Relay is not a set-up organisation and is not named |
+| Version stays 0.77.0rc1 until the planned cycle is complete, then 1.0.0 | No other version changes |
+| Unsigned builds for personal use; Microsoft Artifact Signing once others install it | Code signing is not set up now |
+| D-1: personal-use release with no licence page in setup | `installer/LICENSE-AGREEMENT.txt` waits for attorney review |
+| D-2: the contact address for licence requests is in `legal.CONTACT_EMAIL` | LGPL written offer, `.deb` maintainer, installer contact, About box. Do not repeat it in logs or commit messages |
+| D-3: update Veilbreaker Mobile to match the Desktop work | `android-companion/` changes are authorised for that work |
+| D-4: "live" means merging to main; the repository stays private | Merge at 1.0.0, then a consistency review. No public release |
+| D-5: the owner stages OpenCellID exports for MCC 310 and 312–316 | The owner's account token is never handled by an agent or stored in the repository |
+| Hardware: a HackRF now, a B210 later, three cellular routers | Receive-only use; equipment in `docs/planning/OWNER_HARDWARE.md` |
+
+A tag build creates a **draft** GitHub release; publishing it remains the owner's action.
 
 ## Repository-recorded owner decisions with secondary evidence
 

@@ -19,7 +19,7 @@ Terrain/LOS/tower workflows are mandatory for 1.0, not optional post-release add
 | Reporting | Embedded reports, maps, cellular statistics, SDR spectrum/waterfall and survey comparisons | Environmental annotations and reproducible calculator results attached to survey context |
 | Toolbox | Network diagnostics and several embedded RF/geographic computations | Searchable standalone tools, common input validation, saved results and sourced offline references |
 
-Evidence: [mapping queue](../MAPPING_QUEUE.md), [cell references and terrain guide](../cell-references-and-terrain.md), [roadmap](../ROADMAP.md). Existing component presence is not proof of full tool parity or device qualification.
+Evidence: [mapping queue](../history/MAPPING_QUEUE.md), [cell references and terrain guide](../cell-references-and-terrain.md), [roadmap](../history/ROADMAP.md). Existing component presence is not proof of full tool parity or device qualification.
 
 ## Delivery alternatives
 

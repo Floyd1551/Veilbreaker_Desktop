@@ -1,116 +1,81 @@
 # Veilbreaker: verified project state
 
-Snapshot: **2026-12-20, America/Chicago**. This document describes an inspected revision, not a continuously updated status service. Start with [HANDOFF.md](HANDOFF.md); consult [FEATURE_MATRIX.md](FEATURE_MATRIX.md) for source-linked capability detail and [validation/build evidence](docs/handoff/VALIDATION_AND_BUILD.md) for reproducible commands.
+Snapshot: **2026-12-26 (UTC)**, branch `claude/sleepy-maxwell-cb546k`, after the 1.0 review's documentation and release wave. It describes this revision, not a live status. Regenerate it at the 1.0.0 commit. Start with [HANDOFF.md](HANDOFF.md); [FEATURE_MATRIX.md](FEATURE_MATRIX.md) has capability detail and [VALIDATION_AND_BUILD.md](docs/handoff/VALIDATION_AND_BUILD.md) the commands.
 
-## Revision and working tree
+The previous snapshot (2026-12-20, `main` at `f4f1c68`, Codex handoff) is in Git history.
 
-| Item | Verified state |
+## Revision
+
+| Item | State |
 | --- | --- |
-| Repository | `https://github.com/Floyd1551/Veilbreaker_Desktop` |
-| Development folder | The owner's local checkout, named `Veibreaker-Desktop` (the spelling differs from the product and repository name) |
-| Active branch / local HEAD | `main`, `f4f1c68a759d44b13da1c9fc0478a7cf79b739e7` |
-| Fetched remote main | Same `f4f1c68` at audit time |
-| Audit starting revision | `9ce54e16cfed3dd9704f284e7947d674b5886929` |
-| Change during this assignment | Fetched origin and fast-forwarded to the already remote-main `f4f1c68`. It changes README, an existing agent log and a canonical-path test assertion; **production source is identical to `9ce54e1`**. |
-| Claude candidate supplied by owner | `643b31315a3ca93514fd02b46e0559269cbe5b23`, fetched as `origin/claude/sleepy-maxwell-cb546k` |
-| Candidate relation | Eight additional unmerged commits beyond `f4f1c68`. Reviewed and tested separately, not merged by this task. See [Claude review](docs/handoff/CLAUDE_REVIEW.md). |
-| Listed worktrees | One, this checkout. No separate active Claude worktree was listed locally. This does not establish where a remote agent runs. |
+| Repository | `https://github.com/Floyd1551/Veilbreaker_Desktop`, private (owner decision D-4) |
+| Development branch | `claude/sleepy-maxwell-cb546k`, 146 commits beyond the reviewed candidate `643b313`, not yet merged |
+| `main` | `90a4e7a`, the Codex handoff documents. The branch is to be merged at 1.0.0 (D-4), followed by a consistency review |
+| Release record | Each build's `build-manifest.json` now records the source commit and whether the checkout was clean |
 
-The existing agent log and fetched commits use December 21 UTC timestamps while this audit uses December 20 in America/Chicago. Preserve those authored dates. Historical `codex/*` branches exist; their existence does not identify a current assigned task or justify deleting them.
+Use `git log` for the exact head; this file is not updated on every commit.
 
-At task start, the only dirty tracked file was `docs/planning/PROGRESS_CHECKLIST.md`: an appended `SA34Ez` after “source limitations retained.” That edit's author/intent is unavailable. It has been preserved. New handoff documents and the small documentation index updates are this assignment's work. No product source, schemas, runtime configuration or release binaries are changed by the handoff.
+## Versions
 
-The owner requested committing the prepared documents on 2026-12-21. The documentation delivery descends from the audited `f4f1c68` baseline; use Git history for its resulting commit ID rather than interpreting the snapshot's baseline as the latest documentation revision. Recheck `git status --short --branch` before integration. The pre-existing checklist edit is excluded from this delivery, and the Claude product candidate remains unmerged. A local commit does not by itself establish a remote push.
-
-## Versions: source, artifacts and installed application
-
-| Location | Observed version/state |
+| Item | Version |
 | --- | --- |
-| Desktop/CLI source | **0.77.0rc1**, in `pyproject.toml` and `src/veilbreaker/__init__.py` |
-| Source CLI / existing frozen CLI | Both report 0.77.0rc1 and passed `selftest` during this audit |
-| Current local Windows release artifacts | 0.77.0rc1 installer and portable ZIP; recomputed hashes match sidecars |
-| Ordinary installed Windows CLI | **0.68.0rc1** at `%LOCALAPPDATA%/Programs/Veilbreaker/veilbreaker.exe`; it is older than source/artifacts |
-| Android source | **0.8.39-dev**, version code **48**, application ID `com.veilbreaker.companion` |
-| Existing debug APK | 0.8.39-dev package, but built before the source's BuildConfig-based envelope version change; its captures emit 0.8.30-dev |
-| Complete-download ZIP | `Veilbreaker-Complete-0.76.0rc1-2026-12-20.zip`, revision `7c3899f`; older than current main |
-| Editable distribution metadata | Stale installed metadata (0.20.0rc1); not the application's source version. Reinstall the editable package when reproducing an environment. |
-
-No installer, APK or complete ZIP was rebuilt or installed for this documentation assignment. Artifact names alone do not demonstrate installation, device qualification or source identity. Exact paths, hashes and procedure limitations are in [VALIDATION_AND_BUILD.md](docs/handoff/VALIDATION_AND_BUILD.md).
+| Desktop and CLI source | **0.77.0rc1** in `pyproject.toml` and `src/veilbreaker/__init__.py`. It becomes 1.0.0 when the planned cycle is complete (owner decision), not before |
+| Veilbreaker Mobile source | **0.8.39-dev**, version code 48, application ID `com.veilbreaker.companion`. Updating Mobile for the Desktop work is assigned (D-3) and not yet done |
+| Owner's installed Desktop | Installed from CI builds of this branch over earlier builds, keeping history and offline data. The handoff log records each install and its commit |
 
 ## Repository structure
 
 ```text
 AGENTS.md / CLAUDE.md          shared agent instructions / Claude entry pointer
-HANDOFF.md                    engineering entry point and work boundaries
-PROJECT_STATE.md              this revision/state snapshot
-FEATURE_MATRIX.md             implementation and qualification inventory
-PERMISSIONS.md                authorization evidence and scope
+HANDOFF.md                     engineering entry point and work boundaries
+PROJECT_STATE.md               this snapshot
+FEATURE_MATRIX.md              implementation and qualification inventory
+PERMISSIONS.md                 authorization evidence and scope
+LICENSE                        Veilbreaker's own terms (proprietary, Jesse C. Floyd)
 src/veilbreaker/               Python CLI, Qt UI, engine, storage, maps, tools
-  assets/                     branding, band/reference and vendored map assets
-android-companion/            unified native Kotlin Mobile + USB companion
-tests/                        Python unittest modules and fixtures
-examples/                     synthetic/example metrics and import contracts
-docs/                         guides, release records, roadmap, approved specs
-  handoff/                    architecture, decisions, environment, validation
-  planning/AGENT_HANDOFF.md    preserved chronological coordination log
-  superpowers/{specs,plans}/  dated designs and implementation plans
-tools/                        release, smoke, dataset and installer verification
-installer/                    Inno Setup and Linux install/uninstall scripts
-.github/workflows/             Windows/Linux release CI and Android CI
-pyproject.toml                Python dependencies and CLI/GUI entry points
-Veilbreaker.spec              frozen CLI and GUI packaging
-setup.ps1 / run.ps1            Windows development setup and launch
-build-release.ps1             native Windows release wrapper
-build-installer.ps1           Inno Setup wrapper
+android-companion/             native Kotlin Veilbreaker Mobile and USB companion
+tests/                         Python unittest modules and fixtures
+examples/                      synthetic metrics and import contracts
+docs/                          user guides (shipped list: USER_DOCS in tools/build_release.py)
+  qualification/               field acceptance protocol, results, readiness, 1.0 review
+  history/                     changelog, old release notes, audits, verification log
+  handoff/                     architecture, decisions, environment, validation
+  planning/AGENT_HANDOFF.md    chronological coordination log (newest first)
+  superpowers/{specs,plans}/   dated designs and implementation plans
+tools/                         release, smoke, dataset, licence and installer tools
+installer/                     Inno Setup script and Linux install/uninstall scripts
+requirements/                  full dependency locks per OS, used by CI and setup.ps1
+.github/workflows/             Windows/Linux release CI (draft release on v* tags), Android CI
 ```
 
-Ignored local directories include `.venv`, `build`, `dist`, `test-artifacts`, `map-packs`, `offline-input`, Android Gradle caches and local settings. A clean clone does not contain the large datasets or generated installers. No project `AGENTS.md`, `CLAUDE.md`, `.codex` or `.claude` instruction set existed at the start of this audit; the existing planning/specification documents were retained.
+Ignored local folders: `.venv`, `venv`, `build`, `dist`, `test-artifacts`, `map-packs`, `offline-input`, Android Gradle caches, IDE folders and `.claude/settings.local.json`.
 
-## Runtime, persistence and interfaces
+## Capability summary
 
-Desktop and CLI share Python >=3.11 and one engine; Desktop uses PySide6 6.11.2. Pinned extras are pyserial 3.5, rasterio 1.4.4, pyproj 3.7.2 and PyInstaller 6.22.0. Native Android uses Kotlin 2.0.21, Android Gradle Plugin 8.7.3, Gradle 8.9 and Java 17, API 29 minimum and compile/target 35. There is no Gradle wrapper. See [architecture](docs/handoff/ARCHITECTURE.md) rather than assuming a web or Compose stack.
+- Explainable diagnostics: findings, ranked hypotheses with a heuristic score out of 100 (not a probability), supporting and contradicting evidence, next tests, baselines and confirmed cases.
+- Collectors: host, Wi-Fi (including a nearby-network scan), ping/DNS/path MTU and path trace, iperf3, read-only serial modems (generic 3GPP plus Sierra, Quectel, SIMCom, Telit, Fibocom, Cinterion, u-blox and others), Starlink, gpsd and USB NMEA GPS, Android saved and live USB input.
+- Spectrum: receive-only HackRF, SoapySDR (`soapy_power`, for example a USRP B210) and RTL-SDR (`rtl_power`); spectrum and waterfall views, band survey of common bands, passive Bluetooth LE listening.
+- Radar and instruments: up to four HLK-LD2450 / HLK-LD6004 radar modules or JSON-lines instruments, read only, recorded into integrity-checked captures.
+- Evidence: integrity-manifested ZIP bundles, a recorded manifest hash per run, verification, recovery of interrupted captures, Trash with dependency checks.
+- Surveys: up to 20 tests per survey, templates, geographic and floor-plan placement, measured-value colouring, observations and photos, Mobile walk attachment, comparison of visits, map exports (KML, CSV, GeoJSON).
+- Maps and references: offline PMTiles, OpenCellID estimated cells, FCC structures, regional terrain packs, terrain line of sight and Fresnel checks, named saved field areas.
+- Tools: **31 calculators, 3 inspectors, 1 planner and 56 articles** (91 search records, from `build_registry()` on 2026-12-26), with charts, presets and the FSPL-to-link-budget handoff.
 
-Desktop data normally lives in `%LOCALAPPDATA%/Veilbreaker` or `${XDG_DATA_HOME:-~/.local/share}/veilbreaker`; `VEILBREAKER_DATA_DIR`, explicit configuration and legacy `~/.veilbreaker` selection can change that. Application installation, source checkout and evidence storage are separate. Storage spans SQLite history/Trash, capture/report files, locked JSON survey journals, spatial sidecars, copied floor-plan/photo assets, regional data and revisioned `field-areas.sqlite3`. Never relocate or edit one component as if it were the entire database.
+These are implemented code paths. They are not physical qualification; see below.
 
-Public boundaries include CLI output, report/evidence formats, survey ZIPs, Android capture/session contracts and USB pairing. Preserve source/freshness/identity information and backward compatibility. A schema or capture-version change affects both applications and needs coordinated fixtures/migration review.
+## Verification
 
-## Current capability summary
-
-- Shared explainable diagnostics, collector/scenario configuration, ranked evidence-based hypotheses, findings, next tests, baselines and confirmed cases.
-- Host/Wi-Fi/network telemetry, active ping/DNS/iperf tests, serial modem adapters, Starlink paths, Android saved/live USB input, receive-only HackRF capture and location inputs.
-- Native in-app HTML and saved evidence viewing, comparisons, recovery, report/evidence export, history filtering, dependency-aware Trash and workspace clearing.
-- Up to 20 diagnostic entries per survey, existing-run attachment, lifecycle/queue/templates, reports/comparisons, observations/photos, saved calculation attachments and Mobile walk attachments.
-- Geographic/manual/multi-floor placement with copied assets, scale calibration, provenance, unplaced measurements, measured metric coloring/details and per-cell filtering.
-- Local PMTiles map rendering, OpenCellID estimated-cell import, FCC structure references, managed regional terrain/structure packs, cross-tile terrain/LOS/Fresnel assessment, report imagery and named saved field areas.
-- Searchable tabbed engineering Tools: **29 numeric calculators, three inspectors, one Wi-Fi planner and 52 reference articles** in 85 registry records (computed 2026-12-23). Presets and explicit FSPL-to-link-budget handoff exist.
-- Unified Android Mobile: public-API cellular/Wi-Fi/GNSS visibility, charts/sky view/maps, diagnostics, surveys/reports, walk journals, tools/planning and optional online cell-reference lookup; **38 calculators and 69 library records (59 references plus 10 guides)**.
-
-These are implementation findings, not claims that every hardware path is physically qualified. [FEATURE_MATRIX.md](FEATURE_MATRIX.md) specifies limitations. In particular, no production interpolated heatmap, universal proprietary modem visibility, Mobile USB SDR acquisition, complete equipment library or general Desktop PDF generator was located. Terrain/reference tools exist; end-to-end 1.0 acceptance remains open.
-
-The staged CONUS data is also bounded: the current release manifest records a CONUS overview, 145,127 supported MCC 311 cell-reference rows and 51 derived structure packs. Those counts do not establish all-carrier cell coverage, precise serving towers or complete high-resolution CONUS terrain.
-
-## Verification and qualification
-
-Fresh audit results:
-
-| Snapshot/check | Result |
+| Check | Result |
 | --- | --- |
-| Starting main source `9ce54e1` | **794 tests / 129 isolated Python modules passed**, no failures/skips |
-| Fast-forwarded main `f4f1c68` changed map tests | **26 passed**; production code unchanged |
-| Android current source | **317 tests / 90 suites**, zero failures/errors/skips; forced compilation and execution |
-| Isolated exported Claude `643b313` | **831 tests / 135 modules passed**, no failures/skips |
+| Source gate (`run_source_tests`, one process per module) | See the newest entry in the [handoff log](docs/planning/AGENT_HANDOFF.md) for the current count; every module passes with one Windows-only skip |
+| CI, Windows and Ubuntu 24.04 | Source tests, frozen CLI and GUI, map and terrain smokes, installer and `.deb` lifecycle. Run IDs are in the handoff log |
+| Android | Last recorded on 2026-12-20: 317 tests in 90 suites. Mobile source has not changed since |
 
-GitHub's Desktop release workflow was independently checked: main runs [50730687535](https://github.com/Floyd1551/Veilbreaker_Desktop/actions/runs/50730687535) and [50729132526](https://github.com/Floyd1551/Veilbreaker_Desktop/actions/runs/50729132526), and Claude run [50734232356](https://github.com/Floyd1551/Veilbreaker_Desktop/actions/runs/50734232356) completed successfully. The workflow covers Windows and Ubuntu builds; CI success does not qualify a physical modem, field accuracy or the installed local app.
+**Not field-qualified yet.** No receiver, modem, Starlink terminal, GPS, radar or Bluetooth adapter has completed the [field acceptance protocol](docs/qualification/field-acceptance-protocol-1.0.md). Historical physical evidence: a September HackRF receive sweep, Windows host collection and a user-confirmed Android USB diagnostic after the 0.35.0rc2 fix. Passing tests are not hardware validation.
 
-Historical physical evidence includes the September HackRF receive sweep and Windows host collection, plus the user-confirmed full Android-input diagnostic after the 0.35.0rc2 cleanup fix. Broad modem/Starlink/GNSS/USB peripheral and physical Linux matrices remain unqualified in available records. No hardware was operated for this audit.
+## Open items toward 1.0.0
 
-## Defects, debt and next priorities
-
-1. **Reconcile Claude's candidate before overlapping GUI/core work.** Its AT timeout note contradicts retained parsed partial data; see the reproduced finding in [CLAUDE_REVIEW.md](docs/handoff/CLAUDE_REVIEW.md). No new metric regression is claimed: baseline already parsed partial responses.
-2. **Close 1.0 field acceptance, not merely feature checkboxes.** Exercise complete offline area preparation, tower ambiguity, terrain/no-data, LOS limitations, survey/report portability and failure/recovery using representative equipment and locations.
-3. **Unify release identity and qualification.** Installed Desktop, source, APK envelope and complete ZIP differ. Production signing, upgrade/clean-machine/scaling coverage and current physical-device validation remain work.
-4. **Correct documentation drift.** Older checklists call implemented per-cell selection, observations/calculation attachments, measured coloring and terrain batches pending. Preserve historical records and the unowned local checklist edit; use the audited matrix for present behavior.
-5. **Contain shared integration debt.** Large core/UI modules and multi-file survey storage require clear ownership, atomic APIs and focused regression tests. Avoid a broad rewrite as a substitute for release acceptance.
-6. **Then expand requested capabilities incrementally.** Guarded interpolation, additional engineering/reference batches, equipment library, richer correlations and Mobile peripheral/modeling work remain separate scoped increments.
-
-These priorities are engineering recommendations derived from the owner's goals, rather than new user-approved scope. The detailed task lanes and decisions requiring owner coordination are in [HANDOFF.md](HANDOFF.md) and the [instruction register](docs/handoff/INSTRUCTIONS_AND_DECISIONS.md).
+1. Field acceptance with the owner's equipment, listed in [OWNER_HARDWARE.md](docs/planning/OWNER_HARDWARE.md). See the [readiness tracker](docs/qualification/1.0-readiness-2026-12-23.md).
+2. Veilbreaker Mobile update to match the Desktop work (D-3).
+3. Version 1.0.0, then a tagged build, install on the owner's PC with data preserved, merge to main and the consistency review.
+4. Owner items: OpenCellID exports for MCC 310 and 312–316 (D-5; without them AT&T and T-Mobile cells show "not found"), the FreeXL/SpatiaLite licence option, attorney review of the licence agreement before release to others, and code signing when others install it.

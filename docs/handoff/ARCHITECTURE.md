@@ -33,7 +33,7 @@ The source layout is a single Python package with many focused modules, a separa
 
 The parent owns the QProcess, temporary request/result directory, cancellation marker, and progress display. Request files can contain ephemeral phone connection material and are removed by the worker after reading. Do not log or export those requests. Process isolation keeps acquisition and most expensive work out of the Qt event loop; it is not a guarantee that every library operation is currently isolated.
 
-Small asynchronous dialogs use [background_dialog.py](../../src/veilbreaker/background_dialog.py), with QObject-owned slots, a QThread worker, cooperative cancellation and deferred closure. A historical native crash arose from callback/object lifetime during phone-pairing cleanup. Preserve ownership and shutdown guarantees; see [0.35.0rc2 diagnosis](../release-0.35.0rc2.md). Anonymous callbacks are not a safe substitute for the tested QObject-slot lifecycle in that workflow.
+Small asynchronous dialogs use [background_dialog.py](../../src/veilbreaker/background_dialog.py), with QObject-owned slots, a QThread worker, cooperative cancellation and deferred closure. A historical native crash arose from callback/object lifetime during phone-pairing cleanup. Preserve ownership and shutdown guarantees; see [0.35.0rc2 diagnosis](../history/release-0.35.0rc2.md). Anonymous callbacks are not a safe substitute for the tested QObject-slot lifecycle in that workflow.
 
 Actual top-level navigation is **Overview, Investigate, Evidence, Surveys, Configuration, Tools, Settings**. `MainWindow` owns the sidebar, compact navigation, page stack, task state and common actions. At narrow widths the sidebar gives way to a compact selector. Pages are placed in scroll areas. Ctrl+K opens the local command palette; Ctrl+F focuses contextual search. Baseline navigation still has numeric page references; Claude's proposed named-navigation refactor is unmerged.
 
@@ -198,7 +198,7 @@ Historical records are below; no hardware was operated for this documentation as
 | Wilson scanner | User stated ownership and future availability | Exact model/interface/protocol unavailable; no implemented qualified adapter can be claimed |
 | Linux | Later documented Ubuntu source/frozen/map/installer CI checks | CI software rendering is not physical Linux HackRF/modem/GNSS qualification, Wayland coverage or all-distribution support |
 
-Sources: [historical verification](../VERIFICATION.md), [0.35.0rc2 connection crash/fix](../release-0.35.0rc2.md), [approved USB design](../superpowers/specs/2026-10-13-android-usb-input-design.md). The early sections of VERIFICATION predate later Linux CI qualification; read its dated later entries rather than repeating the initial pending status. Fresh software test results belong in [VALIDATION_AND_BUILD](VALIDATION_AND_BUILD.md).
+Sources: [historical verification](../history/VERIFICATION.md), [0.35.0rc2 connection crash/fix](../history/release-0.35.0rc2.md), [approved USB design](../superpowers/specs/2026-10-13-android-usb-input-design.md). The early sections of VERIFICATION predate later Linux CI qualification; read its dated later entries rather than repeating the initial pending status. Fresh software test results belong in [VALIDATION_AND_BUILD](VALIDATION_AND_BUILD.md).
 
 ## 9. Debt and unresolved engineering limits
 

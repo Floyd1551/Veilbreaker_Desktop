@@ -17,7 +17,7 @@ Version 1, 2026-12-22. This is the planned test. Record what actually happened i
 - **Label every value as measured, calculated, estimated, inferred, operator-confirmed or unknown,** the way the application does. Never fill a field with an assumed value. Leave it blank and write "unknown".
 - **No transmission.** No step transmits, intercepts, bypasses or interferes. The HackRF is used receive-only. If a step seems to need more, stop and record it as Blocked.
 - **Keep the evidence.** Name files `<sheet-id>_<step-id>_<short-description>.<ext>`. Keep screenshots, exported reports and evidence ZIPs with the sheet. Store the sheet and its evidence together, and record their SHA-256 values at the end.
-- **Order.** Run sections 1–2 first. Sections 3–9 assume a working install. Section 10 can run after any section. Section 14 needs only the equipment you have.
+- **Order.** Run sections 1–2 first. Sections 3–9 assume a working install. Section 10 can run after any section. Section 13 needs only the equipment you have.
 
 ## 0. Identify the run
 
@@ -161,7 +161,7 @@ These steps cover the spectrum traces, Nearby Wi-Fi, path trace and map export a
 | FC-7 | On the survey map, choose a metric and **Export map data…** as KML; open the file in Google Earth | Placemarks sit at the surveyed positions with the same colours as the map. Operator placements say "Operator placement — not a GPS fix". Descriptions list each measurement with its source |
 | FC-8 | Export the same points as CSV and load it in QGIS as delimited text (X longitude, Y latitude, EPSG:4326) | Points line up with the GeoJSON export of the same view. Empty metric cells stay empty (not zero), and negative values such as RSRP stay numeric |
 
-## 12. Radar and instruments
+## 11. Radar and instruments
 
 These steps cover the read-only radar support added on 2026-12-23. They are fixture-tested; these steps are their first check against real modules. Measure distances with a tape from the front face of the module. Record firmware versions if the manufacturer's tool shows them.
 
@@ -180,7 +180,7 @@ These steps cover the read-only radar support added on 2026-12-23. They are fixt
 | RAD-11 | Edit one number in a saved capture file with a text editor, then try to attach it | Refused: "failed integrity validation" |
 | RAD-12 | Face the two radars at each other about 2 m apart, record 2 minutes; then turn one away and record again | Compare coincident seconds between the two captures and record them. A difference is an observation, not proof of interference |
 
-## 13. Wireless survey
+## 12. Wireless survey
 
 These steps cover the receive-only band survey and the passive Bluetooth scan added on 2026-12-23. They are fixture-tested; these steps are their first check against real hardware. Use the same HackRF, antenna and gain for steps you compare. Record the survey length and profiles for every run.
 
@@ -197,7 +197,7 @@ These steps cover the receive-only band survey and the passive Bluetooth scan ad
 | WS-9 | Run Nearby Bluetooth on a machine with Bluetooth off or no adapter | A not-available note with the reason; the rest of the run completes |
 | WS-10 | Run Quick, Standard and Thorough with every profile selected; note the wall-clock time of each, then run Standard again | Times near 30, 120 and 300 s plus start-up; the second Standard run asks for sweep counts from the measured rates (`wireless-sweep-rates.json`) and its time is closer to 120 s. No range exceeds 120 s |
 
-## 14. Receivers, GPS and private networks
+## 13. Receivers, GPS and private networks
 
 These steps cover the receivers, USB GPS and private-network labels added on 2026-12-25. They are fixture-tested; these steps are their first check against real hardware. Use only the equipment you have and mark the rest N/A. The owner has a HackRF now and plans a USRP B210. Receive only, throughout.
 
@@ -215,7 +215,7 @@ These steps cover the receivers, USB GPS and private-network labels added on 202
 | GP-4 | Unplug the GPS during a run | "GPS port … could not be opened" or "read failed", with the system's error and "location remains unknown"; the rest of the run completes |
 | PN-1 | With a phone or modem on a private network (MCC 001, 999 or 315-010), match the capture against the cell references | The cell is labelled "private or test network" and is not reported as "no reference match"; the cellular report's MCC / MNC row carries the label |
 
-## 15. Sign-off
+## 14. Sign-off
 
 The sheet ends with:
 - counts of Pass, Fail, Blocked, Not run and N/A;

@@ -4,13 +4,13 @@ Updated October 25, 2026. Current working versions: **Desktop 0.42.0rc1**, **Com
 
 **Revised 1.0 requirement:** usable terrain, LOS and tower information are release
 requirements. Integrated calculators, references and operator environmental observations
-extend the field survey workflow. See the [requirements and proposed delivery sequence](planning/V1_FIELD_PLATFORM.md)
-and [WLAN Pros capability inventory](planning/WLANPROS_FEATURE_INVENTORY.md).
+extend the field survey workflow. See the [requirements and proposed delivery sequence](../planning/V1_FIELD_PLATFORM.md)
+and [WLAN Pros capability inventory](../planning/WLANPROS_FEATURE_INVENTORY.md).
 The inventory is research, not a claim that its features are implemented. The user
 selected in-app downloadable data packs; detailed pack-manager design and the initial
 toolbox scope remain to be finalized.
 
-First toolbox increment (source): [offline RF field calculators](rf-field-calculators.md)
+First toolbox increment (source): [offline RF field calculators](../rf-field-calculators.md)
 provide power conversion, wavelength, free-space loss, EIRP and link budget/margin,
 plus Fresnel clearance, Earth bulge, thermal/receiver noise and cable loss. Results
 can be copied or exported as text/JSON with inputs and assumptions. Windows installer
@@ -19,7 +19,7 @@ can be copied or exported as text/JSON with inputs and assumptions. Windows inst
 Next source increment: separate Tools and Configuration navigation, embedded RF calculators,
 Fresnel/curvature diagrams, IPv4/IPv6 subnet inspector and six searchable offline reference
 articles/charts. This increment is not yet in the 0.42.0rc1 installer. The approved
-[spatial survey design](superpowers/specs/2026-10-25-tools-and-survey-spatial-design.md)
+[spatial survey design](../superpowers/specs/2026-10-25-tools-and-survey-spatial-design.md)
 adds manual map/floor-plan placement next, then measured-point coloring and guarded interpolation.
 
 Latest mapping queue: [CONUS maps, local cell references and terrain LOS](MAPPING_QUEUE.md).
@@ -30,7 +30,7 @@ Version 0.35.0rc2 fixes Android USB pairing cleanup; a full phone-fed diagnostic
 was confirmed on the connected device. Historical milestones below retain their
 original scope and qualification notes.
 
-Latest field-workflow increment: source-labelled phone findings and hypotheses, qualified SDR baseline comparisons, Clear workspace, recoverable test/survey removal, and survey landing/detail lifecycle. See [field workflow guide](field-workflows.md).
+Latest field-workflow increment: source-labelled phone findings and hypotheses, qualified SDR baseline comparisons, Clear workspace, recoverable test/survey removal, and survey landing/detail lifecycle. See [field workflow guide](../field-workflows.md).
 
 Previous increment: phone-approved six-digit USB pairing, automatic credential exchange, and an in-app Cellular field report with per-cell identity, signal statistics and trends. Broader phone qualification and production signing remain pending; phone/GPS position evidence and offline maps are implemented.
 
@@ -214,7 +214,7 @@ No completion percentage is assigned: feature implementation, field qualificatio
 - Multi-WAN imagery does not establish simultaneous interface measurements or failover control. Failover control is not an agreed deliverable.
 - Android/Mobile source is a separate project; its existence does not imply Desktop synchronization.
 
-Sources: [README](../README.md), [recovered inventory](PROJECT_INVENTORY.md), [reconstruction history](PROJECT_RECONSTRUCTION.md), [verification record](VERIFICATION.md), current source/tests and local release artifacts.
+Sources: [README](../../README.md), [recovered inventory](PROJECT_INVENTORY.md), [reconstruction history](PROJECT_RECONSTRUCTION.md), [verification record](VERIFICATION.md), current source/tests and local release artifacts.
 
 ## October 2 GUI increment — 0.17.0rc1
 
@@ -287,4 +287,4 @@ Survey details can now pair an authorized USB phone and capture directly into th
 
 ## Manual spatial placement — October 26, 2026
 
-Source implementation adds operator map/floor-plan placement, independent floor images, scale calibration, unplaced measurement count, audit history and portable survey assets. GPS evidence remains unchanged. See [placement workflow](manual-survey-placement.md) and [field workstation direction](planning/FIELD_WORKSTATION_DIRECTION.md). Measured metric coloring, floor annotations, report floor rendering and guarded interpolation remain open. The existing installer has not been rebuilt for this source phase.
+Source implementation adds operator map/floor-plan placement, independent floor images, scale calibration, unplaced measurement count, audit history and portable survey assets. GPS evidence remains unchanged. See [placement workflow](../manual-survey-placement.md) and [field workstation direction](../planning/FIELD_WORKSTATION_DIRECTION.md). Measured metric coloring, floor annotations, report floor rendering and guarded interpolation remain open. The existing installer has not been rebuilt for this source phase.

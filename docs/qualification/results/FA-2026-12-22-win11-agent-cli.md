@@ -1,6 +1,6 @@
 # Field acceptance results — FA-2026-12-22-win11-agent-cli
 
-Copy this file for each run and name the copy after the sheet ID (for example `FA-2026-12-28-win11-01.md`). Fill in what was observed, not what was expected; the expectation is in the [protocol](field-acceptance-protocol-1.0.md), version 1. Result is one of Pass, Fail, Blocked, Not run or N/A. Leave a cell blank or write "unknown" rather than guessing.
+Copy this file for each run and name the copy after the sheet ID (for example `FA-2026-12-28-win11-01.md`). Fill in what was observed, not what was expected; the expectation is in the [protocol](../field-acceptance-protocol-1.0.md), version 1. Result is one of Pass, Fail, Blocked, Not run or N/A. Leave a cell blank or write "unknown" rather than guessing.
 
 Evidence files are in the owner's history folder `%USERPROFILE%\Veilbreaker-history\2026-12-22-agent-cli-884e041\` with `SHA256SUMS.txt`. Steps left blank were not run. Every step here was run from the command line; the desktop window was not opened, so the GUI parts of each expectation are unchecked.
 

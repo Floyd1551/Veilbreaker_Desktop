@@ -1,4 +1,4 @@
-# Veilbreaker Mobile 0.8.30 development build
+# Veilbreaker Mobile 0.8.39-dev development build
 
 Android 10/API 29 or newer. Public LTE/NR and, when reported, GSM/WCDMA/TD-SCDMA/CDMA cell snapshots and bounded foreground USB sessions, with explicit SIM selection and user permissions. Optional phone location capture; no raw modem feed. Desktop analysis currently accepts only LTE/NR serving cells; legacy cells remain reference evidence.
 
@@ -143,7 +143,7 @@ Build using JDK 17, Android SDK 35 and Gradle 8.9: `gradle testDebugUnitTest ass
 
 Physical Samsung qualification for this build, detailed legacy-radio fields and production signing remain future work. A passing build does not establish device compatibility. A different Android signing key can prevent an in-place upgrade; export saved captures before uninstalling an older app.
 
-Readable previews now include connected/registered cells, neighbors and all observed band labels, with channel-derived candidates kept separate. See [cellular visibility release notes](../docs/release-0.39.0rc1.md).
+Readable previews now include connected/registered cells, neighbors and all observed band labels, with channel-derived candidates kept separate. See [cellular visibility release notes](../docs/history/release-0.39.0rc1.md).
 
 Diagnose provides a selected-SIM public connection snapshot and a read-only network
 interface inventory. A USB peripheral view lists Android-reported descriptors and

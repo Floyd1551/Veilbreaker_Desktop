@@ -51,11 +51,11 @@ These are coordination conventions for applying the owner's direction, rather th
 - Use temporary data directories and synthetic fixtures for automated tests. Qualify real hardware in a separately recorded run.
 - Do not weaken correctness, integrity or layout assertions to obtain a passing result. Diagnose the failed condition and retain a regression fixture.
 - Review the full diff and test evidence before integration. Preserve another agent's uncommitted work. Do not delete historical branches, archives or user data as housekeeping.
-- Retain the existing agent-log convention that integration to main is coordinated with the owner. The current documentation assignment does not merge the unmerged Claude branch.
+- Integration to main is coordinated with the owner. The owner decided (D-4, 2026-12-25) that `claude/sleepy-maxwell-cb546k` is merged to main at 1.0.0, followed by a consistency review. The repository stays private.
 - Update the current-state/matrix/verification documents when delivered behavior changes. Preserve historical records and mark the revision a statement describes.
 
 ## Local state to preserve
 
-At this handoff's start, `docs/planning/PROGRESS_CHECKLIST.md` already contained an uncommitted appended `SA34Ez` on the FSPL handoff entry. Its provenance is unconfirmed. Do not silently overwrite or include that edit in an unrelated commit.
+On 2026-12-20 the owner's checkout had an uncommitted `SA34Ez` appended to the FSPL entry of `docs/planning/PROGRESS_CHECKLIST.md`. Its provenance is unconfirmed. Do not edit that file or include that edit in an unrelated commit.
 
-`dist/`, `build/`, `test-artifacts/`, `.venv/`, `map-packs/` and `offline-input/` contain local/generated assets excluded by Git. Source-only clones require documented dependencies and separately prepared data.
+`dist/`, `build/`, `test-artifacts/`, `.venv/`, `map-packs/` and `offline-input/` contain local/generated assets excluded by Git. Source-only clones require documented dependencies (`requirements/lock-*.txt`) and separately prepared data.

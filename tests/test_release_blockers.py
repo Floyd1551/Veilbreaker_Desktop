@@ -328,7 +328,8 @@ class InstallsShipOnlyUserDocs(unittest.TestCase):
     def test_owner_paths_are_not_in_repository_docs(self):
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
-        for path in [root / 'PROJECT_STATE.md', root / 'docs' / 'VERIFICATION.md', root / 'docs' / 'handoff' / 'LOCAL_ENVIRONMENT.md']:
+        # docs/VERIFICATION.md moved to docs/history in the 1.0 review (R-8).
+        for path in [root / 'PROJECT_STATE.md', root / 'docs' / 'history' / 'VERIFICATION.md', root / 'docs' / 'handoff' / 'LOCAL_ENVIRONMENT.md']:
             with self.subTest(path=path.name):
                 self.assertNotIn('Users\\floyd', path.read_text(encoding='utf-8'))
 

@@ -139,7 +139,7 @@ Copy this file for each run and name the copy after the sheet ID (for example `F
 | FC-7 | | | | |
 | FC-8 | | | | |
 
-### 12. Radar and instruments
+### 11. Radar and instruments
 
 | ID | Result | Observed (what happened, with values and their labels) | Evidence file(s) | Issue |
 |---|---|---|---|---|
@@ -156,7 +156,7 @@ Copy this file for each run and name the copy after the sheet ID (for example `F
 | RAD-11 | | | | |
 | RAD-12 | | | | |
 
-### 13. Wireless survey
+### 12. Wireless survey
 
 | ID | Result | Observed (what happened, with values and their labels) | Evidence file(s) | Issue |
 |---|---|---|---|---|
@@ -171,7 +171,7 @@ Copy this file for each run and name the copy after the sheet ID (for example `F
 | WS-9 | | | | |
 | WS-10 | | | | |
 
-### 14. Receivers, GPS and private networks
+### 13. Receivers, GPS and private networks
 
 | ID | Result | Observed (what happened, with values and their labels) | Evidence file(s) | Issue |
 |---|---|---|---|---|
