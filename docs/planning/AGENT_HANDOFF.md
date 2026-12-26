@@ -2,6 +2,18 @@
 
 Shared log for agents working on Veilbreaker Desktop (Codex, Claude). Add newest entries at the top. Record what was verified, not just what was changed. The project owner has final authority over scope, architecture and releases.
 
+## 2026-12-26 — Claude: Veilbreaker Mobile 0.8.40-dev (branch `claude/sleepy-maxwell-cb546k`)
+
+The Mobile update assigned by the owner (D-3). Version 0.8.40-dev, version code 49. Capture format and USB contract are unchanged.
+
+- **Branding and notices.** The header said "OUTPOST RELAY", an organisation the owner does not have. It now reads "MOBILE · version" (`AppIdentity.kt`). Tapping the header, or **About and licences** at the end of Tools, shows the version, "Copyright © 2026 Jesse C. Floyd. All rights reserved.", the proprietary terms, the read-only statement, when the app makes network requests, and notices for the Kotlin standard library (Apache-2.0), OpenStreetMap tiles (ODbL), OpenCellID (CC BY-SA 4.0) and the AOSP-derived band table (Apache-2.0).
+- **Test and private networks.** `PrivateNetworks.kt` ports Desktop's `plmn.py` exactly (MCC 001, MCC 999, CBRS shared HNI 315-010 with MNC 10 or 010). The cell inventory adds a "Network:" line and the cellular overview names the network beside MCC/MNC. The OpenCellID lookup explains and sends nothing for these networks, as Desktop's cell matching does.
+- **Calculators.** Nine added, 38 → 47: great-circle distance, initial bearing, DMS to decimal degrees, antenna downtilt, receiver sensitivity, effective aperture, radome thickness, radome spacing and FMCW range resolution. Formulas, constants and input limits match `geo_tools`, `geodesy`, `radar_tools` and `rf_tools`; the expected test values are Desktop's own outputs for the same inputs. New categories Location and Radar.
+- **Desktop compatibility.** `mobile_survey_metrics._SHARED_RECEIPT_VERSIONS` adds `0.8.40-dev`. I checked the diff: the changes end at MainActivity line 397 and `takeSnapshot` (line 486) and the capture code are untouched, so the receipt timing is the audited 0.8.39-dev timing. The metrics tests now accept 0.8.40-dev and use 0.8.41-dev as the unknown version.
+- **Docs.** Mobile README (47 calculators; the reference count was wrong at 53, the library has 59 references and 10 guides), field-areas, release notes (names 0.8.40-dev), FEATURE_MATRIX, PROJECT_STATE and HANDOFF.
+
+**Verification:** new Kotlin tests `DesktopParityCalculatorsTest` (6), `PrivateNetworksTest` (5) and `AppIdentityTest` (2). With stubs they failed: 11 failures. After the change, `gradle testDebugUnitTest assembleDebug` (Gradle 8.14.3, SDK 35, run in the cloud container) gave 330 tests in 93 suites, 0 failures, 0 errors, 0 skipped, and built `app-debug.apk`. Desktop `test_mobile_survey_metrics` and `test_mobile_observation_metrics` failed first and now pass. Full Desktop gate (`run_source_tests`, with the MPL commit): 1,670 tests in 192 modules, 0 failures, 1 skip. Debug APK SHA-256 from the container build: `942b22a7bdec4024724544fbbc3807e21b3221902e5c6857ac191a29d056b9c6`. The APK has not been installed on a phone; that is a field step.
+
 ## 2026-12-26 — Claude: FreeXL and SpatiaLite under MPL-1.1 (branch `claude/sleepy-maxwell-cb546k`)
 
 The owner asked for the best licensing option, which closes the last open item of R-6. FreeXL and SpatiaLite (Windows only, inside the rasterio wheel) are offered under MPL-1.1, GPL-2.0+ or LGPL-2.1+. **MPL-1.1 is chosen.** Its copyleft covers only those libraries' own files, which ship unmodified. Unlike the GPL it puts no terms on Veilbreaker, and unlike LGPL 2.1 §6 it has no reverse-engineering clause.

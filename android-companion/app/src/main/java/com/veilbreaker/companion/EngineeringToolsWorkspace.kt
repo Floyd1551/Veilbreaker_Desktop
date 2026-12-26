@@ -139,6 +139,8 @@ class EngineeringToolsWorkspace(context: Context) : LinearLayout(context) {
                 "Wi-Fi" -> "#8ce0d5"
                 "Networking" -> "#c1b9f5"
                 "Fiber & Power" -> "#e9c58b"
+                "Location" -> "#b7e3a1"
+                "Radar" -> "#f0a8b8"
                 else -> "#78d8db"
             })
             val tile = LinearLayout(context).apply {

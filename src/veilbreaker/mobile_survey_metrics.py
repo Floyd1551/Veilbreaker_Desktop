@@ -11,8 +11,10 @@ from .location_report import qualify_location
 # Audited MainActivity.takeSnapshot computes modem and location ages against
 # the same elapsed receipt. The 0.8.39 APK still emitted the hardcoded
 # 0.8.30-dev envelope version; source now uses its generated package version.
+# 0.8.40-dev (2026-12-26) changed display, lookup and calculators only; its
+# takeSnapshot timing is unchanged from 0.8.39-dev.
 # Version metadata is self-reported, not proof of collector origin.
-_SHARED_RECEIPT_VERSIONS = frozenset({'0.8.25-dev', '0.8.30-dev', '0.8.39-dev'})
+_SHARED_RECEIPT_VERSIONS = frozenset({'0.8.25-dev', '0.8.30-dev', '0.8.39-dev', '0.8.40-dev'})
 _MAX_AGE_MS = 10_000
 _MAX_OFFSET_MS = 2_000
 _SIGNALS = {

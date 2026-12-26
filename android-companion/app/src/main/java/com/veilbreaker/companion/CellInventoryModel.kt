@@ -72,7 +72,9 @@ object CellInventoryModel {
             "earfcn" to "EARFCN", "nrarfcn" to "NR-ARFCN", "bandwidth_khz" to "Bandwidth kHz", "lac" to "LAC",
             "arfcn" to "ARFCN", "uarfcn" to "UARFCN", "bsic" to "BSIC", "psc" to "PSC", "cpid" to "CPID",
             "system_id" to "System ID", "network_id" to "Network ID", "base_station_id" to "Base station ID")
-        return fields.mapNotNull { (key,label) -> item(id,key)?.let { "$label: $it" } }.ifEmpty { listOf("Cell identity not exposed") }
+        val shown = fields.mapNotNull { (key,label) -> item(id,key)?.let { "$label: $it" } }.toMutableList()
+        PrivateNetworks.label(item(id,"mcc"), item(id,"mnc"))?.let { shown.add(minOf(2, shown.size), "Network: $it") }
+        return shown.ifEmpty { listOf("Cell identity not exposed") }
     }
     fun build(capture:JSONObject?, plan:JSONObject?): Inventory {
         val observations=capture?.optJSONArray("observations") ?: return Inventory(emptyList(),0,0)

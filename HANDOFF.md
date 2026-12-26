@@ -2,7 +2,7 @@
 
 **Updated 2026-12-26 (UTC)** after the 1.0 review's documentation and release wave. The first version (2026-12-20, Codex) is in Git history. This is the shared entry point for Claude Code and Codex. The owner, Jesse C. Floyd, defines the product; neither agent's audit changes it.
 
-**Current baseline:** Desktop/CLI **0.77.0rc1** on branch **`claude/sleepy-maxwell-cb546k`**, not yet merged; `main` is at `90a4e7a`. Android source is **0.8.39-dev / code 48**. The version becomes 1.0.0 when the planned cycle is complete; the branch is then merged to main (owner decision D-4) and a consistency review follows.
+**Current baseline:** Desktop/CLI **0.77.0rc1** on branch **`claude/sleepy-maxwell-cb546k`**, not yet merged; `main` is at `90a4e7a`. Android source is **0.8.40-dev / code 49** (updated for the Desktop work, D-3). The version becomes 1.0.0 when the planned cycle is complete; the branch is then merged to main (owner decision D-4) and a consistency review follows.
 
 ## Start here
 
@@ -67,14 +67,13 @@ The source gate runs every test module in its own process; the newest handoff-lo
 - **Not field-qualified.** No receiver, modem, Starlink terminal, GPS, radar or Bluetooth adapter has completed the [field acceptance protocol](docs/qualification/field-acceptance-protocol-1.0.md). A parsed fixture or CI job is not equipment qualification.
 - **Data coverage.** The staged cell reference covers MCC 311 only until the owner stages MCC 310 and 312–316 (D-5). Community cell estimates, FCC structures and terrain packs have different coverage, age and uncertainty, and never establish a serving transmitter.
 - **Distribution.** Windows builds are unsigned (personal use; Microsoft Artifact Signing once others install it). Setup has no licence page (D-1); the agreement waits for attorney review. Physical Linux desktop and Wayland use are not qualified.
-- **Mobile.** The app has not yet been updated for the Desktop work of December (D-3). There is no Gradle wrapper or production signing.
+- **Mobile.** 0.8.40-dev has the Desktop calculators, private-network rules and notices; the APK is a debug build. There is no Gradle wrapper or production signing.
 - **Minor findings.** The 1.0 review lists minor and unverified items that remain open; they are not release blockers.
 
 ## Roadmap from this snapshot
 
 | Priority | Next outcome | Acceptance evidence |
 | --- | --- | --- |
-| P0 | Veilbreaker Mobile update (D-3) | Android unit tests, a rebuilt APK, capture compatibility with Desktop |
 | P0 | Version 1.0.0, tag, draft release, install on the owner's PC with history and offline data preserved | CI on the tag, verified hashes, `selftest`, data checksums before and after |
 | P0 | Merge to main, then the consistency review | Clean merge, CI on main, review findings recorded |
 | P0 | Field acceptance with the owner's equipment | Completed results sheets in `docs/qualification/results/` |
@@ -84,7 +83,7 @@ The source gate runs every test module in its own process; the newest handoff-lo
 
 | Owner / lane | State | Coordination |
 | --- | --- | --- |
-| Claude | 1.0 cycle on `claude/sleepy-maxwell-cb546k`; next is the Mobile update | Records each step in the coordination log |
+| Claude | 1.0 cycle on `claude/sleepy-maxwell-cb546k`; Mobile 0.8.40-dev done; next is version 1.0.0 and the tagged release | Records each step in the coordination log |
 | Codex | No active assignment recorded since 2026-12-21 | Declare base revision and owned files in the log before editing |
 | Owner | Field equipment, OpenCellID staging, router models, licensing decisions | Decisions are recorded in PERMISSIONS and the log |
 
