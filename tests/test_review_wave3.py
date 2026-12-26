@@ -317,7 +317,8 @@ class MapCatalogInDataFolder(unittest.TestCase):
         with patch('veilbreaker.map_catalog.legacy_catalog_path', return_value=self.legacy):
             window = MapWindow(None, build_map_data([]), lambda _: None, enable_web=False, restore_pack=False, config=config)
         try:
-            self.assertEqual(window.catalog.path, self.root / 'map-catalog.json')
+            # config.root is resolved (on Windows that expands 8.3 names such as RUNNER~1).
+            self.assertEqual(window.catalog.path, config.root / 'map-catalog.json')
         finally:
             window.close()
         source = (ROOT / 'src' / 'veilbreaker' / 'regional_packs_ui.py').read_text(encoding='utf-8')
