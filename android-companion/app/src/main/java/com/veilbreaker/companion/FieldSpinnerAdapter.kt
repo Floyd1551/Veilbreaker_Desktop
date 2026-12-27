@@ -1,6 +1,7 @@
 package com.veilbreaker.companion
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.view.Gravity
 import android.view.View
@@ -16,7 +17,10 @@ internal class FieldSpinnerAdapter(context: Context, values: List<String>) :
         fun dp(n: Int) = (n * density).toInt()
         text = getItem(position).orEmpty()
         textSize = 14f
-        setTextColor(Color.parseColor("#e8f5fa"))
+        val states = arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf())
+        setTextColor(ColorStateList(states, intArrayOf(Color.parseColor("#91a5af"), Color.parseColor("#e8f5fa"))))
+        // The selected value follows the spinner's enabled state, so a disabled dropdown reads as disabled.
+        isDuplicateParentStateEnabled = selected
         // The selected value sits inside the spinner's own box and arrow (styleFieldSpinner); popup rows paint their own.
         if (selected) background = null else setBackgroundColor(Color.parseColor("#172a3b"))
         setPadding(dp(12), dp(10), if (selected) dp(40) else dp(12), dp(10))

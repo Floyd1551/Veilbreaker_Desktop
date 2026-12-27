@@ -46,6 +46,7 @@ class MainActivity : Activity() {
     private lateinit var cellularReviewReason: TextView
     private lateinit var browseCellsButton: Button
     private lateinit var stopUsbButton: Button
+    private lateinit var connectButton: Button
     private lateinit var cellularCaptureReadiness: TextView
     private lateinit var cellularCaptureStatus: TextView
     private lateinit var exportButton: Button
@@ -307,7 +308,7 @@ class MainActivity : Activity() {
         networkSection.addView(NetworkInventoryWorkspace(this),LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(12) })
         val desktopSection=section()
         val connect=card(desktopSection,"Desktop connection")
-        button(connect,"Connect to Veilbreaker",true) { armUsb() }
+        connectButton=button(connect,"Connect to Veilbreaker",true) { armUsb() }
         usbStatus=text(connect,"Disconnected · USB cable and debugging approval required. No code needs to be typed.")
         stopUsbButton=button(connect,"Stop and disconnect") { stopUsb();cancelPending() }.apply { isEnabled=false }
         val hardwareSection=section()
@@ -466,10 +467,11 @@ class MainActivity : Activity() {
         updateCaptureReadiness()
         syncExternalActions()
     }
+    private fun readinessInputs()=ReadinessInputs(desktopActive=connection!=null, capturing=pending, cellular=cellularChoice.isChecked,
+        location=locationChoice.isChecked, permitted=allowed(), simChosen=choices.getOrNull(subscriptions.selectedItemPosition-1)!=null)
     private fun updateCaptureReadiness() {
         if (!::inputReadiness.isInitialized || !::subscriptions.isInitialized) return
-        val readiness=ReadinessInputs(desktopActive=connection!=null, capturing=pending, cellular=cellularChoice.isChecked,
-            location=locationChoice.isChecked, permitted=allowed(), simChosen=choices.getOrNull(subscriptions.selectedItemPosition-1)!=null)
+        val readiness=readinessInputs()
         inputReadiness.text=CaptureReadiness.message(readiness,ReadinessPlace.OVERVIEW)
         captureButton.isEnabled=CaptureReadiness.canCapture(readiness)
         if (::cellularCaptureButton.isInitialized) {
@@ -625,11 +627,12 @@ class MainActivity : Activity() {
     private fun lockInputs(locked:Boolean) { cellularChoice.isEnabled=!locked;locationChoice.isEnabled=!locked;subscriptions.isEnabled=!locked && cellularChoice.isChecked;updateCaptureReadiness();syncExternalActions() }
     private fun cancelPending() { generation++;pending=false;location.stop();lockInputs(connection!=null);showCapture();finishSnapshotRequest(Result.failure(IllegalStateException("Capture cancelled; previous evidence is retained."))) }
     private fun armUsb() {
-        if(pending || connection!=null || !allowed() || (!cellularChoice.isChecked && !locationChoice.isChecked) || (cellularChoice.isChecked && subscriptions.selectedItemPosition<1)) { usbStatus.text="Choose inputs, grant permissions, and select a SIM if using cellular.";return }
+        val readiness=readinessInputs()
+        if(!CaptureReadiness.canCapture(readiness)) { if(connection==null) usbStatus.text=CaptureReadiness.message(readiness,ReadinessPlace.OVERVIEW);return }
         val conn=UsbConnection({SystemClock.elapsedRealtime()},cellularChoice.isChecked,locationChoice.isChecked,{session->takeSnapshot(session)},{save(it);showCapture()},
             { generation++;pending=false;location.start(locationChoice.isChecked) },{ generation++;pending=false;location.stop() })
         connection=conn
-        stopUsbButton.isEnabled=true
+        stopUsbButton.isEnabled=true;connectButton.isEnabled=false
         val pairing=UsbPairing({SystemClock.elapsedRealtime()},conn.token)
         try {
             endpoint=LoopbackEndpoint { name,token,body->
@@ -660,7 +663,9 @@ class MainActivity : Activity() {
             fun tick() { if(connection!==conn) return;conn.expire();handler.postDelayed({tick()},1000) };tick()
         } catch(_:Exception) { stopUsb();usbStatus.text="USB endpoint unavailable. Stop another companion and retry." }
     }
-    private fun stopUsb() { endpoint?.close();endpoint=null;connection?.revoke();connection=null;if(::stopUsbButton.isInitialized) stopUsbButton.isEnabled=false;location.stop();usbStatus.text="Disconnected · reconnect for another survey.";window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    private fun stopUsb() { endpoint?.close();endpoint=null;connection?.revoke();connection=null;if(::stopUsbButton.isInitialized) { stopUsbButton.isEnabled=false;connectButton.isEnabled=true };location.stop();usbStatus.text="Disconnected · reconnect for another survey.";window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    // Permissions may be granted in Settings or another screen; re-read them when the user comes back.
+    override fun onStart() { super.onStart();if(::subscriptions.isInitialized) refresh() }
     override fun onStop() { liveCellWorkspace.stop();networkTestWorkspace.cancel();stopUsb();cancelPending();super.onStop() }
     @Deprecated("Platform result keeps companion dependency-light")
     override fun onActivityResult(request:Int,result:Int,data:Intent?) {

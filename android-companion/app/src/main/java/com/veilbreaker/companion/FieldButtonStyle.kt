@@ -58,8 +58,9 @@ internal fun EditText.styleFieldInput() {
 internal fun Spinner.styleFieldSpinner(description: String) {
     contentDescription = description
     minimumHeight = dp(48)
+    val states = arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf())
     val box = GradientDrawable().apply {
-        setColor(Color.parseColor("#172a3b"))
+        setColor(ColorStateList(states, intArrayOf(Color.parseColor("#1b2933"), Color.parseColor("#172a3b"))))
         setStroke(dp(1), Color.parseColor("#2a4051"))
         cornerRadius = dp(9).toFloat()
     }
@@ -71,9 +72,16 @@ internal fun Spinner.styleFieldSpinner(description: String) {
     }
 }
 
-/** Downward triangle used inside field dropdowns. */
+/** Downward triangle used inside field dropdowns; dimmed when the dropdown is disabled. */
 internal class DropdownArrowDrawable(color: Int, private val sizePx: Int) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = Paint.Style.FILL }
+    override fun isStateful() = true
+    override fun onStateChange(state: IntArray): Boolean {
+        val alpha = if (android.R.attr.state_enabled in state) 255 else 110
+        if (alpha == paint.alpha) return false
+        paint.alpha = alpha; invalidateSelf(); return true
+    }
+    override fun getAlpha() = paint.alpha
     override fun draw(canvas: Canvas) {
         val b = bounds
         canvas.drawPath(Path().apply {

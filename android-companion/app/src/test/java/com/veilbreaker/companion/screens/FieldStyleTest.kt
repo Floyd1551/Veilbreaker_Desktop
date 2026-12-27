@@ -9,6 +9,7 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.Spinner
+import android.widget.LinearLayout
 import android.widget.TextView
 import com.veilbreaker.companion.DropdownArrowDrawable
 import com.veilbreaker.companion.FieldSpinnerAdapter
@@ -28,6 +29,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
@@ -92,5 +94,22 @@ class FieldStyleTest {
         showAvailability(button, reason, true, "No saved capture yet.")
         assertTrue(button.isEnabled)
         assertEquals(View.GONE, reason.visibility)
+    }
+
+    @Test fun disabledSpinnerLooksDisabled() {
+        val spinner = Spinner(activity).apply { styleFieldSpinner("Choose SIM for capture"); adapter = FieldSpinnerAdapter(activity, listOf("Choose a SIM")) }
+        activity.setContentView(LinearLayout(activity).apply { addView(spinner) })
+        ShadowLooper.idleMainLooper()
+        val box = (spinner.background as LayerDrawable).getDrawable(0) as GradientDrawable
+        val arrow = (spinner.background as LayerDrawable).getDrawable(1)
+        fun boxColour() = box.color!!.getColorForState(spinner.drawableState, 0)
+        assertEquals(0xFF172A3B.toInt(), boxColour())
+        assertEquals(0xFFE8F5FA.toInt(), (spinner.selectedView as TextView).currentTextColor)
+        assertEquals(255, arrow.alpha)
+        spinner.isEnabled = false
+        ShadowLooper.idleMainLooper()
+        assertEquals(0xFF1B2933.toInt(), boxColour())
+        assertEquals(0xFF91A5AF.toInt(), (spinner.selectedView as TextView).currentTextColor)
+        assertTrue(arrow.alpha < 255)
     }
 }

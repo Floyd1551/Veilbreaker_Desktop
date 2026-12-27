@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.Spinner
 import android.widget.TextView
@@ -97,7 +98,7 @@ class ScreenStateTest {
         button(activity, "Connect to Veilbreaker").performClick()
         ScreenCapture.settle(activity)
         assertFalse(button(activity, "Stop and disconnect").isEnabled)
-        assertTrue(visibleTexts(activity).any { it.startsWith("Choose inputs, grant permissions") })
+        assertTrue(visibleTexts(activity).toString(), "Grant the required phone permissions in Input settings." in visibleTexts(activity))
     }
 
     @Test fun grantingPermissionsUpdatesReadiness() {
@@ -238,5 +239,42 @@ class ScreenStateTest {
         assertTrue(walkLimits in visibleTexts(activity))
         val saved = Bundle().also { controller.saveInstanceState(it) }
         assertTrue(saved.getBoolean("walk_limits_open"))
+    }
+
+    @Test fun permissionsGrantedElsewhereUpdateReadinessOnReturn() {
+        val state = Bundle().apply { putInt("workspace_page", WorkspacePage.LIVE.ordinal) }
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup(state)
+        val activity = controller.get()
+        ScreenCapture.settle(activity)
+        assertTrue("Grant the required phone permissions in Input settings." in visibleTexts(activity))
+        controller.pause().stop()
+        shadowOf(activity.application).grantPermissions(Manifest.permission.READ_PHONE_STATE, Manifest.permission.ACCESS_FINE_LOCATION)
+        controller.start().resume()
+        ScreenCapture.settle(activity)
+        assertTrue(visibleTexts(activity).toString(), "Choose a SIM in Input settings before capturing cellular data." in visibleTexts(activity))
+    }
+
+    @Test fun connectIsDisabledWhileASessionIsOpen() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java)
+            .setup(Bundle().apply { putInt("workspace_page", WorkspacePage.DIAGNOSE.ordinal); putInt("diagnose_section", 3) })
+        val activity = controller.get()
+        shadowOf(activity.application).grantPermissions(Manifest.permission.READ_PHONE_STATE, Manifest.permission.ACCESS_FINE_LOCATION)
+        val boxes = allViews(root(activity)).filterIsInstance<CheckBox>()
+        boxes.single { it.text == "Cellular measurements" }.isChecked = false
+        boxes.single { it.text == "Record phone location (GPS)" }.isChecked = true
+        ScreenCapture.settle(activity)
+        try {
+            button(activity, "Connect to Veilbreaker").performClick()
+            ScreenCapture.settle(activity)
+            assertTrue(visibleTexts(activity).toString(), visibleTexts(activity).any { it.startsWith("Ready for Desktop") })
+            assertTrue(button(activity, "Stop and disconnect").isEnabled)
+            assertFalse(button(activity, "Connect to Veilbreaker").isEnabled)
+            button(activity, "Stop and disconnect").performClick()
+            ScreenCapture.settle(activity)
+            assertTrue(button(activity, "Connect to Veilbreaker").isEnabled)
+            assertFalse(button(activity, "Stop and disconnect").isEnabled)
+        } finally {
+            controller.pause().stop().destroy()
+        }
     }
 }
