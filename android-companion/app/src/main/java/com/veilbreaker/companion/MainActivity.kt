@@ -43,6 +43,9 @@ class MainActivity : Activity() {
     private lateinit var captureButton: Button
     private lateinit var cellularCaptureButton: Button
     private lateinit var cellularReviewButton: Button
+    private lateinit var cellularReviewReason: TextView
+    private lateinit var browseCellsButton: Button
+    private lateinit var stopUsbButton: Button
     private lateinit var cellularCaptureReadiness: TextView
     private lateinit var cellularCaptureStatus: TextView
     private lateinit var exportButton: Button
@@ -278,6 +281,7 @@ class MainActivity : Activity() {
         cellularCaptureButton=button(inputs,"Capture cellular evidence",true) { takeSnapshot(null) }
         cellularCaptureStatus=text(inputs,"")
         cellularReviewButton=button(inputs,"Review latest saved capture") { showPage(WorkspacePage.REPORTS) }
+        cellularReviewReason=text(inputs,"",12f)
         status.addTextChangedListener(object:TextWatcher {
             override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int) {}
             override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int) {
@@ -305,7 +309,7 @@ class MainActivity : Activity() {
         val connect=card(desktopSection,"Desktop connection")
         button(connect,"Connect to Veilbreaker",true) { armUsb() }
         usbStatus=text(connect,"Disconnected · USB cable and debugging approval required. No code needs to be typed.")
-        button(connect,"Stop and disconnect") { stopUsb();cancelPending() }
+        stopUsbButton=button(connect,"Stop and disconnect") { stopUsb();cancelPending() }.apply { isEnabled=false }
         val hardwareSection=section()
         hardwareSection.addView(UsbHardwareWorkspace(this))
 
@@ -331,11 +335,10 @@ class MainActivity : Activity() {
         previewMode=state?.getString("report_preview_mode")?.takeIf { it in setOf("summary","details","raw") } ?: "summary"
         val local=card(reports,"Captured evidence")
         reportSummary=text(local,"No saved capture.")
-        lateinit var browseCells: Button
-        browseCells=button(local,"Browse captured cells") {
+        browseCellsButton=button(local,"Browse captured cells") {
             val opening=cellInventory.visibility!=View.VISIBLE
             cellInventory.visibility=if(opening) View.VISIBLE else View.GONE
-            browseCells.text=if(opening) "Hide captured cells" else "Browse captured cells"
+            browseCellsButton.text=if(opening) "Hide captured cells" else "Browse captured cells"
         }
         cellInventory=CellInventoryWorkspace(this).apply { visibility=View.GONE };local.addView(cellInventory)
         pdfButton=button(local,"Export PDF…",true) { capture?.let(::exportCapturePdf) }
@@ -465,20 +468,13 @@ class MainActivity : Activity() {
     }
     private fun updateCaptureReadiness() {
         if (!::inputReadiness.isInitialized || !::subscriptions.isInitialized) return
-        val noInput=!cellularChoice.isChecked && !locationChoice.isChecked
-        val missingSim=cellularChoice.isChecked && choices.getOrNull(subscriptions.selectedItemPosition-1)==null
-        inputReadiness.text=when {
-            connection!=null -> "Desktop session active."
-            pending -> "Capture in progress."
-            noInput -> "Choose cellular or GPS in Input settings."
-            !allowed() -> "Grant the required phone permissions in Input settings."
-            missingSim -> "Choose a SIM in Input settings before capturing cellular data."
-            else -> "Inputs ready for capture."
-        }
-        captureButton.isEnabled=connection==null && !pending && !noInput && allowed() && !missingSim
+        val readiness=ReadinessInputs(desktopActive=connection!=null, capturing=pending, cellular=cellularChoice.isChecked,
+            location=locationChoice.isChecked, permitted=allowed(), simChosen=choices.getOrNull(subscriptions.selectedItemPosition-1)!=null)
+        inputReadiness.text=CaptureReadiness.message(readiness,ReadinessPlace.OVERVIEW)
+        captureButton.isEnabled=CaptureReadiness.canCapture(readiness)
         if (::cellularCaptureButton.isInitialized) {
             cellularCaptureButton.isEnabled=captureButton.isEnabled && cellularChoice.isChecked
-            cellularCaptureReadiness.text=if (!cellularChoice.isChecked) "Enable cellular measurements to capture cellular evidence." else inputReadiness.text
+            cellularCaptureReadiness.text=if (!cellularChoice.isChecked) "Enable cellular measurements to capture cellular evidence." else CaptureReadiness.message(readiness,ReadinessPlace.INPUT_SETTINGS)
             if (::liveCellWorkspace.isInitialized) liveCellWorkspace.setSnapshotReady(cellularCaptureButton.isEnabled, cellularCaptureReadiness.text)
         }
     }
@@ -588,7 +584,11 @@ class MainActivity : Activity() {
     }
     private fun showCapture() {
         val value=capture
-        if (::cellularReviewButton.isInitialized) cellularReviewButton.isEnabled=value!=null
+        if (::cellularReviewButton.isInitialized) showAvailability(cellularReviewButton,cellularReviewReason,value!=null,NO_CAPTURE_TO_REVIEW)
+        if (::browseCellsButton.isInitialized) {
+            browseCellsButton.isEnabled=value!=null
+            if (value==null && cellInventory.visibility==View.VISIBLE) { cellInventory.visibility=View.GONE;browseCellsButton.text="Browse captured cells" }
+        }
         if (::liveCellWorkspace.isInitialized) liveCellWorkspace.setCaptureAvailable(value!=null)
         cellularVisuals.showCapture(value,if(value==null) null else channelPlan)
         cellInventory.showCapture(value,if(value==null) null else channelPlan)
@@ -629,6 +629,7 @@ class MainActivity : Activity() {
         val conn=UsbConnection({SystemClock.elapsedRealtime()},cellularChoice.isChecked,locationChoice.isChecked,{session->takeSnapshot(session)},{save(it);showCapture()},
             { generation++;pending=false;location.start(locationChoice.isChecked) },{ generation++;pending=false;location.stop() })
         connection=conn
+        stopUsbButton.isEnabled=true
         val pairing=UsbPairing({SystemClock.elapsedRealtime()},conn.token)
         try {
             endpoint=LoopbackEndpoint { name,token,body->
@@ -659,7 +660,7 @@ class MainActivity : Activity() {
             fun tick() { if(connection!==conn) return;conn.expire();handler.postDelayed({tick()},1000) };tick()
         } catch(_:Exception) { stopUsb();usbStatus.text="USB endpoint unavailable. Stop another companion and retry." }
     }
-    private fun stopUsb() { endpoint?.close();endpoint=null;connection?.revoke();connection=null;location.stop();usbStatus.text="Disconnected · reconnect for another survey.";window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    private fun stopUsb() { endpoint?.close();endpoint=null;connection?.revoke();connection=null;if(::stopUsbButton.isInitialized) stopUsbButton.isEnabled=false;location.stop();usbStatus.text="Disconnected · reconnect for another survey.";window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     override fun onStop() { liveCellWorkspace.stop();networkTestWorkspace.cancel();stopUsb();cancelPending();super.onStop() }
     @Deprecated("Platform result keeps companion dependency-light")
     override fun onActivityResult(request:Int,result:Int,data:Intent?) {

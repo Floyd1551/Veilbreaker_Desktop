@@ -37,6 +37,7 @@ class LiveCellWorkspace(
     private val button = Button(context)
     private val captureButton = Button(context)
     private val reviewButton = Button(context)
+    private val reviewReason = TextView(context)
     private val captureStatus = TextView(context)
     private val captureReadiness = TextView(context)
     private val trend = LiveCellTrend()
@@ -141,6 +142,9 @@ class LiveCellWorkspace(
         saved.addView(captureStatus)
         reviewButton.apply { text = "Review latest saved capture"; styleFieldButton(); isEnabled = false; setOnClickListener { reviewCapture() } }
         saved.addView(reviewButton)
+        reviewReason.apply { textSize = 12f; setTextColor(Color.parseColor("#b8cbd9")) }
+        saved.addView(reviewReason)
+        showAvailability(reviewButton, reviewReason, false, NO_CAPTURE_TO_REVIEW)
         addView(CellularReferencePanel(context))
     }
 
@@ -149,7 +153,7 @@ class LiveCellWorkspace(
         captureReadiness.text = if (ready) "" else reason
         captureReadiness.visibility = if (ready || reason.isBlank()) View.GONE else View.VISIBLE
     }
-    fun setCaptureAvailable(available: Boolean) { reviewButton.isEnabled = available }
+    fun setCaptureAvailable(available: Boolean) = showAvailability(reviewButton, reviewReason, available, NO_CAPTURE_TO_REVIEW)
     fun showCaptureStatus(message: CharSequence?) {
         captureStatus.text = message
         captureStatus.visibility = if (message.isNullOrBlank()) View.GONE else View.VISIBLE
