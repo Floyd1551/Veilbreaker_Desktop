@@ -46,7 +46,7 @@ Veilbreaker Mobile **0.8.40-dev** (version code 49, application ID `com.veilbrea
 ## Known limits
 
 - **Nothing is field-qualified yet.** No receiver, modem, Starlink terminal, GPS, radar or Bluetooth adapter has completed the [field acceptance protocol](qualification/field-acceptance-protocol-1.0.md). Passing tests and CI runs are not hardware validation. The physical evidence so far is a HackRF receive sweep at 2400–2500 MHz, Windows host collection and an Android USB diagnostic.
-- **Cell references cover MCC 311 only.** The bundled OpenCellID snapshot has no exports for MCC 310 or 312–316, so most AT&T and T-Mobile cells show "not found". The owner will stage those exports (D-5); the build bundles every staged country export, with its date and licence. Community-estimated positions and FCC structures never identify the serving tower.
+- **Cell references cover MCC 310–314.** The owner's build bundles the OpenCellID exports for MCC 310, 312, 313 and 314 (downloaded 2026-12-27) and MCC 311 (October 2026), with each date and the licence. MCC 315 holds only three CBRS private-network cells, which are never looked up, and MCC 316 has no export. Installers built by CI carry no offline data. Community-estimated positions and FCC structures never identify the serving tower.
 - Spectrum levels are relative dB, not calibrated dBm. A short sweep does not identify a protocol or prove interference.
 - Windows Wi-Fi parsing reads English `netsh` field names. Non-English Windows has not been tested.
 - Starlink in frozen builds needs a separately installed `grpcurl`. Device drivers and receiver host tools are not bundled.

@@ -110,7 +110,7 @@ GitHub Actions builds and checks Windows and Ubuntu 24.04 on every push. Pushing
 Passing tests and CI runs are not hardware validation. No receiver, modem, Starlink terminal, GPS receiver, radar module or Bluetooth adapter has yet completed the [field acceptance protocol](docs/qualification/field-acceptance-protocol-1.0.md); the [qualification folder](docs/qualification/README.md) keeps the results sheets and the readiness tracker. Physical evidence so far: a HackRF receive sweep at 2400–2500 MHz, Windows host collection, and an Android USB diagnostic.
 
 - Spectrum levels are relative dB, not calibrated dBm. A short energy sweep does not identify a protocol or prove interference.
-- Community-estimated cell positions and FCC structures do not identify the serving tower. The bundled cell reference covers MCC 311 only until more OpenCellID exports are staged.
+- Community-estimated cell positions and FCC structures do not identify the serving tower. A build made on the owner's PC bundles every staged OpenCellID export: MCC 310, 312, 313 and 314 (downloaded 2026-12-27) with the October MCC 311. Builds made by CI carry no offline data.
 - Windows `netsh` Wi-Fi parsing reads English field names; on other display languages the Wi-Fi state stays unknown, with a note. Ping reachability and timing do not depend on the language, but the sent count and loss come from the English summary. Non-English Windows has not been tested.
 - Frozen builds use a separately installed `grpcurl` for Starlink. External utilities and device drivers are not bundled.
 - Physical Linux desktops and Wayland have not been qualified.

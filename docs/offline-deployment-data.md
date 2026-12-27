@@ -1,7 +1,7 @@
 # Offline data in a release
 
 The prepared Windows build can include the supplied CONUS overview basemap,
-OpenCellID MCC 311 country export, and FCC ASR structure snapshot. In a new installation, the included basemap is
+OpenCellID country exports (MCC 310 to 314 as of 2026-12-27), and FCC ASR structure snapshot. In a new installation, the included basemap is
 selected when no saved map choice exists. Existing map choices and explicit
 clearing are respected. Open **Cell references / assess path** from a survey or
 diagnostic map to install the included reference into the user's local data and
@@ -124,9 +124,11 @@ Several country exports are merged into one included cell reference. They must
 carry the same licence. The build manifest's `cell_source` and `cell_date` list
 every MCC, and `cell_inputs` records each export's file name, MCC and SHA-256.
 A single export is imported as staged. U.S. carriers use several MCCs (310
-through 316); the 2026-10 release carries only MCC 311, so serving cells reported
-under other MCCs show "not found" until their exports are staged. OpenCellID
-downloads need the operator's own account token. Do not place the token in the
+through 316). As of 2026-12-27 the owner's PC stages MCC 310, 312, 313 and 314
+(downloaded that day) and MCC 311 (October 2026). MCC 315 holds only three CBRS
+private-network cells, which Desktop never looks up, and MCC 316 has no export.
+OpenCellID allows two downloads of each file a day. Downloads need the operator's
+own account token. Do not place the token in the
 repository, build logs or sidecars.
 
 Set `VEILBREAKER_OFFLINE_DATA_REQUIRED=1` before running `build-installer.ps1`
