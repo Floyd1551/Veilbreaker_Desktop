@@ -220,6 +220,15 @@ class LicensingRecord(unittest.TestCase):
         self.assertIn('desktop,terrain,bluetooth', notices.__doc__)
 
 
+def can_create_symlinks():
+    with tempfile.TemporaryDirectory() as folder:
+        try:
+            (Path(folder) / 'link').symlink_to(Path(folder) / 'target')
+        except OSError:
+            return False
+    return True
+
+
 class WindowsAndDebianMetadata(unittest.TestCase):
     """R-7: the EXEs carry a version resource and the .deb has a copyright file."""
 
@@ -245,6 +254,10 @@ class WindowsAndDebianMetadata(unittest.TestCase):
         self.assertIn('VersionInfo', text('tools/test-installer.ps1'))
 
     def test_debian_package_has_a_copyright_file(self):
+        if not can_create_symlinks():
+            # The .deb is staged on Linux; Windows needs Developer Mode or administrator
+            # rights to create the /usr/bin links. Both CI runners can, so it still runs there.
+            self.skipTest('This account cannot create symbolic links, which the .deb staging needs.')
         linux = load_tool('build_linux')
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / 'repo'
