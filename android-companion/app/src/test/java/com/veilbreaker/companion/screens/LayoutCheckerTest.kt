@@ -5,6 +5,7 @@ import android.text.TextUtils
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -77,6 +78,18 @@ class LayoutCheckerTest {
         RuntimeEnvironment.setFontScale(2.0f)
         val text = TextView(activity).apply { this.text = "Serving cell"; textSize = 14f }
         assertEquals(listOf("clipped-text"), place(text, 300, 24).map { it.kind })
+    }
+
+    @Test fun clippedHintIsReported() {
+        RuntimeEnvironment.setFontScale(2.0f)
+        val field = EditText(activity).apply { setSingleLine(true); hint = "Image source / attribution"; contentDescription = "Image source" }
+        assertEquals(listOf("clipped-text"), place(field, 120, 96).map { it.kind })
+    }
+
+    @Test fun hintIsIgnoredWhenTextIsPresent() {
+        RuntimeEnvironment.setFontScale(2.0f)
+        val field = EditText(activity).apply { setSingleLine(true); hint = "Image source / attribution"; setText("Own") }
+        assertTrue(place(field, 120, 96).isEmpty())
     }
 
     @Test fun hiddenViewsAreIgnored() {

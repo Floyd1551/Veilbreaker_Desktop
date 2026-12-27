@@ -16,6 +16,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
@@ -34,10 +35,14 @@ class ScreenRenderTest {
 
     private fun sectionsFor(page: WorkspacePage) = if (page == WorkspacePage.DIAGNOSE) (0..4).toList() else listOf(0)
 
-    private fun render(activity: Activity, name: String, findings: MutableList<LayoutFinding>) {
-        ShadowLooper.idleMainLooper()
+    private fun render(controller: ActivityController<out Activity>, name: String, findings: MutableList<LayoutFinding>) {
+        val activity = controller.get()
+        ScreenCapture.settle(activity)
         assertFalse(name, ScreenCapture.isBlank(ScreenCapture.save(activity, name)))
         findings += LayoutChecker.check(name, activity.window.decorView)
+        controller.pause().stop().destroy()
+        ShadowLooper.idleMainLooper()
+        assertTrue("$name was not shut down", activity.isDestroyed)
     }
 
     @Test fun everyMainPageRenders() {
@@ -46,8 +51,8 @@ class ScreenRenderTest {
         for (scale in scales) for (page in WorkspacePage.entries) for (section in sectionsFor(page)) {
             RuntimeEnvironment.setFontScale(scale)
             val state = Bundle().apply { putInt("workspace_page", page.ordinal); putInt("diagnose_section", section) }
-            val activity = Robolectric.buildActivity(MainActivity::class.java).setup(state).get()
-            render(activity, "main-${page.name.lowercase()}-s$section-fs${(scale * 100).toInt()}", findings)
+            val controller = Robolectric.buildActivity(MainActivity::class.java).setup(state)
+            render(controller, "main-${page.name.lowercase()}-s$section-fs${(scale * 100).toInt()}", findings)
             count++
         }
         assertEquals(27, count)
@@ -63,10 +68,23 @@ class ScreenRenderTest {
         )
         for (scale in scales) for ((name, type) in screens) {
             RuntimeEnvironment.setFontScale(scale)
-            val activity = Robolectric.buildActivity(type).setup().get()
-            render(activity, "$name-fs${(scale * 100).toInt()}", findings)
+            render(Robolectric.buildActivity(type).setup(), "$name-fs${(scale * 100).toInt()}", findings)
         }
         ScreenCapture.writeFindings("secondary", findings)
+    }
+
+    /** Android 13 and earlier scale text linearly; Android 14+ compresses large sizes, so 200% is rendered on both. */
+    @Test @Config(sdk = [33]) fun largeTextRendersOnAndroid13() {
+        val findings = mutableListOf<LayoutFinding>()
+        RuntimeEnvironment.setFontScale(2.0f)
+        for (page in WorkspacePage.entries) for (section in sectionsFor(page)) {
+            val state = Bundle().apply { putInt("workspace_page", page.ordinal); putInt("diagnose_section", section) }
+            render(Robolectric.buildActivity(MainActivity::class.java).setup(state), "main-${page.name.lowercase()}-s$section-fs200-api33", findings)
+        }
+        for ((name, type) in listOf("wifi" to WifiSnapshotActivity::class.java, "gps" to GpsMapActivity::class.java, "walk" to WalkTestActivity::class.java)) {
+            render(Robolectric.buildActivity(type).setup(), "$name-fs200-api33", findings)
+        }
+        ScreenCapture.writeFindings("api33", findings)
     }
 
     @Test fun findingsReportHasHeader() {

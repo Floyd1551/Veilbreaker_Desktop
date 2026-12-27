@@ -42,12 +42,27 @@ object LayoutChecker {
     }
 
     private fun clipped(view: TextView): String? {
+        if (view.text.isNullOrEmpty() && !view.hint.isNullOrEmpty()) return clippedHint(view)
         val layout = view.layout ?: return null
         for (line in 0 until layout.lineCount) {
             if (layout.getEllipsisCount(line) > 0) return "ellipsized on line ${line + 1}"
         }
         val available = view.height - view.paddingTop - view.paddingBottom
         return if (layout.height > available + 1) "text ${layout.height}px in ${available}px" else null
+    }
+
+    /** Hint text is drawn from a separate layout, so it is measured here against the field's text area. */
+    private fun clippedHint(view: TextView): String? {
+        val hint = view.hint.toString()
+        val width = view.width - view.totalPaddingLeft - view.totalPaddingRight
+        val height = view.height - view.totalPaddingTop - view.totalPaddingBottom
+        if (width <= 0) return null
+        if (view.maxLines == 1) {
+            val needed = view.paint.measureText(hint)
+            return if (needed > width + 1) "hint ${needed.toInt()}px in ${width}px" else null
+        }
+        val layout = android.text.StaticLayout.Builder.obtain(hint, 0, hint.length, view.paint, width).build()
+        return if (layout.height > height + 1) "hint ${layout.height}px in ${height}px" else null
     }
 
     private fun idName(view: View, path: String): String =

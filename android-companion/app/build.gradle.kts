@@ -1,8 +1,16 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
-// Robolectric's Android runtime is resolved by Gradle so tests run offline instead of downloading it.
-val robolectricRuntime: Configuration by configurations.creating { isTransitive = false }
+// Robolectric's Android runtimes are resolved by Gradle so tests run offline instead of downloading them.
+// One per SDK the tests use; each version must match the Robolectric version in dependencies below.
+// Resolved separately because Gradle would otherwise keep only the newest version of the module.
+val robolectricRuntimes = listOf(
+    "org.robolectric:android-all-instrumented:15-robolectric-14663667-2-i7",
+    "org.robolectric:android-all-instrumented:13-robolectric-9030017-i7",
+)
 val robolectricJars = layout.buildDirectory.dir("robolectric-jars")
-val copyRobolectricJars by tasks.registering(Sync::class) { from(robolectricRuntime); into(robolectricJars) }
+val copyRobolectricJars by tasks.registering(Sync::class) {
+    robolectricRuntimes.forEach { from(configurations.detachedConfiguration(dependencies.create(it)).apply { isTransitive = false }) }
+    into(robolectricJars)
+}
 android {
     namespace = "com.veilbreaker.companion"
     compileSdk = 35
@@ -33,5 +41,4 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     testImplementation("org.robolectric:robolectric:4.18")
-    robolectricRuntime("org.robolectric:android-all-instrumented:15-robolectric-14663667-2-i7")
 }
