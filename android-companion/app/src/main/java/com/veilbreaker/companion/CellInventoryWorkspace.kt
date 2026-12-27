@@ -33,7 +33,7 @@ class CellInventoryWorkspace(context:Context): LinearLayout(context) {
     }
     init {
         orientation=VERTICAL
-        addView(text("CELL INVENTORY",16f,true).apply { setTextColor(Color.parseColor("#63d6ee")) })
+        addView(text("Cell inventory").apply { styleSectionHeading() })
         addView(text("Latest saved observation per SIM · recorded cell reports, not an exhaustive scan. Search radio, band, PCI or identity.",12f))
         search.apply {
             hint="Search cells…";contentDescription="Search captured cellular inventory";setSingleLine(true)

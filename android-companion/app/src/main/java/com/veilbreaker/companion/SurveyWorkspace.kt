@@ -4,7 +4,6 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -176,13 +175,7 @@ class SurveyWorkspace(
     }
 
     private fun button(parent: LinearLayout, title: String, enabled: Boolean = true, primary: Boolean = false, action: () -> Unit): Button = Button(context).apply {
-        text = title; isAllCaps = false; minHeight = dp(48); isEnabled = enabled && !busy && !capturing
-        textSize = 14f
-        setTypeface(null, Typeface.BOLD)
-        background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(Color.WHITE) }
-        val states = arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf())
-        backgroundTintList = ColorStateList(states, intArrayOf(Color.parseColor("#1a2c3a"), Color.parseColor(if (primary) "#78d8db" else "#1c374b")))
-        setTextColor(ColorStateList(states, intArrayOf(Color.parseColor("#93a8b6"), Color.parseColor(if (primary) "#08202b" else "#e5f5fa"))))
+        text = title; styleFieldButton(primary); isEnabled = enabled && !busy && !capturing
         setOnClickListener { action() }
         parent.addView(this, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(7) })
     }

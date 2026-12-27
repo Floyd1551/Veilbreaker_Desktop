@@ -116,7 +116,7 @@ class CellularVisuals(context: Context) : LinearLayout(context) {
     }
     fun showCapture(capture: JSONObject?, plan: JSONObject?) {
         removeAllViews()
-        label("CELLULAR OVERVIEW",15f,true)
+        label("Cellular overview").styleSectionHeading()
         if(capture==null) { label("Capture cellular data to see signal gauges and a measured trend.");return }
         val cards=runCatching { CellularDashboard.build(capture,plan) }.getOrElse { emptyList() }
         label("Last saved capture · values and sample ages are at receipt, not live.")

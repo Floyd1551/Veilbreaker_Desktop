@@ -304,7 +304,7 @@ class MainActivity : Activity() {
         wifiButton=button(wifi,"Inspect Wi-Fi") { openWifi() }
         val networkSection=section()
         networkTestWorkspace=NetworkTestWorkspace(this);networkSection.addView(networkTestWorkspace)
-        networkSection.addView(NetworkInventoryWorkspace(this))
+        networkSection.addView(NetworkInventoryWorkspace(this),LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(12) })
         val desktopSection=section()
         val connect=card(desktopSection,"Desktop connection")
         button(connect,"Connect to Veilbreaker",true) { armUsb() }

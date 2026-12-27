@@ -136,7 +136,7 @@ class GpsMapActivity : Activity() {
         text("Optional: the map provider receives your IP address and approximate viewed area. Internet required; this is not an offline map pack. Tile requests stop when you leave.", 12f, onlinePanel).apply {
             setTextColor(Color.parseColor("#bdced9"))
         }
-        enableMapButton = button("Enable online street map", true, onlinePanel) {
+        enableMapButton = button("Enable online street map", false, onlinePanel) {
             cancelMapLoad()
             basemapEnabled = true
             plot.visibility = View.GONE
@@ -437,6 +437,9 @@ class GpsPlotView(context: Context) : View(context) {
             canvas.restore()
         }
         paint.color = Color.WHITE; paint.textSize = 12f * resources.displayMetrics.scaledDensity
-        canvas.drawText(if (bitmap == null) "COORDINATE PLOT · NO BASEMAP" else "OPERATOR IMAGE · APPROXIMATE", 16f, 20f * resources.displayMetrics.scaledDensity, paint)
+        canvas.drawText(plotCaption(hasImage = bitmap != null), 16f, 20f * resources.displayMetrics.scaledDensity, paint)
     }
 }
+
+/** Caption drawn on the GPS plot: says whether positions sit on an operator image or on bare coordinates. */
+internal fun plotCaption(hasImage: Boolean): String = if (hasImage) "Operator image · approximate" else "Coordinate plot · no basemap"

@@ -39,6 +39,7 @@ class WifiSnapshotActivity : Activity() {
     private lateinit var results: LinearLayout
     private lateinit var connectedHolder: LinearLayout
     private lateinit var permissionButton: Button
+    private lateinit var refreshButton: Button
     private var visible = false
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var callbackEpoch = 0
@@ -106,8 +107,8 @@ class WifiSnapshotActivity : Activity() {
         button("‹  Back to workspace") { finish() }
         label(content, "Wi-Fi environment", 24f, "#eef7fc", true)
         label(content, "Read-only view. Nearby entries are cached Android results, not a new scan. Names and addresses are not saved or exported here.")
-        permissionButton = button("Grant Wi-Fi permissions") { requestWifiPermissions() }
-        button("Refresh cached results", true) { refresh() }
+        permissionButton = button("Grant Wi-Fi permissions", true) { requestWifiPermissions() }
+        refreshButton = button("Refresh cached results") { refresh() }
         results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; content.addView(this) }
         refresh()
     }
@@ -218,6 +219,8 @@ class WifiSnapshotActivity : Activity() {
         results.removeAllViews()
         lastPermission = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         permissionButton.visibility = if (lastPermission) View.GONE else View.VISIBLE
+        // Until permission is granted, granting it is the one useful action; afterwards refreshing is.
+        refreshButton.styleFieldButton(primary = lastPermission)
         val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
         if (wifi == null) { label(card(results, "Wi-Fi"), "Wi-Fi is not available on this device."); return }
         val time = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(Date())

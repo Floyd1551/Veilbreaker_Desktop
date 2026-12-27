@@ -1,7 +1,6 @@
 package com.veilbreaker.companion
 
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -26,15 +25,11 @@ class NetworkInventoryWorkspace(context: Context) : LinearLayout(context) {
 
     init {
         orientation = VERTICAL
-        setPadding(dp(14), dp(12), dp(14), dp(14))
-        background = GradientDrawable().apply {
-            setColor(Color.parseColor("#111d2a")); setStroke(dp(1), Color.parseColor("#2a4051")); cornerRadius = dp(8).toFloat()
-        }
-        label(this, "NETWORK INTERFACES", 16f, true)
+        styleFieldCard()
+        label(this, "Network interfaces").styleSectionHeading()
         label(this, "Read Android's visible network state, including USB Ethernet when Android recognizes it. No scan or network request is made. IP and DNS details stay on this phone.")
         addView(Button(context).apply {
-            text = "Refresh network interfaces"; isAllCaps = false; minHeight = dp(48)
-            backgroundTintList = ColorStateList.valueOf(Color.parseColor("#243b50")); setTextColor(Color.WHITE)
+            text = "Refresh network interfaces"; styleFieldButton()
             setOnClickListener { refresh() }
         })
         output.orientation = VERTICAL

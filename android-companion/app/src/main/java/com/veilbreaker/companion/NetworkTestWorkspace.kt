@@ -1,7 +1,6 @@
 package com.veilbreaker.companion
 
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.net.ConnectivityManager
@@ -48,21 +47,16 @@ class NetworkTestWorkspace(context: Context) : LinearLayout(context) {
 
     init {
         orientation = VERTICAL
-        setPadding(dp(14), dp(12), dp(14), dp(14))
-        background = android.graphics.drawable.GradientDrawable().apply {
-            setColor(Color.parseColor("#111d2a")); setStroke(dp(1), Color.parseColor("#2a4051")); cornerRadius = dp(8).toFloat()
-        }
+        styleFieldCard()
         fun label(value: String, size: Float = 13f, bold: Boolean = false) = TextView(context).apply {
             text = value; textSize = size; setTextColor(Color.parseColor(if (bold) "#ecf5fa" else "#b8cbd9"))
             setPadding(0, dp(5), 0, dp(5)); if (bold) setTypeface(null, Typeface.BOLD)
             this@NetworkTestWorkspace.addView(this)
         }
         fun button(value: String, primary: Boolean = false) = Button(context).apply {
-            text = value; isAllCaps = false; minHeight = dp(48)
-            backgroundTintList = ColorStateList.valueOf(Color.parseColor(if (primary) "#3277dc" else "#243b50"))
-            setTextColor(Color.WHITE); this@NetworkTestWorkspace.addView(this)
+            text = value; styleFieldButton(primary); this@NetworkTestWorkspace.addView(this)
         }
-        label("NETWORK TEST", 16f, true)
+        label("Network test").styleSectionHeading()
         label("Choose a transport and enter a trusted HTTPS download URL. A request is made only when you run the test.")
         transport = Spinner(context).apply {
             adapter = FieldSpinnerAdapter(context, listOf("Choose transport", "Cellular", "Wi-Fi"))

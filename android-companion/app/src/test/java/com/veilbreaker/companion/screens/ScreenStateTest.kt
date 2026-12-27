@@ -13,6 +13,10 @@ import android.util.AtomicFile
 import com.veilbreaker.companion.CaptureSerializer
 import com.veilbreaker.companion.GpsMapActivity
 import com.veilbreaker.companion.MainActivity
+import com.veilbreaker.companion.NetworkInventoryWorkspace
+import com.veilbreaker.companion.NetworkTestWorkspace
+import com.veilbreaker.companion.WifiSnapshotActivity
+import com.veilbreaker.companion.plotCaption
 import com.veilbreaker.companion.WorkspacePage
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -136,5 +140,66 @@ class ScreenStateTest {
         ScreenCapture.settle(activity)
         assertTrue(visibleTexts(activity).toString(),
             "Cyan circle: live · Purple square: saved. Rings show approximate location uncertainty, not coverage." in visibleTexts(activity))
+    }
+
+    private val primary = 0xFF62DCE8.toInt()
+    private val secondary = 0xFF203843.toInt()
+    private fun fill(button: Button) = button.backgroundTintList?.defaultColor
+
+    @Test fun networkTestUsesFieldButtons() {
+        val activity = launch(WorkspacePage.DIAGNOSE, 2)
+        assertEquals(primary, fill(button(activity, "Run test")))
+        assertEquals(secondary, fill(button(activity, "Cancel test")))
+        assertEquals(secondary, fill(button(activity, "Refresh network interfaces")))
+    }
+
+    @Test fun usbRefreshIsAFieldButton() {
+        assertEquals(secondary, fill(button(launch(WorkspacePage.DIAGNOSE, 4), "Refresh USB devices")))
+    }
+
+    @Test fun surveyButtonsUseFieldStyle() {
+        val fills = allViews(root(launch(WorkspacePage.SURVEY))).filterIsInstance<Button>().filter { it.isShown }.map { it.text.toString() to fill(it) }
+        assertTrue(fills.toString(), fills.any { it.second == primary })
+        assertTrue(fills.toString(), fills.none { it.second == 0xFF78D8DB.toInt() || it.second == 0xFF1C374B.toInt() })
+    }
+
+    @Test fun sectionHeadingsAreTitleCase() {
+        val texts = mutableSetOf<String>()
+        for (page in WorkspacePage.entries) for (section in if (page == WorkspacePage.DIAGNOSE) 0..4 else 0..0)
+            texts += allViews(root(launch(page, section))).filterIsInstance<TextView>().map { it.text.toString() }
+        for (heading in listOf("Network test", "Network interfaces", "USB peripherals", "Cellular overview", "Cell inventory")) {
+            assertTrue(heading, heading in texts)
+            assertFalse(heading, heading.uppercase() in texts)
+        }
+    }
+
+    @Test fun wifiPermissionIsPrimaryUntilGranted() {
+        val activity = Robolectric.buildActivity(WifiSnapshotActivity::class.java).setup().get()
+        ScreenCapture.settle(activity)
+        assertEquals(primary, fill(button(activity, "Grant Wi-Fi permissions")))
+        assertEquals(secondary, fill(button(activity, "Refresh cached results")))
+        shadowOf(activity.application).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        button(activity, "Refresh cached results").performClick()
+        ScreenCapture.settle(activity)
+        assertFalse(button(activity, "Grant Wi-Fi permissions").isShown)
+        assertEquals(primary, fill(button(activity, "Refresh cached results")))
+    }
+
+    @Test fun streetMapOptInIsSecondary() {
+        val activity = Robolectric.buildActivity(GpsMapActivity::class.java).setup().get()
+        ScreenCapture.settle(activity)
+        assertEquals(secondary, fill(button(activity, "Enable online street map")))
+    }
+
+    @Test fun plotCaptionIsSentenceCase() {
+        assertEquals("Coordinate plot · no basemap", plotCaption(hasImage = false))
+        assertEquals("Operator image · approximate", plotCaption(hasImage = true))
+    }
+
+    @Test fun networkCardsAreSpaced() {
+        val views = allViews(root(launch(WorkspacePage.DIAGNOSE, 2)))
+        val test = views.filterIsInstance<NetworkTestWorkspace>().single()
+        val interfaces = views.filterIsInstance<NetworkInventoryWorkspace>().single()
+        assertTrue("gap ${interfaces.top - test.bottom}px", interfaces.top - test.bottom >= (8 * test.resources.displayMetrics.density).toInt())
     }
 }

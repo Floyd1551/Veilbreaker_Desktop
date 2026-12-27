@@ -3,7 +3,6 @@ package com.veilbreaker.companion
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
-import android.graphics.Typeface
 import android.hardware.usb.UsbManager
 import android.widget.Button
 import android.widget.LinearLayout
@@ -15,16 +14,16 @@ class UsbHardwareWorkspace(context: Context) : LinearLayout(context) {
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
     init {
         orientation = VERTICAL
+        styleFieldCard()
         addView(TextView(context).apply {
-            text = "USB PERIPHERALS"; textSize = 16f; setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#63d6ee")); setPadding(0, dp(10), 0, dp(6))
+            text = "USB peripherals"; styleSectionHeading(); setPadding(0, 0, 0, dp(6))
         })
         addView(TextView(context).apply {
             text = "Check devices attached through a USB-C adapter or hub. This only reads Android's device list; no device is opened, controlled, or used for RF capture."
             textSize = 13f; setTextColor(Color.parseColor("#b8cbd9")); setPadding(0, dp(3), 0, dp(6))
         })
         addView(Button(context).apply {
-            text = "Refresh USB devices"; isAllCaps = false; minHeight = dp(48)
+            text = "Refresh USB devices"; styleFieldButton()
             setOnClickListener { refresh() }
         })
         result.textSize = 13f; result.setTextColor(Color.parseColor("#e8f5fa"))
