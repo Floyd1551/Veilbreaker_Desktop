@@ -50,7 +50,7 @@ def source_test_environment(environ=None, windows=None):
     return env
 
 
-# The guides an installed copy carries. Planning, handoff, agent and audit material stays in
+# The guides an installed copy carries. Planning, qualification and audit material stays in
 # the repository: it is internal and can name people, machines and private decisions.
 USER_DOCS = (
     "android-companion-install.md", "band-reference.md", "cell-references-and-terrain.md",

@@ -6,7 +6,7 @@ Handoff task F, first pass. Read-only: no version number, installer, packaging s
 
 | Place | Identity read | How it was read |
 |---|---|---|
-| Source, branch `claude/sleepy-maxwell-cb546k` | Desktop `0.77.0rc1` (`pyproject.toml`, `src/veilbreaker/__init__.py`); Android `versionName 0.8.39-dev`, `versionCode 48` | Files at `9495c4e` |
+| Source, development branch | Desktop `0.77.0rc1` (`pyproject.toml`, `src/veilbreaker/__init__.py`); Android `versionName 0.8.39-dev`, `versionCode 48` | Files at `9495c4e` |
 | Source, owner's Windows checkout (`main`) | `90a4e7a`, Desktop `0.77.0rc1`, one uncommitted documentation edit | `git` on the owner's PC |
 | Installed Windows program, `%LOCALAPPDATA%\Programs\Veilbreaker` | `veilbreaker 0.68.0rc1`; `veilbreaker.exe` SHA-256 `0d937de063b5495a7ebcf2c3d97af73230ee3bd0f4e8f5d322543a76f947726c`, written 2026-11-18 13:00; three uninstaller generations (`unins000`–`unins002`) | `veilbreaker.exe --version`, file hash, folder listing, its `build-manifest.json` |
 | Owner's latest local Windows build, `dist\` | `0.77.0rc1`, built 2026-12-20 18:07–18:12. Setup `8e8fa466fa8753e790065856b66d923fd3133a92c57b78a39685a3e74a5d34b0` (588,724,616 bytes); ZIP `b3f86664f43c3b25377b463cd2d9d41baeb097373640a9137820ba6bb0bb7936` (686,668,772 bytes) | `.sha256` sidecars and `dist\Veilbreaker\build-manifest.json` |
@@ -24,7 +24,7 @@ Capture formats agree across the shipped readers: Desktop and Android both accep
 3. **The same version string names different builds.** `0.77.0rc1` is the version of the owner's 2026-12-20 build, of `main`, and of every CI build on this branch since, which carry two days of fixes. Nothing in the version or the file name tells them apart.
 4. **Installed program is nine release candidates behind** (0.68.0rc1 against 0.77.0rc1), and the folder also holds user evidence. An upgrade over it, with evidence kept, has not been tried.
 5. **No release is published or tagged.** CI artifacts are the only off-machine copies, and they expire after 90 days.
-6. **Setup omitted the terrain extra** that the release build needs. Fixed on 2026-12-22 in `9495c4e`; see the agent log.
+6. **Setup omitted the terrain extra** that the release build needs. Fixed on 2026-12-22 in `9495c4e`.
 
 ## Proposed next-release delivery (owner decision)
 

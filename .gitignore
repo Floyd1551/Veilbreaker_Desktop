@@ -34,14 +34,11 @@ android-companion/local.properties
 *.jks
 *.keystore
 
-.superpowers/
-
 # Downloaded offline maps and reference datasets are separate from source releases.
 map-packs/
 offline-input/
 
 # Local tool and editor state.
-.claude/settings.local.json
 .idea/
 .vscode/
 *.log

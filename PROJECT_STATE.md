@@ -1,17 +1,14 @@
 # Veilbreaker: verified project state
 
-Snapshot: **2026-12-26 (UTC)**, branch `claude/sleepy-maxwell-cb546k`, after the 1.0 review's documentation and release wave. It describes this revision, not a live status. Regenerate it at the 1.0.0 commit. Start with [HANDOFF.md](HANDOFF.md); [FEATURE_MATRIX.md](FEATURE_MATRIX.md) has capability detail and [VALIDATION_AND_BUILD.md](docs/handoff/VALIDATION_AND_BUILD.md) the commands.
-
-The previous snapshot (2026-12-20, `main` at `f4f1c68`, Codex handoff) is in Git history.
+Snapshot: **2026-12-27 (UTC)**, release 1.0.0. It describes this revision, not a live status. [FEATURE_MATRIX.md](FEATURE_MATRIX.md) has capability detail.
 
 ## Revision
 
 | Item | State |
 | --- | --- |
-| Repository | `https://github.com/Floyd1551/Veilbreaker_Desktop`, private (owner decision D-4) |
-| Development branch | `claude/sleepy-maxwell-cb546k`, 146 commits beyond the reviewed candidate `643b313`, not yet merged |
-| `main` | `90a4e7a`, the Codex handoff documents. The branch is to be merged at 1.0.0 (D-4), followed by a consistency review |
-| Release record | Each build's `build-manifest.json` now records the source commit and whether the checkout was clean |
+| Repository | `https://github.com/Floyd1551/Veilbreaker_Desktop`, private |
+| `main` | Release 1.0.0, tag `v1.0.0` |
+| Release record | Each build's `build-manifest.json` records the source commit and whether the checkout was clean |
 
 Use `git log` for the exact head; this file is not updated on every commit.
 
@@ -19,18 +16,15 @@ Use `git log` for the exact head; this file is not updated on every commit.
 
 | Item | Version |
 | --- | --- |
-| Desktop and CLI source | **1.0.0** in `pyproject.toml` and `src/veilbreaker/__init__.py`, tag `v1.0.0` (owner go-ahead 2026-12-27) |
-| Veilbreaker Mobile source | **0.8.40-dev**, version code 49, application ID `com.veilbreaker.companion`. Updated on 2026-12-26 for the Desktop work (D-3): calculators, private networks, branding and notices |
-| Owner's installed Desktop | **1.0.0**, built on the owner's PC from `e5944e0` with the map, MCC 310–314 cell reference and FCC snapshot, installed over 0.77.0rc1 on 2026-12-27 with history and offline data kept. The handoff log records each install and its commit |
+| Desktop and CLI source | **1.0.0** in `pyproject.toml` and `src/veilbreaker/__init__.py`, tag `v1.0.0` |
+| Veilbreaker Mobile source | **0.8.40-dev**, version code 49, application ID `com.veilbreaker.companion`: calculators, private networks, branding and notices |
+| Installed Desktop on the development PC | **1.0.0**, built from `e5944e0` with the map, MCC 310–314 cell reference and FCC snapshot, installed over 0.77.0rc1 on 2026-12-27 with history and offline data kept |
 
 ## Repository structure
 
 ```text
-AGENTS.md / CLAUDE.md          shared agent instructions / Claude entry pointer
-HANDOFF.md                     engineering entry point and work boundaries
 PROJECT_STATE.md               this snapshot
 FEATURE_MATRIX.md              implementation and qualification inventory
-PERMISSIONS.md                 authorization evidence and scope
 LICENSE                        Veilbreaker's own terms (proprietary, Jesse C. Floyd)
 src/veilbreaker/               Python CLI, Qt UI, engine, storage, maps, tools
 android-companion/             native Kotlin Veilbreaker Mobile and USB companion
@@ -38,17 +32,15 @@ tests/                         Python unittest modules and fixtures
 examples/                      synthetic metrics and import contracts
 docs/                          user guides (shipped list: USER_DOCS in tools/build_release.py)
   qualification/               field acceptance protocol, results, readiness, 1.0 review
+  planning/                    product direction, feature inventories, hardware on hand
   history/                     changelog, old release notes, audits, verification log
-  handoff/                     architecture, decisions, environment, validation
-  planning/AGENT_HANDOFF.md    chronological coordination log (newest first)
-  superpowers/{specs,plans}/   dated designs and implementation plans
 tools/                         release, smoke, dataset, licence and installer tools
 installer/                     Inno Setup script and Linux install/uninstall scripts
 requirements/                  full dependency locks per OS, used by CI and setup.ps1
 .github/workflows/             Windows/Linux release CI (draft release on v* tags), Android CI
 ```
 
-Ignored local folders: `.venv`, `venv`, `build`, `dist`, `test-artifacts`, `map-packs`, `offline-input`, Android Gradle caches, IDE folders and `.claude/settings.local.json`.
+Ignored local folders: `.venv`, `venv`, `build`, `dist`, `test-artifacts`, `map-packs`, `offline-input`, Android Gradle caches and IDE folders.
 
 ## Capability summary
 
@@ -67,14 +59,14 @@ These are implemented code paths. They are not physical qualification; see below
 
 | Check | Result |
 | --- | --- |
-| Source gate (`run_source_tests`, one process per module) | See the newest entry in the [handoff log](docs/planning/AGENT_HANDOFF.md) for the current count; every module passes with one Windows-only skip |
-| CI, Windows and Ubuntu 24.04 | Source tests, frozen CLI and GUI, map and terrain smokes, installer and `.deb` lifecycle. Run IDs are in the handoff log |
-| Android | 2026-12-26, 0.8.40-dev: 330 tests in 93 suites, 0 failures, debug APK built (local Gradle; CI run in the handoff log) |
+| Source gate (`run_source_tests`, one process per module) | 2026-12-27: 1,670 tests in 192 modules, all passing, one Windows-only skip |
+| CI, Windows and Ubuntu 24.04 | Source tests, frozen CLI and GUI, map and terrain smokes, installer and `.deb` lifecycle, on every push and on the `v1.0.0` tag |
+| Android | 2026-12-26, 0.8.40-dev: 330 tests in 93 suites, 0 failures, debug APK built locally and in CI |
 
 **Not field-qualified yet.** No receiver, modem, Starlink terminal, GPS, radar or Bluetooth adapter has completed the [field acceptance protocol](docs/qualification/field-acceptance-protocol-1.0.md). Historical physical evidence: a September HackRF receive sweep, Windows host collection and a user-confirmed Android USB diagnostic after the 0.35.0rc2 fix. Passing tests are not hardware validation.
 
-## Open items toward 1.0.0
+## Open items
 
-1. Field acceptance with the owner's equipment, listed in [OWNER_HARDWARE.md](docs/planning/OWNER_HARDWARE.md). See the [readiness tracker](docs/qualification/1.0-readiness-2026-12-23.md).
-2. Version 1.0.0, then a tagged build, install on the owner's PC with data preserved, merge to main and the consistency review.
-3. Owner items: attorney review of the licence agreement before release to others, and code signing when others install it.
+1. Field acceptance with the equipment on hand, listed in [OWNER_HARDWARE.md](docs/planning/OWNER_HARDWARE.md). See the [readiness tracker](docs/qualification/1.0-readiness-2026-12-23.md).
+2. Publish the `v1.0.0` GitHub release.
+3. Attorney review of the licence agreement before release to others, and code signing when others install it.

@@ -196,9 +196,9 @@ No physical Samsung survey capture or user installation change was performed.
 - Build log: `test-artifacts/build-0.43.0rc1.log`; lifecycle log: `test-artifacts/installer-0.43.0rc1-validation.log`.
 - This unsigned Windows x64 preview includes manual survey placement and searchable Tools. Linux packaging and new physical hardware qualification were not performed for this build.
 
-## December 21, 2026 — 0.77.0rc1 reliability and honesty fixes (Claude)
+## December 21, 2026 — 0.77.0rc1 reliability and honesty fixes
 
-Verification for 0.44.0rc1 through 0.77.0rc1 is recorded in the individual plan files under `docs/superpowers/plans/` and in GitHub Actions, not in this file. This entry covers branch `claude/sleepy-maxwell-cb546k`.
+Verification for 0.44.0rc1 through 0.77.0rc1 is recorded in the development notes and in GitHub Actions, not in this file. This entry covers the development branch.
 
 - Windows CI had failed on `main` from 2026-11-25 on one test. The cause was an 8.3 short temp path compared with the resolved pack path; the product was correct. After the test fix, [run 50729132526](https://github.com/Floyd1551/Veilbreaker_Desktop/actions/runs/50729132526) passed on Windows and Ubuntu and `main` was fast-forwarded to `f4f1c68`.
 - [Run 50734232356](https://github.com/Floyd1551/Veilbreaker_Desktop/actions/runs/50734232356) for `643b313` passed: Windows release checks and installer lifecycle; Ubuntu 24.04 release checks, rendered maps and Debian install/remove.
@@ -206,8 +206,8 @@ Verification for 0.44.0rc1 through 0.77.0rc1 is recorded in the individual plan 
 - The new collector failure tests use synthetic fakes (scripted serial ports, sockets and commands). They establish handling of missing, failing, slow and disconnected devices, not compatibility with real devices. No hardware was connected and no hardware qualification is claimed. See `docs/hardware-support.md`.
 - Layout checks now apply Fusion with the production stylesheet. They were checked with DejaVu Sans and Inter. Windows fonts were exercised only by CI.
 
-### Later on December 21, 2026 — collector failure handling (Claude)
+### Later on December 21, 2026 — collector failure handling
 
-- Commits `55e1c04`–`12a7293` on `claude/sleepy-maxwell-cb546k` (not merged) fix failure handling in the Starlink, HackRF, Windows Wi-Fi/network/ping and JSON adapter collectors. In each case an unknown or failed reading had been reported as a definite measurement. Details are in `docs/planning/AGENT_HANDOFF.md`.
+- Commits `55e1c04`–`12a7293` on the development branch (since merged) fix failure handling in the Starlink, HackRF, Windows Wi-Fi/network/ping and JSON adapter collectors. In each case an unknown or failed reading had been reported as a definite measurement. Details are in the commit messages.
 - Local Linux container at `e842ac6`: 887 tests passed, 1 skipped. Coverage 83% overall and 71% for `core.py`. `12a7293` was checked with its own tests, `test_core.py` and the built-in self-test.
 - Fixtures: HackRF output follows the upstream `hackrf_info.c` and `hackrf_sweep.c` sources. Windows `netsh`, `route.exe` and ping text (English, German, French) is representative, not captured. No device was connected, and no non-English Windows host was used. No hardware qualification is claimed.

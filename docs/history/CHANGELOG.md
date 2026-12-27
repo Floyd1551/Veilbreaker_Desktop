@@ -1,6 +1,6 @@
 # Veilbreaker Desktop changelog
 
-The README carried these notes from 0.10 to 0.29 until the 1.0 review moved them here (2026-12-26). They describe each release as it was then: page names such as "Diagnostics" and "Tools & readiness" are the old names of Investigate and Configuration. Release notes for later versions are listed below; changes after 0.43 are recorded in the [coordination log](../planning/AGENT_HANDOFF.md) and the dated [plans](../superpowers/plans).
+The README carried these notes from 0.10 to 0.29 until the 1.0 review moved them here (2026-12-26). They describe each release as it was then: page names such as "Diagnostics" and "Tools & readiness" are the old names of Investigate and Configuration. Release notes for later versions are listed below; changes after 0.43 are recorded in the later release notes and in Git history.
 
 ## Later release notes
 

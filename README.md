@@ -72,7 +72,7 @@ On Linux, use a serial device such as `/dev/ttyUSB2` in place of `COM5`. Other c
 
 ## Development
 
-Requires Python 3.11 or later; builds use Python 3.13. Source is in `src/veilbreaker`, tests in `tests`, sample inputs in `examples`, build tools in `tools`, installer scripts in `installer`, and the Android app in `android-companion`. Agents working on the project start with [HANDOFF.md](HANDOFF.md) and [AGENTS.md](AGENTS.md); [PROJECT_STATE.md](PROJECT_STATE.md) and [FEATURE_MATRIX.md](FEATURE_MATRIX.md) describe the current state.
+Requires Python 3.11 or later; builds use Python 3.13. Source is in `src/veilbreaker`, tests in `tests`, sample inputs in `examples`, build tools in `tools`, installer scripts in `installer`, and the Android app in `android-companion`. [PROJECT_STATE.md](PROJECT_STATE.md) and [FEATURE_MATRIX.md](FEATURE_MATRIX.md) describe the current state.
 
 Windows:
 

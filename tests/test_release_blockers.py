@@ -304,7 +304,7 @@ class MapExportsKeepFullCoordinates(unittest.TestCase):
 
 
 class InstallsShipOnlyUserDocs(unittest.TestCase):
-    """B-9: a build ships the user guides, not planning, handoff or agent material."""
+    """B-9: a build ships the user guides, not planning, qualification or development notes."""
 
     def test_curated_docs_only(self):
         import sys
@@ -329,7 +329,7 @@ class InstallsShipOnlyUserDocs(unittest.TestCase):
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
         # docs/VERIFICATION.md moved to docs/history in the 1.0 review (R-8).
-        for path in [root / 'PROJECT_STATE.md', root / 'docs' / 'history' / 'VERIFICATION.md', root / 'docs' / 'handoff' / 'LOCAL_ENVIRONMENT.md']:
+        for path in [root / 'PROJECT_STATE.md', root / 'docs' / 'history' / 'VERIFICATION.md']:
             with self.subTest(path=path.name):
                 self.assertNotIn('Users\\floyd', path.read_text(encoding='utf-8'))
 

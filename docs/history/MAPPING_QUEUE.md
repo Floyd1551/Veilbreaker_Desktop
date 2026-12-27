@@ -109,7 +109,7 @@ FCC structure association and multi-file terrain catalogs; implementation of the
 existing local matching and terrain workflows does not need to restart.
 
 The requested survey-area image is prioritized alongside map preparation, ahead
-of tower matching: [map packs and report imagery design](../superpowers/specs/2026-10-20-map-packs-report-imagery-design.md).
+of tower matching: the map packs and report imagery design (2026-10-20).
 NAIP is aerial imagery and must be labelled as such; a vector-map snapshot is a
 separate fallback, never labelled satellite imagery.
 

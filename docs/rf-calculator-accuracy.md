@@ -36,7 +36,7 @@ Every calculator is exercised through the UI and compared with its calculation s
 
 Final verification: **291 application tests passed**, including **31 RF-group tests**. Added 15 test methods, with parameterized checks covering all 11 calculators and 28 input-field occurrences. The six-page desktop smoke passed. Independent review identified the Fresnel applicability issue and confirmed the warning fix; no other actionable calculation defects were found. No hardware calibration or installer rebuild was performed.
 
-## December 21, 2026 follow-up audit (Claude, task B)
+## December 21, 2026 follow-up audit
 
 Scope: the calculators, inspectors and planner added after the October audit. These are four RF tools (VSWR, effective aperture, polarization mismatch and receiver sensitivity), four network tools (serialization delay, TCP window ceiling, latency budget and battery runtime), plus MTU/MSS, the NR-ARFCN and LTE EARFCN inspector, the subnet inspector, the signal interpreter's input ranges and the Wi-Fi channel planner. Software verification only. No calculator, registry or UI code was changed. Discrepancies are recorded here first, as the shared handoff requires.
 

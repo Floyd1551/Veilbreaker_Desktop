@@ -19,7 +19,7 @@ can be copied or exported as text/JSON with inputs and assumptions. Windows inst
 Next source increment: separate Tools and Configuration navigation, embedded RF calculators,
 Fresnel/curvature diagrams, IPv4/IPv6 subnet inspector and six searchable offline reference
 articles/charts. This increment is not yet in the 0.42.0rc1 installer. The approved
-[spatial survey design](../superpowers/specs/2026-10-25-tools-and-survey-spatial-design.md)
+spatial survey design (2026-10-25)
 adds manual map/floor-plan placement next, then measured-point coloring and guarded interpolation.
 
 Latest mapping queue: [CONUS maps, local cell references and terrain LOS](MAPPING_QUEUE.md).
@@ -170,7 +170,7 @@ Dependencies: stable collection metadata/settings snapshots; GPS hardware for fi
 - [ ] **P1 — Native Linux qualification:** source and frozen CLI, X11/Wayland desktop, workers/cancellation, evidence, per-user installer/uninstaller and Debian install/remove; retain successful CI/native results.
 - [ ] **P1 — Clean Windows qualification:** install without Python/admin rights, shortcuts, CLI/desktop, dependencies, reinstall/upgrade/uninstall and preservation of config/history/evidence.
 - [ ] **P1 — Define the supported OS/architecture matrix:** current Linux target is Ubuntu 24.04 x64; older glibc distributions and ARM need native builds and evidence before support claims.
-- [ ] **P2 — Non-English Windows measurements:** replace or qualify English-dependent ping/netsh parsing. *Partly addressed 2026-12-21 (Claude): ping reachability and timing are language-independent; localized ping loss and `netsh` Wi-Fi fields remain unknown rather than misread. Not checked on a non-English Windows host.*
+- [ ] **P2 — Non-English Windows measurements:** replace or qualify English-dependent ping/netsh parsing. *Partly addressed 2026-12-21: ping reachability and timing are language-independent; localized ping loss and `netsh` Wi-Fi fields remain unknown rather than misread. Not checked on a non-English Windows host.*
 - [ ] **P2 — Real network test qualification:** forward/reverse throughput against actual iperf3 servers, PMTU and failure scenarios on carrier/private networks.
 - [ ] **P2 — Explicit interface selection/binding:** establish which link is measured before adding simultaneous multi-WAN comparison workflows.
 - [ ] **P3 — Separate engine components:** split collectors, reasoning and persistence behind existing regression coverage as workflow complexity warrants.
@@ -251,7 +251,7 @@ Added an initial snapshot-only Kotlin companion and Android CI workflow. Include
 
 ## Android diagnostic input — 0.30.0rc1
 
-Saved Android captures now attach to Run diagnostic instead of starting a standalone import. Phone measurements, source time and original evidence share the run with selected collectors while retaining separate RF interpretation. Clear the attachment to remove it. Live USB sessions and survey queue attachment remain pending; USB design is in docs/superpowers/specs/2026-10-13-android-usb-input-design.md.
+Saved Android captures now attach to Run diagnostic instead of starting a standalone import. Phone measurements, source time and original evidence share the run with selected collectors while retaining separate RF interpretation. Clear the attachment to remove it. Live USB sessions and survey queue attachment remain pending; a USB design was written separately.md.
 
 ## Android live USB input — 0.31.0rc1
 

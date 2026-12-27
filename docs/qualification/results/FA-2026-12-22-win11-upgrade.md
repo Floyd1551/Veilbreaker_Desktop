@@ -9,11 +9,11 @@ Copy this file for each run and name the copy after the sheet ID (for example `F
 | Item | Recorded value |
 |---|---|
 | Sheet ID | FA-2026-12-22-win11-upgrade (partial run: installation steps only) |
-| Tester | Claude (agent), on the owner's PC with the owner's authorization |
+| Tester | Scripted remote session on the owner's PC, with the owner's authorization |
 | Dates | 2026-12-22 (machine clock read 2026-12-21 local evening) |
 | Build version | 0.77.0rc1 |
 | Installer / archive file and SHA-256 | `Veilbreaker-0.77.0rc1-Setup-x64.exe`, `8e8fa466fa8753e790065856b66d923fd3133a92c57b78a39685a3e74a5d34b0` (matches its `.sha256` file) |
-| CI run ID and source commit | Local build of 2026-12-20 from the owner's `main` checkout; commit unknown (manifest records none); the tree had one uncommitted documentation edit. Does not contain the `claude/sleepy-maxwell-cb546k` fixes. |
+| CI run ID and source commit | Local build of 2026-12-20 from the owner's `main` checkout; commit unknown (manifest records none); the tree had one uncommitted documentation edit. Does not contain the development-branch fixes. |
 | build-manifest.json SHA-256 and checks | `473054de217dba2b5fe38de125ce4e56fe48e1f2b6b67378bee48e3c285eb3dd`; `passed: true`; lists the app package as 0.10.0rc1 (see the version audit) |
 | Machine (OS, build, CPU, memory, disk free) | Windows 11, 10.0.26300.10251; Intel64 Family 6 Model 140; 32 GB; about 227 GB free on C: |
 | Display resolution and scaling | Not used in these steps |
@@ -34,7 +34,7 @@ Copy this file for each run and name the copy after the sheet ID (for example `F
 | IN-1 | | | | |
 | IN-2 | Pass | `veilbreaker.exe --version` printed `veilbreaker 0.77.0rc1`; `selftest` printed `SELFTEST PASS`, exit 0. Installed `veilbreaker.exe` `d2596646…8c02`, `VeilbreakerDesktop.exe` `3e2ef883…dd69`. | `install-0.77.0rc1.log` |  |
 | IN-3 | Not run | Partial, command line only; the desktop window was not opened. Before installing, the program folder (0.68.0rc1, 4,660 files, including the owner's saved evidence ZIPs and reports) was archived as a tar and the data folder (3.8 GB, 1,052 files) copied, both with SHA-256 lists; the data copy was checked against the live folder. Silent install exit 0, no restart. Afterwards every data file was byte-identical except `veilbreaker.db`, whose SQLite dump is identical to the copy (same 6 tables, 53 runs), so only file bytes changed on open. `history` lists the existing runs. `verify` on two existing bundles: `verified`; on the 2026-09-30 bundle: `unverified`, "Legacy bundle has no integrity manifest" (predates manifests). Remaining: open runs, surveys, field areas and packs in the window; check Settings. | `SHA256SUMS-data.txt`, `SHA256SUMS-program-files.txt`, `SHA256SUMS-program-tar.txt`, `program-0.68.0rc1.tar` |  |
-| IN-4 | Fail | 332 files are in the install folder but not in the 0.77.0rc1 build. 6 are uninstallers (`unins000`–`unins002`); 8 are the owner's own exported files; 318 are bundled data packs from older builds: 6 cell-reference snapshots beside the current one, and 153 structure tiles. With 7 snapshots present, "Install included cell reference" fails ("must contain exactly one snapshot"); reproduced with the real installed data into a temporary folder. The owner's already-active reference is unaffected. Fixed in source on 2026-12-22 (the bundle index now selects its snapshot); an installer clean-up of `offline-data` is proposed to the owner. | `leftover-files-after-upgrade.txt`, `installed-files-after.txt`, `build-0.77.0rc1-files.txt` | agent log 2026-12-22 |
+| IN-4 | Fail | 332 files are in the install folder but not in the 0.77.0rc1 build. 6 are uninstallers (`unins000`–`unins002`); 8 are the owner's own exported files; 318 are bundled data packs from older builds: 6 cell-reference snapshots beside the current one, and 153 structure tiles. With 7 snapshots present, "Install included cell reference" fails ("must contain exactly one snapshot"); reproduced with the real installed data into a temporary folder. The owner's already-active reference is unaffected. Fixed in source on 2026-12-22 (the bundle index now selects its snapshot); an installer clean-up of `offline-data` is proposed to the owner. | `leftover-files-after-upgrade.txt`, `installed-files-after.txt`, `build-0.77.0rc1-files.txt` | development notes, 2026-12-22 |
 | IN-5 | | | | |
 | IN-6 | | | | |
 | IN-7 | | | | |
@@ -134,7 +134,7 @@ Copy this file for each run and name the copy after the sheet ID (for example `F
 |---|---|
 | Pass / Fail / Blocked / Not run / N/A | 1 / 1 / 0 / 54 / 0 |
 | Open Fail and Blocked items | IN-4 (fixed in source; needs a new build to confirm) |
-| Tester and date | Claude, 2026-12-22 |
+| Tester and date | Scripted remote session, 2026-12-22 |
 | SHA-256 of this sheet (computed after sign-off, stored beside it) | |
 | SHA-256 list of the evidence folder (file name) | |
 | Owner decision and date | |

@@ -229,7 +229,7 @@ class ModemFailureTests(SerialTestCase):
         self.assertFalse(any(n.startswith('AT+COPS?:') for n in notes), notes)
 
     def test_complete_lines_without_final_result_are_kept_and_noted(self):
-        # Regression fixture from the Codex review (2026-12-20): a parseable line with no final OK.
+        # Regression fixture from the 2026-12-20 review: a parseable line with no final OK.
         FakeSerial.script['AT+CSQ'] = '\r\n+CSQ: 15,99\r\n'
         metrics, notes = self.collector().collect()
         self.assertEqual(metrics['csq_rssi_code'], 15)
