@@ -19,7 +19,7 @@ Use `git log` for the exact head; this file is not updated on every commit.
 
 | Item | Version |
 | --- | --- |
-| Desktop and CLI source | **0.77.0rc1** in `pyproject.toml` and `src/veilbreaker/__init__.py`. It becomes 1.0.0 when the planned cycle is complete (owner decision), not before |
+| Desktop and CLI source | **1.0.0** in `pyproject.toml` and `src/veilbreaker/__init__.py`, tag `v1.0.0` (owner go-ahead 2026-12-27) |
 | Veilbreaker Mobile source | **0.8.40-dev**, version code 49, application ID `com.veilbreaker.companion`. Updated on 2026-12-26 for the Desktop work (D-3): calculators, private networks, branding and notices |
 | Owner's installed Desktop | Installed from CI builds of this branch over earlier builds, keeping history and offline data. The handoff log records each install and its commit |
 

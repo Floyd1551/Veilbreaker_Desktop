@@ -1,7 +1,7 @@
 # Offline data in a release
 
 The prepared Windows build can include the supplied CONUS overview basemap,
-OpenCellID country exports (MCC 310 to 314 as of 2026-12-27), and FCC ASR structure snapshot. In a new installation, the included basemap is
+OpenCellID country exports (MCC 310 to 314, downloaded 2026-12-27), and FCC ASR structure snapshot. In a new installation, the included basemap is
 selected when no saved map choice exists. Existing map choices and explicit
 clearing are respected. Open **Cell references / assess path** from a survey or
 diagnostic map to install the included reference into the user's local data and
@@ -14,9 +14,9 @@ at every location. Map attribution: © OpenStreetMap contributors,
 https://www.openstreetmap.org/copyright. Protomaps describes the basemap as an
 ODbL produced work: https://docs.protomaps.com/basemaps/downloads.
 
-The OpenCellID source is the operator-supplied headerless MCC 311 country export.
-Its export date was not supplied; the file was modified on 2026-10-27. It does
-not cover all U.S. MCCs. Cell locations are community estimates and an identity
+The OpenCellID source is the operator-supplied headerless country exports for
+MCC 310, 311, 312, 313 and 314, downloaded 2026-12-27 and merged into one
+reference. MCC 315 and 316 are not included (see below). Cell locations are community estimates and an identity
 match is not a verified physical tower. The build converts supported LTE and NR
 records into SQLite and excludes unsupported or invalid rows. Attribution:
 OpenCellID, https://opencellid.org, CC BY-SA 4.0,
@@ -124,8 +124,8 @@ Several country exports are merged into one included cell reference. They must
 carry the same licence. The build manifest's `cell_source` and `cell_date` list
 every MCC, and `cell_inputs` records each export's file name, MCC and SHA-256.
 A single export is imported as staged. U.S. carriers use several MCCs (310
-through 316). As of 2026-12-27 the owner's PC stages MCC 310, 312, 313 and 314
-(downloaded that day) and MCC 311 (October 2026). MCC 315 holds only three CBRS
+through 316). The 1.0.0 build stages MCC 310 to 314, all downloaded
+on 2026-12-27. MCC 315 holds only three CBRS
 private-network cells, which Desktop never looks up, and MCC 316 has no export.
 OpenCellID allows two downloads of each file a day. Downloads need the operator's
 own account token. Do not place the token in the

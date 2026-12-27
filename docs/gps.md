@@ -1,6 +1,6 @@
 # GPS sources
 
-Status as of 2026-12-25, Desktop 0.77.0rc1. Choose the source in **Configuration › GPS**. Positions carry their source, fix quality, satellite count and HDOP when the receiver reports them. A missing value stays unknown. A serial GPS position is labelled **measured**, or **estimated** when the receiver reports dead reckoning (GGA quality 6, RMC mode E). Manual-input and simulated positions (GGA quality 7 or 8, RMC mode M or S) are not recorded as positions.
+Status as of 2026-12-27, Desktop 1.0.0. Choose the source in **Configuration › GPS**. Positions carry their source, fix quality, satellite count and HDOP when the receiver reports them. A missing value stays unknown. A serial GPS position is labelled **measured**, or **estimated** when the receiver reports dead reckoning (GGA quality 6, RMC mode E). Manual-input and simulated positions (GGA quality 7 or 8, RMC mode M or S) are not recorded as positions.
 
 | Source | What it reads | Settings |
 |---|---|---|

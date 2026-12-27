@@ -1,6 +1,6 @@
 # Hardware and external-tool support
 
-Status as of 2026-12-25, Desktop 0.77.0rc1. Planned families, with what each needs, are in the [hardware roadmap](hardware-roadmap.md); the same list is in **Configuration › Hardware catalog**. This page separates three levels for every device or tool. Read them independently:
+Status as of 2026-12-27, Desktop 1.0.0. Planned families, with what each needs, are in the [hardware roadmap](hardware-roadmap.md); the same list is in **Configuration › Hardware catalog**. This page separates three levels for every device or tool. Read them independently:
 
 - **Implemented**: Veilbreaker contains code that talks to the device or tool and parses its output.
 - **Test-covered**: automated tests exercise that code with synthetic or saved inputs. This says nothing about real devices.

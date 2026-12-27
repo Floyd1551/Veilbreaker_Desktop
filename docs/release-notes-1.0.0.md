@@ -1,6 +1,6 @@
-# Veilbreaker Desktop 1.0.0 release notes (draft)
+# Veilbreaker Desktop 1.0.0 release notes
 
-**Draft, 2026-12-26.** The source is still 0.77.0rc1. These notes are finalised when the version becomes 1.0.0, the tagged build passes CI and the build is installed. Until then, items may still change.
+**1.0.0, 2026-12-27**, tag `v1.0.0`.
 
 Veilbreaker 1.0 is the first full release of the field diagnostic workstation for Windows and Linux. It is for personal use by its owner; builds are unsigned, and setup shows no licence page. Release history is in the [changelog](history/CHANGELOG.md).
 
@@ -39,6 +39,23 @@ Veilbreaker 1.0 is the first full release of the field diagnostic workstation fo
 - Layouts checked at 1280×720, 1366×768 and 1920×1080, at 100% and 125% scaling.
 - A per-user Windows installer, a portable ZIP, a Debian package and a per-user Linux archive. Installing over an earlier build keeps history and offline data.
 
+## What the release contains
+
+**Built by CI from the tag** (a draft GitHub release, published by the owner):
+- `Veilbreaker-1.0.0-Setup-x64.exe`, the per-user Windows installer.
+- `Veilbreaker-1.0.0-windows-amd64.zip`, the portable Windows build.
+- `Veilbreaker-1.0.0-amd64.deb` and `Veilbreaker-1.0.0-linux-x86_64.tar.gz` for Linux.
+- `SHA256SUMS`. Each build also carries `build-manifest.json` with the source commit, Python version and test results.
+
+CI builds carry no offline data.
+
+**Built on the owner's PC from the same tag**, with the offline data bundled:
+- The Protomaps CONUS overview map, zoom 0–10, built 2026-10-19 (ODbL).
+- One cell reference merged from the OpenCellID country exports for MCC 310, 311, 312, 313 and 314, downloaded 2026-12-27 (CC BY-SA 4.0). Supported LTE and NR records only, with each MCC's file name, date and SHA-256 in the build manifest.
+- The FCC Antenna Structure Registration snapshot of 2026-10-25.
+
+**Veilbreaker Mobile 0.8.40-dev**, a debug APK built by the Android CI run for the release commit.
+
 ## Compatible Veilbreaker Mobile
 
 Veilbreaker Mobile **0.8.40-dev** (version code 49, application ID `com.veilbreaker.companion`) is the matching Mobile build, for both saved captures and live USB input. It adds the nine calculators Desktop gained in December (with the same formulas), names test and private networks (MCC 001, MCC 999, CBRS 315-010) and sends no OpenCellID lookup for them, replaces the old "Outpost Relay" header with the product name, and adds an About page with the copyright and third-party notices. Captures from 0.8.25-dev, 0.8.30-dev, 0.8.39-dev and 0.8.40-dev keep their survey timing on import; the capture format is unchanged. See [installing Veilbreaker Mobile](android-companion-install.md).
@@ -46,7 +63,7 @@ Veilbreaker Mobile **0.8.40-dev** (version code 49, application ID `com.veilbrea
 ## Known limits
 
 - **Nothing is field-qualified yet.** No receiver, modem, Starlink terminal, GPS, radar or Bluetooth adapter has completed the [field acceptance protocol](qualification/field-acceptance-protocol-1.0.md). Passing tests and CI runs are not hardware validation. The physical evidence so far is a HackRF receive sweep at 2400–2500 MHz, Windows host collection and an Android USB diagnostic.
-- **Cell references cover MCC 310–314.** The owner's build bundles the OpenCellID exports for MCC 310, 312, 313 and 314 (downloaded 2026-12-27) and MCC 311 (October 2026), with each date and the licence. MCC 315 holds only three CBRS private-network cells, which are never looked up, and MCC 316 has no export. Installers built by CI carry no offline data. Community-estimated positions and FCC structures never identify the serving tower.
+- **Cell references cover MCC 310–314.** The owner's build bundles the OpenCellID exports for MCC 310 to 314, downloaded 2026-12-27, with each date and the licence. MCC 315 holds only three CBRS private-network cells, which are never looked up, and MCC 316 has no export. Installers built by CI carry no offline data. Community-estimated positions and FCC structures never identify the serving tower.
 - Spectrum levels are relative dB, not calibrated dBm. A short sweep does not identify a protocol or prove interference.
 - Windows Wi-Fi parsing reads English `netsh` field names. Non-English Windows has not been tested.
 - Starlink in frozen builds needs a separately installed `grpcurl`. Device drivers and receiver host tools are not bundled.

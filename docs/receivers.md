@@ -1,6 +1,6 @@
 # Spectrum receivers
 
-Status as of 2026-12-25, Desktop 0.77.0rc1. Veilbreaker sweeps spectrum receive-only through one of three command-line tools. All three write the same CSV format, so the spectrum views, band survey and reports read them in the same way. Levels are **relative dB from an uncalibrated receiver**, not dBm.
+Status as of 2026-12-27, Desktop 1.0.0. Veilbreaker sweeps spectrum receive-only through one of three command-line tools. All three write the same CSV format, so the spectrum views, band survey and reports read them in the same way. Levels are **relative dB from an uncalibrated receiver**, not dBm.
 
 Choose the receiver in **Configuration › Spectrum receivers**. **Configuration › RF receiver** holds the capture presets and gain controls, and its **Discover receivers** button runs the receiver's discovery tool. The [hardware catalog](hardware-roadmap.md) lists every family and its qualification status.
 
