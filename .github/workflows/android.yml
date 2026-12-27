@@ -40,3 +40,4 @@ jobs:
             android-companion/app/build/outputs/apk/debug/*.apk
             android-companion/app/build/reports/tests/
             android-companion/app/build/*fixture.json
+            android-companion/app/build/screens/
