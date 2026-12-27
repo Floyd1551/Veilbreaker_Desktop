@@ -54,7 +54,7 @@ CI builds carry no offline data.
 - One cell reference merged from the OpenCellID country exports for MCC 310, 311, 312, 313 and 314, downloaded 2026-12-27 (CC BY-SA 4.0). Supported LTE and NR records only, with each MCC's file name, date and SHA-256 in the build manifest.
 - The FCC Antenna Structure Registration snapshot of 2026-10-25.
 
-**Veilbreaker Mobile 0.8.40-dev**, a debug APK built by the Android CI run for the release commit.
+**Veilbreaker Mobile 0.8.40-dev**, a debug APK from Android CI run 52019130915 (commit `15a8952`). The Mobile source has not changed since, so it matches the release commit.
 
 ## Compatible Veilbreaker Mobile
 
