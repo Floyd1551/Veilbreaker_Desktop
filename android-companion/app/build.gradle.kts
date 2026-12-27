@@ -1,4 +1,8 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
+// Robolectric's Android runtime is resolved by Gradle so tests run offline instead of downloading it.
+val robolectricRuntime: Configuration by configurations.creating { isTransitive = false }
+val robolectricJars = layout.buildDirectory.dir("robolectric-jars")
+val copyRobolectricJars by tasks.registering(Sync::class) { from(robolectricRuntime); into(robolectricJars) }
 android {
     namespace = "com.veilbreaker.companion"
     compileSdk = 35
@@ -18,7 +22,9 @@ android {
             isIncludeAndroidResources = true
             all { test ->
                 test.maxHeapSize = "2g"
-                System.getenv("ROBOLECTRIC_REPO_URL")?.let { url -> test.systemProperty("robolectric.dependency.repo.url", url) }
+                test.dependsOn(copyRobolectricJars)
+                test.systemProperty("robolectric.offline", "true")
+                test.systemProperty("robolectric.dependency.dir", robolectricJars.get().asFile.absolutePath)
             }
         }
     }
@@ -27,4 +33,5 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     testImplementation("org.robolectric:robolectric:4.18")
+    robolectricRuntime("org.robolectric:android-all-instrumented:15-robolectric-14663667-2-i7")
 }
