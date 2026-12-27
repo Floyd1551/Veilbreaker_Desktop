@@ -10,7 +10,6 @@ import android.text.InputFilter
 import android.text.InputType
 import android.text.Editable
 import android.text.TextWatcher
-import android.widget.ArrayAdapter
 import android.widget.AdapterView
 import android.widget.Button
 import android.widget.EditText
@@ -44,7 +43,7 @@ class OnlineLookupWorkspace(
         fun input(label: String, password: Boolean = false): EditText {
             text(label, 13f, "#e8f5fa")
             return EditText(context).apply {
-                hint = "Enter value"; contentDescription = label; setSingleLine(true); setTextColor(Color.WHITE); setHintTextColor(Color.parseColor("#a5becb"))
+                hint = "Enter value"; contentDescription = label; setSingleLine(true); styleFieldInput()
                 inputType = if (password) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD else InputType.TYPE_CLASS_NUMBER
                 filters = arrayOf(InputFilter.LengthFilter(if (password) 256 else 11)); card.addView(this, LayoutParams(-1, -2))
             }
@@ -88,8 +87,8 @@ class OnlineLookupWorkspace(
         val area = input("LAC / TAC (decimal)")
         val cell = input("Cell ID (decimal)")
         val radio = Spinner(context).apply {
-            adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, listOf("LTE", "NR", "UMTS", "GSM"))
-            contentDescription = "Radio technology"; card.addView(this)
+            adapter = FieldSpinnerAdapter(context, listOf("LTE", "NR", "UMTS", "GSM"))
+            styleFieldSpinner("Radio technology"); card.addView(this)
         }
         val result = text("Enter the identifiers and choose Look up.", 13f, "#e8f5fa")
         var candidate: OpenCellLookup.LocatedCandidate? = null

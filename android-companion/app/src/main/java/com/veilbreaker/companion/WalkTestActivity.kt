@@ -86,10 +86,10 @@ class WalkTestActivity : Activity() {
         button(body, "Grant phone and location permissions") {
             if (!active) requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.ACCESS_FINE_LOCATION), PERMISSIONS)
         }
-        cellular = CheckBox(this).apply { text = "Cellular observations"; setTextColor(Color.WHITE); isChecked = true; body.addView(this) }
-        wifi = CheckBox(this).apply { text = "Cached Wi-Fi observations"; setTextColor(Color.WHITE); isChecked = true; body.addView(this) }
-        wifiScan = CheckBox(this).apply { text = "Request Wi-Fi scans (Android may throttle)"; setTextColor(Color.WHITE); isChecked = true; body.addView(this) }
-        sim = Spinner(this).apply { contentDescription = "Choose SIM for walk test"; body.addView(this) }
+        cellular = CheckBox(this).apply { text = "Cellular observations"; styleFieldCheckBox(); isChecked = true; body.addView(this) }
+        wifi = CheckBox(this).apply { text = "Cached Wi-Fi observations"; styleFieldCheckBox(); isChecked = true; body.addView(this) }
+        wifiScan = CheckBox(this).apply { text = "Request Wi-Fi scans (Android may throttle)"; styleFieldCheckBox(); isChecked = true; body.addView(this) }
+        sim = Spinner(this).apply { styleFieldSpinner("Choose SIM for walk test"); body.addView(this) }
         status = label(body, "Choose sources and a SIM if using cellular, then start.", 13f)
         start = button(body, "Start walk test", true) { if (active) stopSession("completed", "Stopped by operator.") else startSession() }
         label(body, "Saved walk sessions", 18f, true)
@@ -383,7 +383,7 @@ class WalkTestActivity : Activity() {
         if (samples.length() > 0) {
             label(container, "Inspect a sample", 16f, true)
             val selector = Spinner(this).apply {
-                contentDescription = "Choose a saved walk sample"
+                styleFieldSpinner("Choose a saved walk sample")
                 adapter = FieldSpinnerAdapter(this@WalkTestActivity, (0 until samples.length()).map { index ->
                     "Sample ${index + 1} · ${samples.optJSONObject(index)?.optString("received_utc") ?: "time unavailable"}"
                 })

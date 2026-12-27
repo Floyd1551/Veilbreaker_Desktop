@@ -259,7 +259,7 @@ class SurveyWorkspace(
                 val name = EditText(context).apply {
                     hint = "Survey name"; contentDescription = "Survey name"; setSingleLine(true)
                     isEnabled = !busy
-                    setTextColor(Color.WHITE); setHintTextColor(Color.LTGRAY)
+                    styleFieldInput()
                     filters = arrayOf(android.text.InputFilter.LengthFilter(80)); setText(requestedName)
                     addTextChangedListener(object : TextWatcher {
                         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) { }
@@ -519,7 +519,7 @@ class SurveyWorkspace(
         val entry = EditText(context).apply {
             hint = "Example: concrete pillar between antenna and test point"
             contentDescription = "Operator observation for survey point"
-            setTextColor(Color.WHITE); setHintTextColor(Color.LTGRAY)
+            styleFieldInput()
             setText(noteDrafts[captureId] ?: existing); minLines = 3
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             filters = arrayOf(android.text.InputFilter.LengthFilter(500))

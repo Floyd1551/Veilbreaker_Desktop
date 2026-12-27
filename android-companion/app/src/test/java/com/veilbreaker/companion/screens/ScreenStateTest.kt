@@ -7,9 +7,11 @@ import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.Spinner
 import android.widget.TextView
 import android.util.AtomicFile
 import com.veilbreaker.companion.CaptureSerializer
+import com.veilbreaker.companion.GpsMapActivity
 import com.veilbreaker.companion.MainActivity
 import com.veilbreaker.companion.WorkspacePage
 import org.junit.After
@@ -111,5 +113,28 @@ class ScreenStateTest {
         assertTrue(buttons(diagnose, "Review latest saved capture").all { it.isEnabled })
         assertTrue(reviewReason !in visibleTexts(diagnose))
         assertTrue(button(launch(WorkspacePage.REPORTS), "Browse captured cells").isEnabled)
+    }
+
+    @Test fun simChooserIsNamed() {
+        val spinners = allViews(root(launch(WorkspacePage.DIAGNOSE, 0))).filterIsInstance<Spinner>()
+        assertTrue(spinners.map { it.contentDescription }.toString(), spinners.any { it.contentDescription == "Choose SIM for capture" })
+    }
+
+    @Test fun toolsCategoryStillFilters() {
+        val activity = launch(WorkspacePage.TOOLS)
+        val category = allViews(root(activity)).filterIsInstance<Spinner>().single { it.contentDescription == "Calculator category" }
+        fun count() = visibleTexts(activity).single { it.endsWith("· tap to open") }
+        val all = count()
+        category.setSelection(1)
+        ScreenCapture.settle(activity)
+        assertEquals(category.getItemAtPosition(1).toString(), (category.selectedView as TextView).text.toString())
+        assertTrue("$all then ${count()}", count() != all)
+    }
+
+    @Test fun mapKeyNamesMarkerShapes() {
+        val activity = Robolectric.buildActivity(GpsMapActivity::class.java).setup().get()
+        ScreenCapture.settle(activity)
+        assertTrue(visibleTexts(activity).toString(),
+            "Cyan circle: live · Purple square: saved. Rings show approximate location uncertainty, not coverage." in visibleTexts(activity))
     }
 }

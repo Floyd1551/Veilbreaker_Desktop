@@ -271,11 +271,11 @@ class MainActivity : Activity() {
         fun section():LinearLayout = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;sectionRoot.addView(this);diagnoseSections.add(this) }
         val cellularSection=section()
         val inputs=card(cellularSection,"Phone inputs")
-        cellularChoice=CheckBox(this).apply { text="Cellular measurements";textSize=14f;isChecked=true;inputs.addView(this) }
-        locationChoice=CheckBox(this).apply { text="Record phone location (GPS)";textSize=14f;isChecked=false;inputs.addView(this) }
+        cellularChoice=CheckBox(this).apply { text="Cellular measurements";styleFieldCheckBox();isChecked=true;inputs.addView(this) }
+        locationChoice=CheckBox(this).apply { text="Record phone location (GPS)";styleFieldCheckBox();isChecked=false;inputs.addView(this) }
         text(inputs,"Location is optional. Coordinates are recorded only when enabled. No SIM is needed for location-only capture.")
         button(inputs,"Permissions and refresh SIMs") { if(allowed()) refresh() else requestPermissions(permissions,1) }
-        subscriptions=Spinner(this);inputs.addView(subscriptions)
+        subscriptions=Spinner(this).apply { styleFieldSpinner("Choose SIM for capture") };inputs.addView(subscriptions)
         cellularCaptureReadiness=text(inputs,"Checking phone inputs…",12f)
         text(inputs,"A snapshot replaces the latest capture. Archive or export earlier evidence if you need to keep it.",12f)
         cellularCaptureButton=button(inputs,"Capture cellular evidence",true) { takeSnapshot(null) }
@@ -460,7 +460,7 @@ class MainActivity : Activity() {
         if(connection!=null) return
         val selectedId=choices.getOrNull(subscriptions.selectedItemPosition-1)?.subscriptionId
         choices=try { if(checkSelfPermission(Manifest.permission.READ_PHONE_STATE)==PackageManager.PERMISSION_GRANTED) getSystemService(SubscriptionManager::class.java).activeSubscriptionInfoList ?: emptyList() else emptyList() } catch(_:SecurityException) { emptyList() }
-        subscriptions.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,listOf("Choose a SIM")+choices.map { "SIM ${it.simSlotIndex+1} · ${it.displayName}" })
+        subscriptions.adapter=FieldSpinnerAdapter(this,listOf("Choose a SIM")+choices.map { "SIM ${it.simSlotIndex+1} · ${it.displayName}" })
         subscriptions.setSelection(SimSelection.spinnerPosition(choices.map { it.subscriptionId },selectedId))
         subscriptions.isEnabled=cellularChoice.isChecked
         updateCaptureReadiness()

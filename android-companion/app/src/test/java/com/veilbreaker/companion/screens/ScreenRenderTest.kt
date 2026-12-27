@@ -45,6 +45,12 @@ class ScreenRenderTest {
         assertTrue("$name was not shut down", activity.isDestroyed)
     }
 
+    /** Every control is at least 48 dp and named; clipped text is still only reported. */
+    private fun assertTouchableAndNamed(findings: List<LayoutFinding>) {
+        val bad = findings.filter { it.kind == "small-target" || it.kind == "unlabelled-control" }
+        assertTrue(bad.joinToString("\n") { "${it.screen} ${it.kind} ${it.viewId} '${it.text}' ${it.detail}" }, bad.isEmpty())
+    }
+
     @Test fun everyMainPageRenders() {
         val findings = mutableListOf<LayoutFinding>()
         var count = 0
@@ -57,6 +63,7 @@ class ScreenRenderTest {
         }
         assertEquals(27, count)
         ScreenCapture.writeFindings("main", findings)
+        assertTouchableAndNamed(findings)
     }
 
     @Test fun secondaryActivitiesRender() {
@@ -71,6 +78,7 @@ class ScreenRenderTest {
             render(Robolectric.buildActivity(type).setup(), "$name-fs${(scale * 100).toInt()}", findings)
         }
         ScreenCapture.writeFindings("secondary", findings)
+        assertTouchableAndNamed(findings)
     }
 
     /** Android 13 and earlier scale text linearly; Android 14+ compresses large sizes, so 200% is rendered on both. */
@@ -85,6 +93,7 @@ class ScreenRenderTest {
             render(Robolectric.buildActivity(type).setup(), "$name-fs200-api33", findings)
         }
         ScreenCapture.writeFindings("api33", findings)
+        assertTouchableAndNamed(findings)
     }
 
     @Test fun findingsReportHasHeader() {

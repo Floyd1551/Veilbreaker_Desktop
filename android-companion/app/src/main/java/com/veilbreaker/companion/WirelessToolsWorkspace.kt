@@ -48,7 +48,7 @@ class WirelessToolsWorkspace(context: Context) : LinearLayout(context) {
 
     private fun input(parent: LinearLayout, label: String, decimal: Boolean): EditText = EditText(context).apply {
         hint = label; contentDescription = label; setSingleLine(true)
-        setTextColor(bright); setHintTextColor(pale)
+        styleFieldInput()
         inputType = InputType.TYPE_CLASS_NUMBER or (if (decimal) InputType.TYPE_NUMBER_FLAG_SIGNED or InputType.TYPE_NUMBER_FLAG_DECIMAL else 0)
         filters = arrayOf(InputFilter.LengthFilter(32)); parent.addView(this)
     }
@@ -72,7 +72,7 @@ class WirelessToolsWorkspace(context: Context) : LinearLayout(context) {
         addText(section, "Select the band first: channel numbers overlap between bands.", 13f)
         val band = Spinner(context).apply {
             adapter = FieldSpinnerAdapter(context, listOf("2.4 GHz", "5 GHz", "6 GHz"))
-            contentDescription = "Wi-Fi band"; section.addView(this)
+            styleFieldSpinner("Wi-Fi band"); section.addView(this)
         }
         val channel = input(section, "Channel number", false)
         val frequency = input(section, "Center frequency (MHz)", false)

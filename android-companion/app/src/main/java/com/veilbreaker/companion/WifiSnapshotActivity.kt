@@ -24,7 +24,6 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
 import android.widget.AdapterView
-import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -267,19 +266,19 @@ class WifiSnapshotActivity : Activity() {
         label(filter, "Widths and security capabilities are Android-reported cached details, not a security assessment or proof of channel authorization.", 12f)
         val search = EditText(this).apply {
             hint = "Search SSID or BSSID"; contentDescription = "Search cached Wi-Fi by SSID or BSSID"
-            setSingleLine(true); setTextColor(Color.WHITE); setHintTextColor(color("#a7bac9"))
+            setSingleLine(true); styleFieldInput()
             filters = arrayOf(android.text.InputFilter.LengthFilter(128)); setText(filterQuery)
         }
         filter.addView(search)
         val band = Spinner(this).apply {
-            contentDescription = "Filter cached Wi-Fi by band"
-            adapter = ArrayAdapter(this@WifiSnapshotActivity, android.R.layout.simple_spinner_dropdown_item, listOf("All bands", "2.4 GHz", "5 GHz", "6 GHz"))
+            styleFieldSpinner("Filter cached Wi-Fi by band")
+            adapter = FieldSpinnerAdapter(this@WifiSnapshotActivity, listOf("All bands", "2.4 GHz", "5 GHz", "6 GHz"))
             setSelection(filterBand.ordinal)
         }
         filter.addView(band)
         val order = Spinner(this).apply {
-            contentDescription = "Sort cached Wi-Fi"
-            adapter = ArrayAdapter(this@WifiSnapshotActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Strongest signal first", "Frequency", "Newest cached sample first"))
+            styleFieldSpinner("Sort cached Wi-Fi")
+            adapter = FieldSpinnerAdapter(this@WifiSnapshotActivity, listOf("Strongest signal first", "Frequency", "Newest cached sample first"))
             setSelection(filterOrder.ordinal)
         }
         filter.addView(order)

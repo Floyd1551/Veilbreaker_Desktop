@@ -122,7 +122,7 @@ class GpsMapActivity : Activity() {
         text("Position key", 15f).apply {
             setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#edf5f8")); setPadding(0, dp(12), 0, dp(2))
         }
-        text("Cyan: live · Purple: saved. Circles indicate approximate location uncertainty, not coverage.", 12f).apply {
+        text("Cyan circle: live · Purple square: saved. Rings show approximate location uncertainty, not coverage.", 12f).apply {
             setTextColor(Color.parseColor("#a8bdcb")); setPadding(0, 0, 0, dp(10))
         }
         val onlinePanel = LinearLayout(this).apply {
@@ -197,9 +197,9 @@ class GpsMapActivity : Activity() {
         })
         val labels = listOf("West longitude", "South latitude", "East longitude", "North latitude")
         fields = labels.map { label ->
-            EditText(this).apply { hint = label; contentDescription = label; setSingleLine(true); setTextColor(Color.WHITE); setHintTextColor(Color.LTGRAY); inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_SIGNED or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL; imageOptions.addView(this) }
+            EditText(this).apply { hint = label; contentDescription = label; setSingleLine(true); styleFieldInput(); inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_SIGNED or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL; imageOptions.addView(this) }
         }
-        source = EditText(this).apply { hint = "Image source / attribution"; contentDescription = "Image source and attribution"; setSingleLine(true); setTextColor(Color.WHITE); setHintTextColor(Color.LTGRAY); filters = arrayOf(android.text.InputFilter.LengthFilter(120)); imageOptions.addView(this) }
+        source = EditText(this).apply { hint = "Image source / attribution"; contentDescription = "Image source and attribution"; setSingleLine(true); styleFieldInput(); filters = arrayOf(android.text.InputFilter.LengthFilter(120)); imageOptions.addView(this) }
         imageInfo = TextView(this).apply { textSize = 13f; setTextColor(Color.parseColor("#d4e2ed")); setPadding(0, dp(5), 0, dp(5)); imageOptions.addView(this) }
         imageOptions.addView(Button(this).apply { text = "Choose local map image…"; styleButton(this); setOnClickListener {
             val values = fields.map { it.text.toString().trim().toDoubleOrNull() }
@@ -427,7 +427,7 @@ class GpsPlotView(context: Context) : View(context) {
                     paint.color = color; paint.alpha = 80; paint.style = Paint.Style.STROKE; paint.strokeWidth = 2f
                     canvas.drawOval(x-rx,y-ry,x+rx,y+ry,paint); paint.style = Paint.Style.FILL; paint.alpha = 255
                 }
-                paint.color = color; canvas.drawCircle(x, y, 6f * resources.displayMetrics.density, paint)
+                PositionMarker.draw(canvas, x, y, fix !== live, color, resources.displayMetrics.density, paint)
                 val label = if (index < saved.size) savedLabels?.getOrNull(index) else null
                 if (label != null) {
                     paint.color = Color.WHITE; paint.textSize = 12f * resources.displayMetrics.scaledDensity

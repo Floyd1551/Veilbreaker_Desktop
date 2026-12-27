@@ -15,7 +15,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.AdapterView
-import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -66,7 +65,7 @@ class NetworkTopologyWorkspace(context: Context) : LinearLayout(context) {
         label("Node name", 13f, bright)
         val name = EditText(context).apply {
             hint = "Device or location"; contentDescription = "New topology node name"; setSingleLine(true)
-            setTextColor(bright); setHintTextColor(pale); filters = arrayOf(InputFilter.LengthFilter(24))
+            styleFieldInput(); filters = arrayOf(InputFilter.LengthFilter(24))
             this@NetworkTopologyWorkspace.addView(this, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }
         status = label("Add up to 12 nodes and 30 links.", 13f, cyan)
@@ -143,18 +142,11 @@ class NetworkTopologyWorkspace(context: Context) : LinearLayout(context) {
     }
 
     private fun spinner(description: String) = Spinner(context).apply {
-        contentDescription = description
+        styleFieldSpinner(description)
         this@NetworkTopologyWorkspace.addView(this, LayoutParams(-1, -2))
     }
 
-    private fun adapter(values: List<String>) = object : ArrayAdapter<String>(context, android.R.layout.simple_spinner_item, values) {
-        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View = row(position)
-        override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View = row(position)
-        private fun row(position: Int): TextView = TextView(context).apply {
-            text = getItem(position); textSize = 14f; setTextColor(bright)
-            setBackgroundColor(Color.parseColor("#172f40")); setPadding(dp(12), dp(12), dp(12), dp(12))
-        }
-    }
+    private fun adapter(values: List<String>) = FieldSpinnerAdapter(context, values)
 
     private fun commit(next: TopologyEditor.State) {
         if (history.size == 20) history.removeFirst()

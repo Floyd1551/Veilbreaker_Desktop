@@ -92,8 +92,7 @@ class BasemapView(context: Context) : View(context) {
                 paint.color = color; paint.alpha = 140; paint.style = Paint.Style.STROKE; paint.strokeWidth = 2f * density
                 canvas.drawCircle(x, y, radius, paint); paint.style = Paint.Style.FILL; paint.alpha = 255
             }
-            paint.color = Color.BLACK; canvas.drawCircle(x, y, 8f * density, paint)
-            paint.color = color; canvas.drawCircle(x, y, 6f * density, paint)
+            PositionMarker.draw(canvas, x, y, index < saved.size, color, density, paint)
             val label = if (index < saved.size) labels?.getOrNull(index) else null
             if (label != null) {
                 paint.color = Color.BLACK; paint.style = Paint.Style.STROKE; paint.strokeWidth = 3f * density; paint.textSize = 12f * resources.displayMetrics.scaledDensity

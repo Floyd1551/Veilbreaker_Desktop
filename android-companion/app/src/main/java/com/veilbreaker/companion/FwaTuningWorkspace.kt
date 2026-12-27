@@ -29,7 +29,7 @@ class FwaTuningWorkspace(context: Context, private val captureProvider: () -> JS
         return EditText(context).apply {
             hint = if (numeric) "Optional unless stated" else "Enter position label"; contentDescription = label; setSingleLine(true)
             inputType = if (numeric) InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED else InputType.TYPE_CLASS_TEXT
-            filters = arrayOf(InputFilter.LengthFilter(if (numeric) 24 else 60)); setTextColor(Color.WHITE); setHintTextColor(Color.parseColor("#a5becb")); this@FwaTuningWorkspace.addView(this)
+            filters = arrayOf(InputFilter.LengthFilter(if (numeric) 24 else 60)); styleFieldInput(); this@FwaTuningWorkspace.addView(this)
         }
     }
     private fun action(label: String, block: () -> Unit): Button = Button(context).apply {

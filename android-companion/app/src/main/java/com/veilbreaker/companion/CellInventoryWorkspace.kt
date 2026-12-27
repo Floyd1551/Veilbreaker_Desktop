@@ -10,7 +10,6 @@ import android.text.InputFilter
 import android.text.TextWatcher
 import android.view.View
 import android.widget.AdapterView
-import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -38,7 +37,7 @@ class CellInventoryWorkspace(context:Context): LinearLayout(context) {
         addView(text("Latest saved observation per SIM · recorded cell reports, not an exhaustive scan. Search radio, band, PCI or identity.",12f))
         search.apply {
             hint="Search cells…";contentDescription="Search captured cellular inventory";setSingleLine(true)
-            setTextColor(Color.WHITE);setHintTextColor(Color.LTGRAY);filters=arrayOf(InputFilter.LengthFilter(120))
+            styleFieldInput();filters=arrayOf(InputFilter.LengthFilter(120))
             addTextChangedListener(object:TextWatcher {
                 override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int) {}
                 override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int) { expanded=null;render() }
@@ -47,8 +46,8 @@ class CellInventoryWorkspace(context:Context): LinearLayout(context) {
         }
         addView(search,LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.WRAP_CONTENT))
         addView(Spinner(context).apply {
-            contentDescription="Cell role filter"
-            adapter=ArrayAdapter(context,android.R.layout.simple_spinner_dropdown_item,listOf("All cell roles","Serving / registered","Not registered","Unclassified"))
+            styleFieldSpinner("Cell role filter")
+            adapter=FieldSpinnerAdapter(context,listOf("All cell roles","Serving / registered","Not registered","Unclassified"))
             onItemSelectedListener=object:AdapterView.OnItemSelectedListener {
                 override fun onNothingSelected(parent:AdapterView<*>?) {}
                 override fun onItemSelected(parent:AdapterView<*>?,view:View?,position:Int,id:Long) {

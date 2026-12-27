@@ -12,7 +12,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.text.InputType
 import android.view.View
-import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -66,12 +65,12 @@ class NetworkTestWorkspace(context: Context) : LinearLayout(context) {
         label("NETWORK TEST", 16f, true)
         label("Choose a transport and enter a trusted HTTPS download URL. A request is made only when you run the test.")
         transport = Spinner(context).apply {
-            adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, listOf("Choose transport", "Cellular", "Wi-Fi"))
-            contentDescription = "Network test transport"; this@NetworkTestWorkspace.addView(this)
+            adapter = FieldSpinnerAdapter(context, listOf("Choose transport", "Cellular", "Wi-Fi"))
+            styleFieldSpinner("Network test transport"); this@NetworkTestWorkspace.addView(this)
         }
         address = EditText(context).apply {
             hint = "https://your-server.example/test-file"; contentDescription = "HTTPS test URL"
-            setSingleLine(true); setTextColor(Color.WHITE); setHintTextColor(Color.LTGRAY)
+            setSingleLine(true); styleFieldInput()
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             filters = arrayOf(android.text.InputFilter.LengthFilter(2048)); this@NetworkTestWorkspace.addView(this)
         }

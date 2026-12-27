@@ -35,7 +35,7 @@ class WirelessReferenceWorkspace(context: Context) : LinearLayout(context) {
         search.apply {
             hint = "Search: RSRP, BSSID, SINR, concrete…"
             contentDescription = "Search wireless field reference"
-            setSingleLine(true); setTextColor(Color.WHITE); setHintTextColor(Color.LTGRAY)
+            setSingleLine(true); styleFieldInput()
             filters = arrayOf(android.text.InputFilter.LengthFilter(120))
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -45,7 +45,7 @@ class WirelessReferenceWorkspace(context: Context) : LinearLayout(context) {
         }
         addView(search, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         val categorySpinner = Spinner(context).apply {
-            contentDescription = "Reference category"
+            styleFieldSpinner("Reference category")
             adapter = FieldSpinnerAdapter(context, WirelessReferenceLibrary.categories)
             onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                 override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {

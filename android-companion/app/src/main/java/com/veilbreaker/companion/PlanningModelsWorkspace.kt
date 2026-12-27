@@ -14,7 +14,6 @@ import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.View
 import android.widget.AdapterView
-import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -43,8 +42,8 @@ class PlanningModelsWorkspace(context: Context, private val captureProvider: () 
         text(this, "PLANNING MODELS", 12f, cyan, true)
         text(this, "Offline planning models use entered values. Results are estimates, not captured evidence; verify them on site. Wi-Fi and FWA inputs can be saved explicitly on this phone.", 13f)
         val selector = Spinner(context).apply {
-            contentDescription = "Planning model"
-            adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item,
+            styleFieldSpinner("Planning model")
+            adapter = FieldSpinnerAdapter(context,
                 listOf("Wi-Fi AP planning", "Cellular FWA placement & tuning", "Network topology"))
         }
         modelSelector = selector
@@ -74,7 +73,7 @@ class PlanningModelsWorkspace(context: Context, private val captureProvider: () 
     private fun input(parent: LinearLayout, label: String, number: Boolean = true, multiline: Boolean = false): EditText {
         text(parent, label, 12f)
         return EditText(context).apply {
-            hint = "Enter value"; contentDescription = label; setTextColor(bright); setHintTextColor(pale)
+            hint = "Enter value"; contentDescription = label; styleFieldInput()
             inputType = if (number) InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
                 else InputType.TYPE_CLASS_TEXT or (if (multiline) InputType.TYPE_TEXT_FLAG_MULTI_LINE else 0)
             if (!multiline) setSingleLine(true) else { minLines = 2; maxLines = 6 }

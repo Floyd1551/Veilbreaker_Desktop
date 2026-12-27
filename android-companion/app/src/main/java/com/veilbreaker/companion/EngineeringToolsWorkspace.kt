@@ -46,12 +46,12 @@ class EngineeringToolsWorkspace(context: Context) : LinearLayout(context) {
         browser = LinearLayout(context).apply { orientation = VERTICAL; this@EngineeringToolsWorkspace.addView(this) }
         search = EditText(context).apply {
             hint = "Search calculators"; contentDescription = "Search calculators"; setSingleLine(true)
-            setTextColor(bright); setHintTextColor(muted); filters = arrayOf(InputFilter.LengthFilter(100))
+            styleFieldInput(); filters = arrayOf(InputFilter.LengthFilter(100))
             browser.addView(this)
         }
         val categories = listOf("All categories") + EngineeringToolCatalog.tools.map { it.category }.distinct().sorted()
         Spinner(context).apply {
-            contentDescription = "Calculator category"
+            styleFieldSpinner("Calculator category")
             adapter = FieldSpinnerAdapter(context, categories)
             onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                 override fun onNothingSelected(parent: AdapterView<*>?) {}
@@ -209,7 +209,7 @@ class EngineeringToolsWorkspace(context: Context) : LinearLayout(context) {
             EditText(context).apply {
                 hint = "Enter value"; contentDescription = field; setSingleLine(true)
                 inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED or InputType.TYPE_NUMBER_FLAG_DECIMAL
-                filters = arrayOf(InputFilter.LengthFilter(32)); setTextColor(bright); setHintTextColor(muted); card.addView(this)
+                filters = arrayOf(InputFilter.LengthFilter(32)); styleFieldInput(); card.addView(this)
             }
         }
         val result = label(card, "Enter values to calculate.", 14f, cyan, true)
