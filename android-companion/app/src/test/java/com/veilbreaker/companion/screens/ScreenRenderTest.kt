@@ -45,10 +45,13 @@ class ScreenRenderTest {
         assertTrue("$name was not shut down", activity.isDestroyed)
     }
 
-    /** Every control is at least 48 dp and named; clipped text is still only reported. */
+    /** Every control is at least 48 dp and named, and no text is cut off except deliberate ellipsis. */
     private fun assertTouchableAndNamed(findings: List<LayoutFinding>) {
         val bad = findings.filter { it.kind == "small-target" || it.kind == "unlabelled-control" }
         assertTrue(bad.joinToString("\n") { "${it.screen} ${it.kind} ${it.viewId} '${it.text}' ${it.detail}" }, bad.isEmpty())
+        // Deliberately ellipsized previews (Tools list) are the only clipped text allowed.
+        val clipped = findings.filter { it.kind == "clipped-text" && !it.detail.startsWith("ellipsized") }
+        assertTrue(clipped.joinToString("\n") { "${it.screen} ${it.viewId} '${it.text}' ${it.detail}" }, clipped.isEmpty())
     }
 
     @Test fun everyMainPageRenders() {

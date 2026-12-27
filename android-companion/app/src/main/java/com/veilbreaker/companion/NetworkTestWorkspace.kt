@@ -62,8 +62,9 @@ class NetworkTestWorkspace(context: Context) : LinearLayout(context) {
             adapter = FieldSpinnerAdapter(context, listOf("Choose transport", "Cellular", "Wi-Fi"))
             styleFieldSpinner("Network test transport"); this@NetworkTestWorkspace.addView(this)
         }
+        label("Test file URL (HTTPS)")
         address = EditText(context).apply {
-            hint = "https://your-server.example/test-file"; contentDescription = "HTTPS test URL"
+            hint = "https://…"; contentDescription = "HTTPS test URL"
             setSingleLine(true); styleFieldInput()
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             filters = arrayOf(android.text.InputFilter.LengthFilter(2048)); this@NetworkTestWorkspace.addView(this)

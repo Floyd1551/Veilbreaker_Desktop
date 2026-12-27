@@ -67,7 +67,6 @@ class CaptureArchiveWorkspace(
     }
     private fun render() {
         body.removeAllViews()
-        body.addView(text("Saved capture copies", 16f, true))
         action(body, if (expanded) "Hide capture archive" else "Open capture archive") { expanded = !expanded; render() }
         if (!expanded) {
             body.addView(text(if (busy) "Checking archive…" else if (loaded) "${captures.size} saved capture copies" else "Archive status unavailable; open to retry.", 12f))

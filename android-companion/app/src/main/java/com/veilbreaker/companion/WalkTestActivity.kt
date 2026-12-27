@@ -58,6 +58,7 @@ class WalkTestActivity : Activity() {
     private var lastElapsed = -1L
     private var lastWifiScanAttempt: Long? = null
     private var exportId: String? = null
+    private var limitsOpen = false
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
     private fun now() = Instant.now().toString()
     private fun label(parent: LinearLayout, value: String, size: Float = 14f, bold: Boolean = false) = TextView(this).apply {
@@ -74,6 +75,7 @@ class WalkTestActivity : Activity() {
         super.onCreate(state)
         store = WalkSessionStore(this); location = PhoneLocation(this)
         exportId = state?.getString("walk_export_id")
+        limitsOpen = state?.getBoolean("walk_limits_open") ?: false
         window.statusBarColor = Color.parseColor("#09141f"); window.navigationBarColor = Color.parseColor("#09141f")
         val scroll = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(Color.parseColor("#09141f")) }
         body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(24)) }
@@ -81,7 +83,16 @@ class WalkTestActivity : Activity() {
         button(body, "‹  Back to workspace") { finish() }
         label(body, "Walk test", 24f, true)
         label(body, "Record a foreground route with phone location, cellular and Wi-Fi observations. The screen stays awake while recording; leaving stops and saves the partial session.", 13f)
-        label(body, "Wi-Fi reads cached Android results. Optional scan requests may be throttled or fail and do not guarantee new results. Cellular and Wi-Fi readings may be old or missing; timestamps and ages are saved, but position alignment is not verified.", 13f)
+        // The Wi-Fi and timing caveats stay one tap away instead of filling the first screen.
+        lateinit var limitsToggle: Button
+        lateinit var limits: TextView
+        fun showLimits() {
+            limits.visibility = if (limitsOpen) View.VISIBLE else View.GONE
+            limitsToggle.text = if (limitsOpen) "Hide Wi-Fi and timing limits" else "About Wi-Fi and timing limits"
+        }
+        limitsToggle = button(body, "About Wi-Fi and timing limits") { limitsOpen = !limitsOpen; showLimits() }
+        limits = label(body, "Wi-Fi reads cached Android results. Optional scan requests may be throttled or fail and do not guarantee new results. Cellular and Wi-Fi readings may be old or missing; timestamps and ages are saved, but position alignment is not verified.", 13f)
+        showLimits()
         label(body, "Sessions can contain precise locations, cell identifiers, network names and BSSIDs. They stay on this phone until you export them. Walk sessions are not yet survey points or heat maps.", 13f)
         button(body, "Grant phone and location permissions") {
             if (!active) requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.ACCESS_FINE_LOCATION), PERMISSIONS)
@@ -105,6 +116,7 @@ class WalkTestActivity : Activity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         exportId?.let { outState.putString("walk_export_id", it) }
+        outState.putBoolean("walk_limits_open", limitsOpen)
         super.onSaveInstanceState(outState)
     }
 

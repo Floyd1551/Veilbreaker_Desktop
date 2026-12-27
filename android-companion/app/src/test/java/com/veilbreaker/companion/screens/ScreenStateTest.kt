@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.Spinner
 import android.widget.TextView
 import android.util.AtomicFile
@@ -15,6 +16,7 @@ import com.veilbreaker.companion.GpsMapActivity
 import com.veilbreaker.companion.MainActivity
 import com.veilbreaker.companion.NetworkInventoryWorkspace
 import com.veilbreaker.companion.NetworkTestWorkspace
+import com.veilbreaker.companion.WalkTestActivity
 import com.veilbreaker.companion.WifiSnapshotActivity
 import com.veilbreaker.companion.plotCaption
 import com.veilbreaker.companion.WorkspacePage
@@ -201,5 +203,40 @@ class ScreenStateTest {
         val test = views.filterIsInstance<NetworkTestWorkspace>().single()
         val interfaces = views.filterIsInstance<NetworkInventoryWorkspace>().single()
         assertTrue("gap ${interfaces.top - test.bottom}px", interfaces.top - test.bottom >= (8 * test.resources.displayMetrics.density).toInt())
+    }
+
+    @Test fun urlFieldHasVisibleLabelAndShortHint() {
+        val activity = launch(WorkspacePage.DIAGNOSE, 2)
+        assertTrue("Test file URL (HTTPS)" in visibleTexts(activity))
+        val field = allViews(root(activity)).filterIsInstance<EditText>().single { it.contentDescription == "HTTPS test URL" }
+        assertEquals("https://…", field.hint.toString())
+    }
+
+    @Test fun archiveHasOneHeading() {
+        val activity = launch(WorkspacePage.REPORTS)
+        assertTrue("Capture archive" in visibleTexts(activity))
+        assertTrue(textViews(activity, "Saved capture copies").isEmpty())
+    }
+
+    private val walkLimits = "Wi-Fi reads cached Android results. Optional scan requests may be throttled or fail and do not guarantee new results. Cellular and Wi-Fi readings may be old or missing; timestamps and ages are saved, but position alignment is not verified."
+
+    @Test fun walkLimitsCollapsedUntilAsked() {
+        val activity = Robolectric.buildActivity(WalkTestActivity::class.java).setup().get()
+        ScreenCapture.settle(activity)
+        assertFalse(walkLimits in visibleTexts(activity))
+        button(activity, "About Wi-Fi and timing limits").performClick()
+        assertTrue(walkLimits in visibleTexts(activity))
+        button(activity, "Hide Wi-Fi and timing limits").performClick()
+        assertFalse(walkLimits in visibleTexts(activity))
+    }
+
+    @Test fun walkLimitsStayOpenAfterRecreate() {
+        val state = Bundle().apply { putBoolean("walk_limits_open", true) }
+        val controller = Robolectric.buildActivity(WalkTestActivity::class.java).setup(state)
+        val activity = controller.get()
+        ScreenCapture.settle(activity)
+        assertTrue(walkLimits in visibleTexts(activity))
+        val saved = Bundle().also { controller.saveInstanceState(it) }
+        assertTrue(saved.getBoolean("walk_limits_open"))
     }
 }
