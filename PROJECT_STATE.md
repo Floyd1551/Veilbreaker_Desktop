@@ -21,7 +21,7 @@ Use `git log` for the exact head; this file is not updated on every commit.
 | --- | --- |
 | Desktop and CLI source | **1.0.0** in `pyproject.toml` and `src/veilbreaker/__init__.py`, tag `v1.0.0` (owner go-ahead 2026-12-27) |
 | Veilbreaker Mobile source | **0.8.40-dev**, version code 49, application ID `com.veilbreaker.companion`. Updated on 2026-12-26 for the Desktop work (D-3): calculators, private networks, branding and notices |
-| Owner's installed Desktop | Installed from CI builds of this branch over earlier builds, keeping history and offline data. The handoff log records each install and its commit |
+| Owner's installed Desktop | **1.0.0**, built on the owner's PC from `e5944e0` with the map, MCC 310–314 cell reference and FCC snapshot, installed over 0.77.0rc1 on 2026-12-27 with history and offline data kept. The handoff log records each install and its commit |
 
 ## Repository structure
 

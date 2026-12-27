@@ -105,9 +105,9 @@ pyproj 3.7.2. Cell matching remains usable without those GIS packages. Linux sou
 support is retained; Linux native packaging has not been validated on this host.
 
 Numerical and workflow tests use synthetic references/DEMs. A small real USGS
-3DEP Dallas extract was sampled as an adapter check. The supplied MCC 311 OpenCellID
-country export is available for local cell-reference testing. It does not cover all
-US MCCs, and community-estimated positions are not verified physical structures.
+3DEP Dallas extract was sampled as an adapter check. The 1.0.0 Windows installer includes one
+cell reference merged from the OpenCellID exports for MCC 310 to 314, downloaded
+2026-12-27. Community-estimated positions are not verified physical structures.
 No surveyed tower/antenna endpoint was supplied, so serving-site and field LOS
 validation remain outstanding. The supplied application does not include a tower
 inventory or a national DEM.
