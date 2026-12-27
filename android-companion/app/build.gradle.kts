@@ -13,8 +13,18 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { buildConfig = true }
     sourceSets["main"].assets.srcDir("../../src/veilbreaker/assets/cellular")
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all { test ->
+                test.maxHeapSize = "2g"
+                System.getenv("ROBOLECTRIC_REPO_URL")?.let { url -> test.systemProperty("robolectric.dependency.repo.url", url) }
+            }
+        }
+    }
 }
 dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+    testImplementation("org.robolectric:robolectric:4.18")
 }
