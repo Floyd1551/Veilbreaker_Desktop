@@ -1,7 +1,9 @@
 package com.veilbreaker.companion
 
+import android.app.Activity
 import android.app.AlertDialog
-import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -17,25 +19,26 @@ import android.widget.ScrollView
 import android.widget.TextView
 import org.json.JSONObject
 import java.time.Instant
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
  * The phone's projects: named groups of captures, surveys and walks from one site.
  * A project holds references only; removing an item or deleting a project leaves the item on the phone.
  * Store reads and writes run on the caller's worker through [change] and [Snapshot.read].
+ * Bundles are written to and read from a file the person picks; the app never chooses a location itself.
  */
 class ProjectsWorkspace(
-    context: Context,
-    private val onExport: (JSONObject?) -> Unit,
-    private val onRestore: () -> Unit,
+    private val activity: Activity,
     private val change: (work: () -> String) -> Unit,
-) : LinearLayout(context) {
+) : LinearLayout(activity) {
 
     /** Everything the card shows, read together on the store worker. */
     class Snapshot(val projects: MobileProjectStore.Listing, val latestCapture: JSONObject?, val archived: List<JSONObject>,
                    val surveys: MobileSurveyStore.Listing, val walks: WalkSessionStore.Listing, val currentSha: Map<String, String?>) {
         companion object {
-            fun read(context: Context): Snapshot {
+            fun read(context: android.content.Context): Snapshot {
                 val projects = MobileProjectStore(context).list()
                 val latest = runCatching { ProjectBundleSources.latestCaptureBytes(context)?.let { JSONObject(String(it, Charsets.UTF_8)) } }.getOrNull()
                 val archived = runCatching { MobileCaptureArchiveStore(context).list() }.getOrDefault(emptyList())
@@ -55,6 +58,9 @@ class ProjectsWorkspace(
     private var openId: String? = null
     private var busyMessage: String? = null
     private var status = ""
+    private var externalEnabled = true
+    /** The project id to export, "" for everything, or null when no export picker is open. */
+    private var pendingExport: String? = null
 
     init { orientation = VERTICAL; render() }
 
@@ -69,6 +75,9 @@ class ProjectsWorkspace(
     /** A message while an export or restore runs; null when it is done. Actions are disabled while busy. */
     fun setBusy(message: String?) { busyMessage = message; render() }
 
+    /** Export and restore open the file picker, so they are off during a capture or a Desktop session. */
+    fun setExternalEnabled(enabled: Boolean) { if (externalEnabled != enabled) { externalEnabled = enabled; render() } }
+
     /** Called with the result of a [change]; the caller then reads a new [Snapshot]. */
     fun finish(message: String) { busyMessage = null; status = message; render() }
 
@@ -78,9 +87,10 @@ class ProjectsWorkspace(
         setPadding(0, dp(4), 0, dp(4)); parent.addView(this)
     }
 
-    private fun action(parent: LinearLayout, title: String, primary: Boolean = false, description: String? = null, click: () -> Unit) =
+    private fun action(parent: LinearLayout, title: String, primary: Boolean = false, description: String? = null,
+                       external: Boolean = false, click: () -> Unit) =
         Button(context).apply {
-            text = title; styleFieldButton(primary); isEnabled = busyMessage == null
+            text = title; styleFieldButton(primary); isEnabled = busyMessage == null && (!external || externalEnabled)
             if (description != null) contentDescription = description
             setOnClickListener { click() }
             parent.addView(this, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
@@ -110,8 +120,8 @@ class ProjectsWorkspace(
         }
         if (snap.projects.unavailable > 0) text(this, "${plural(snap.projects.unavailable, "saved project")} could not be read.")
         action(this, "New project", primary = true) { edit(null) }
-        action(this, "Export everything") { onExport(null) }
-        action(this, "Restore from bundle…") { onRestore() }
+        action(this, "Export everything", external = true) { startExport(null) }
+        action(this, "Restore from bundle…", external = true) { startRestore() }
     }
 
     private fun renderProject(snap: Snapshot, project: JSONObject) {
@@ -141,11 +151,84 @@ class ProjectsWorkspace(
         }
         action(this, "Add items…", primary = true) { pick(snap, project) }
         action(this, "Edit") { edit(project) }
-        action(this, "Export project") { onExport(project) }
+        action(this, "Export project", external = true) { startExport(project) }
         action(this, "Delete project") { delete(project) }
     }
 
-    private fun store(work: () -> String) { busyMessage = "Saving…"; render(); change(work) }
+    private fun store(busy: String = "Saving…", work: () -> String) { busyMessage = busy; render(); change(work) }
+
+    private fun startExport(project: JSONObject?) {
+        if (busyMessage != null || !externalEnabled) return
+        val title = if (project == null) "veilbreaker-everything-${today()}.zip" else "veilbreaker-project-${slug(project.getString("name"))}-${today()}.zip"
+        try {
+            activity.startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE); type = "application/zip"; putExtra(Intent.EXTRA_TITLE, title)
+            }, EXPORT_REQUEST)
+            pendingExport = project?.getString("project_id") ?: ""
+            status = "Choose where to save the bundle."
+        } catch (_: Exception) { status = "Could not open the file picker. Nothing was written." }
+        render()
+    }
+
+    private fun startRestore() {
+        if (busyMessage != null || !externalEnabled) return
+        try {
+            activity.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"
+                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+            }, RESTORE_REQUEST)
+            status = "Choose a Veilbreaker project bundle to restore."
+        } catch (_: Exception) { status = "Could not open the file picker. Nothing was changed." }
+        render()
+    }
+
+    /** Handles the file picker's answer; returns false for requests that are not this workspace's. */
+    fun onResult(request: Int, result: Int, data: Intent?): Boolean {
+        val uri = data?.data
+        when (request) {
+            EXPORT_REQUEST -> {
+                val target = pendingExport; pendingExport = null
+                if (result != Activity.RESULT_OK || uri == null || target == null) { status = "Export cancelled. Nothing was written."; render(); return true }
+                store("Writing the bundle…") { export(target, uri) }
+            }
+            RESTORE_REQUEST -> {
+                if (result != Activity.RESULT_OK || uri == null) { status = "Restore cancelled. Nothing was changed."; render(); return true }
+                store("Restoring the bundle…") { restore(uri) }
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    /** Runs on the store worker. */
+    private fun export(projectId: String, uri: Uri): String {
+        val now = Instant.now().toString()
+        val (scope, projects, collected) = if (projectId.isEmpty()) ProjectBundleSources.everything(activity).let { Triple("everything", it.first, it.second) }
+            else MobileProjectStore(activity).load(projectId).let { Triple("project", listOf(it), ProjectBundleSources.forProject(activity, it)) }
+        try {
+            val output = activity.contentResolver.openOutputStream(uri, "w") ?: throw IllegalArgumentException("The chosen file could not be opened.")
+            output.use { ProjectBundle.write(it, scope, projects, collected.items, BuildConfig.VERSION_NAME, now) }
+        } catch (e: Exception) {
+            return "The export failed: ${sentence(e.message ?: "the file could not be written")} The chosen file may be incomplete."
+        }
+        val what = if (scope == "everything") "everything: ${plural(collected.items.size, "item")} and ${plural(projects.size, "project")}"
+            else "${projects.single().getString("name")}: ${plural(collected.items.size, "item")}"
+        val left = collected.leftOut.takeIf { it.isNotEmpty() }?.let {
+            " ${plural(it.size, "item")} ${if (it.size == 1) "was" else "were"} left out: ${it.joinToString("; ")}."
+        } ?: ""
+        return "Exported $what.$left"
+    }
+
+    /** Runs on the store worker. The bundle is fully checked before anything is written. */
+    private fun restore(uri: Uri): String {
+        val contents = try {
+            val input = activity.contentResolver.openInputStream(uri) ?: throw IllegalArgumentException("The chosen file could not be opened.")
+            input.use { ProjectBundle.read(it) }
+        } catch (e: Exception) {
+            return "This bundle could not be restored: ${sentence(e.message ?: "it could not be read")} Nothing was changed."
+        }
+        return ProjectBundleRestore.summary(ProjectBundleRestore.apply(activity, contents, Instant.now().toString()))
+    }
 
     private fun locationLines(snap: Snapshot, location: JSONObject?): List<String> {
         if (location == null) return listOf("No location set.")
@@ -290,7 +373,13 @@ class ProjectsWorkspace(
     }
 
     companion object {
+        const val EXPORT_REQUEST = 80
+        const val RESTORE_REQUEST = 81
         internal fun key(kind: String, id: String) = "$kind/$id"
+        private fun today() = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE)
+        private fun sentence(text: String) = text.trim().let { if (it.endsWith(".")) it else "$it." }
+        /** "Site A / North" → "site-a-north"; at most 40 characters. */
+        internal fun slug(name: String) = name.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "-").trim('-').take(40).trim('-').ifEmpty { "project" }
         private fun plural(n: Int, word: String) = "$n $word${if (n == 1) "" else "s"}"
         private fun coordinate(value: Double) = String.format(Locale.ROOT, "%.5f", value)
 

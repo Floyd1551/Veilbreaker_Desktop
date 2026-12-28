@@ -5,6 +5,10 @@ import com.veilbreaker.companion.MobileProject
 import com.veilbreaker.companion.MobileProjectStore
 import com.veilbreaker.companion.MobileCaptureArchiveStore
 import com.veilbreaker.companion.ProjectBundleSources
+import com.veilbreaker.companion.ProjectBundle
+import android.content.Intent
+import android.net.Uri
+import java.io.File
 import android.app.AlertDialog
 import android.app.Dialog
 import org.robolectric.shadows.ShadowDialog
@@ -751,5 +755,118 @@ class ScreenStateTest {
         assertEquals(0, MobileProjectStore(activity).list().projects.size)
         assertTrue(MobileSurveyStore(activity).exists(survey.getString("survey_id")))
         assertTrue(visibleTexts(activity).toString(), "No projects yet. Create one to group captures, surveys and walks from a site." in visibleTexts(activity))
+    }
+
+    // ---- Project bundles through the file picker (Stage 3 Task 5) ----
+    private val today get() = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
+
+    /** Answers the picker the app just opened; returns the intent it opened with. */
+    private fun answerPicker(activity: Activity, uri: Uri?, ok: Boolean = true): Intent {
+        val started = shadowOf(activity).nextStartedActivityForResult
+        assertTrue("no picker was opened", started != null)
+        shadowOf(activity).receiveResult(started.intent, if (ok) Activity.RESULT_OK else Activity.RESULT_CANCELED, uri?.let { Intent().setData(it) })
+        ScreenCapture.settle(activity)
+        return started.intent
+    }
+
+    private fun bundleFile(name: String) = File(app.cacheDir, name).also { it.delete() }
+
+    @Test fun exportProjectWritesBundleToChosenFile() {
+        val survey = MobileSurvey.create("North roof", projectNow).also { MobileSurveyStore(app).save(it) }
+        val walk = WalkSession.finish(WalkSession.create(projectNow), "2026-12-28T09:05:00Z", "completed").also { WalkSessionStore(app).save(it) }
+        val capture = MobileCaptureArchiveStore(app).add(projectCapture()).single()
+        saveProject("Site A", items = listOf("survey" to survey.getString("survey_id"), "walk" to walk.getString("session_id"), "capture" to capture.getString("capture_id")))
+        val activity = launch(Destination.PROJECTS); openProject(activity, "Site A")
+        shownButton(activity, "Export project").performClick(); ScreenCapture.settle(activity)
+        val out = bundleFile("site-a.zip")
+        val intent = answerPicker(activity, Uri.fromFile(out))
+        assertEquals(Intent.ACTION_CREATE_DOCUMENT, intent.action); assertEquals("application/zip", intent.type)
+        assertEquals("veilbreaker-project-site-a-$today.zip", intent.getStringExtra(Intent.EXTRA_TITLE))
+        val contents = out.inputStream().use { ProjectBundle.read(it) }
+        assertEquals("project", contents.scope); assertEquals(3, contents.items.size)
+        assertEquals("Site A", contents.projects.single().getString("name"))
+        assertTrue(visibleTexts(activity).toString(), "Exported Site A: 3 items." in visibleTexts(activity))
+    }
+
+    @Test fun exportEverythingTitle() {
+        val activity = launch(Destination.PROJECTS)
+        shownButton(activity, "Export everything").performClick(); ScreenCapture.settle(activity)
+        val out = bundleFile("everything.zip")
+        val intent = answerPicker(activity, Uri.fromFile(out))
+        assertEquals("veilbreaker-everything-$today.zip", intent.getStringExtra(Intent.EXTRA_TITLE))
+        assertEquals("everything", out.inputStream().use { ProjectBundle.read(it) }.scope)
+        assertTrue(visibleTexts(activity).toString(), "Exported everything: 0 items and 0 projects." in visibleTexts(activity))
+    }
+
+    @Test fun exportReportsLeftOut() {
+        val missing = "33333333-3333-4333-8333-333333333333"
+        saveProject("Site A", items = listOf("survey" to missing))
+        val activity = launch(Destination.PROJECTS); openProject(activity, "Site A")
+        shownButton(activity, "Export project").performClick(); ScreenCapture.settle(activity)
+        answerPicker(activity, Uri.fromFile(bundleFile("left-out.zip")))
+        assertTrue(visibleTexts(activity).toString(),
+            "Exported Site A: 0 items. 1 item was left out: survey $missing (no longer on this phone)." in visibleTexts(activity))
+    }
+
+    private fun writeBundle(file: File): Pair<JSONObject, JSONObject> {
+        val survey = MobileSurvey.create("North roof", projectNow)
+        val bytes = survey.toString().toByteArray()
+        val project = MobileProject.withItem(MobileProject.create("Site A", projectNow), "survey", survey.getString("survey_id"), MobileProject.sha256(bytes), projectNow)
+        file.outputStream().use { ProjectBundle.write(it, "project", listOf(project), listOf(ProjectBundle.Item("survey", survey.getString("survey_id"), bytes)), "0.8.40-dev", projectNow) }
+        return survey to project
+    }
+
+    @Test fun restoreReadsChosenBundle() {
+        val file = bundleFile("restore.zip"); val (survey, project) = writeBundle(file)
+        val activity = launch(Destination.PROJECTS)
+        shownButton(activity, "Restore from bundle…").performClick(); ScreenCapture.settle(activity)
+        val intent = answerPicker(activity, Uri.fromFile(file))
+        assertEquals(Intent.ACTION_OPEN_DOCUMENT, intent.action)
+        assertTrue(MobileSurveyStore(activity).exists(survey.getString("survey_id")))
+        assertTrue(MobileProjectStore(activity).exists(project.getString("project_id")))
+        val texts = visibleTexts(activity)
+        assertTrue(texts.toString(), "Restored 1 item and 1 project." in texts && texts.any { it.startsWith("Site A · ") })
+    }
+
+    @Test fun restoreRejectsBadBundleAndWritesNothing() {
+        val good = bundleFile("good.zip"); val (survey, project) = writeBundle(good)
+        val entries = java.util.zip.ZipInputStream(good.inputStream()).use { zip -> generateSequence { zip.nextEntry }.map { it.name to zip.readBytes() }.toList() }
+        val bad = bundleFile("bad.zip")
+        java.util.zip.ZipOutputStream(bad.outputStream()).use { zip -> entries.forEach { (name, bytes) ->
+            zip.putNextEntry(java.util.zip.ZipEntry(name)); zip.write(if (name == "manifest.json") bytes else String(bytes).replace("North roof", "North roog").toByteArray()); zip.closeEntry() } }
+        val activity = launch(Destination.PROJECTS)
+        shownButton(activity, "Restore from bundle…").performClick(); ScreenCapture.settle(activity)
+        answerPicker(activity, Uri.fromFile(bad))
+        val status = visibleTexts(activity).single { it.startsWith("This bundle could not be restored: ") }
+        assertTrue(status, status.endsWith(" does not match its fingerprint. Nothing was changed."))
+        assertFalse(MobileSurveyStore(activity).exists(survey.getString("survey_id")))
+        assertFalse(MobileProjectStore(activity).exists(project.getString("project_id")))
+    }
+
+    @Test fun cancelledPickerChangesNothing() {
+        val activity = launch(Destination.PROJECTS)
+        shownButton(activity, "Export everything").performClick(); ScreenCapture.settle(activity)
+        answerPicker(activity, null, ok = false)
+        assertTrue(visibleTexts(activity).toString(), "Export cancelled. Nothing was written." in visibleTexts(activity))
+        shownButton(activity, "Restore from bundle…").performClick(); ScreenCapture.settle(activity)
+        answerPicker(activity, null, ok = false)
+        assertTrue(visibleTexts(activity).toString(), "Restore cancelled. Nothing was changed." in visibleTexts(activity))
+        assertEquals(0, MobileProjectStore(activity).list().projects.size)
+    }
+
+    @Test fun actionsDisabledWhileBusy() {
+        val file = bundleFile("busy.zip"); writeBundle(file)
+        val activity = launch(Destination.PROJECTS)
+        shownButton(activity, "Restore from bundle…").performClick(); ScreenCapture.settle(activity)
+        val held = java.util.concurrent.CountDownLatch(1)
+        val holder = Thread { MobileSurveyTransactions.locked { held.countDown(); Thread.sleep(2000) } }.apply { start() }
+        held.await()
+        val started = shadowOf(activity).nextStartedActivityForResult
+        shadowOf(activity).receiveResult(started.intent, Activity.RESULT_OK, Intent().setData(Uri.fromFile(file)))
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        assertTrue(visibleTexts(activity).toString(), "Restoring the bundle…" in visibleTexts(activity))
+        for (name in listOf("New project", "Export everything", "Restore from bundle…")) assertFalse(name, shownButton(activity, name).isEnabled)
+        holder.join(); ScreenCapture.settle(activity)
+        assertTrue(shownButton(activity, "Export everything").isEnabled)
     }
 }

@@ -190,6 +190,7 @@ class MainActivity : Activity() {
         val enabled=externalActionsEnabled()
         wifiButton.isEnabled=enabled;gpsButton.isEnabled=enabled;walkButton.isEnabled=enabled
         if(::projectWalkButton.isInitialized) projectWalkButton.isEnabled=enabled
+        if(::projectsWorkspace.isInitialized) projectsWorkspace.setExternalEnabled(enabled)
         if(::liveCellWorkspace.isInitialized) liveCellWorkspace.setCollectionBlocked(!enabled || !cellularChoice.isChecked)
         liveDashboard.setNavigationEnabled(enabled);surveyWorkspace.setExternalActionsEnabled(enabled)
         val exportAvailable = !::captureDocumentExport.isInitialized || (!captureDocumentExport.busy && !captureDocumentExport.hasPending)
@@ -378,7 +379,7 @@ class MainActivity : Activity() {
         val reports=page(Destination.PROJECTS, "Projects", "Saved captures, surveys and walks, with reports and exports.")
         reportOptionsOpen=state?.getBoolean("report_options_open",false) ?: false
         previewMode=state?.getString("report_preview_mode")?.takeIf { it in setOf("summary","details","raw") } ?: "summary"
-        projectsWorkspace=ProjectsWorkspace(this, { }, { }) { work ->
+        projectsWorkspace=ProjectsWorkspace(this) { work ->
             readStores {
                 val message=runCatching(work).getOrElse { it.message ?: "The project could not be saved." }
                 ({ projectsWorkspace.finish(message);captureArchive.refresh();reloadProjects() })
@@ -726,6 +727,7 @@ class MainActivity : Activity() {
     override fun onActivityResult(request:Int,result:Int,data:Intent?) {
         super.onActivityResult(request,result,data)
         if(surveyWorkspace.onActivityResult(request,result,data)) return
+        if(projectsWorkspace.onResult(request,result,data)) return
         if(request==CaptureDocumentExport.JSON_REQUEST || request==CaptureDocumentExport.PDF_REQUEST) {
             captureDocumentExport.onResult(request,result,data); return
         }

@@ -40,9 +40,14 @@ object ScreenCapture {
             ShadowLooper.idleMainLooper()
             val now = signature(activity.window.decorView)
             if (now != last) { last = now; stableSince = System.currentTimeMillis() }
-            else if (System.currentTimeMillis() - stableSince >= 500) return
+            else if (System.currentTimeMillis() - stableSince >= 500 && !loading(activity.window.decorView)) return
         }
     }
+
+    /** Placeholders that a store worker replaces; a screen showing one has not finished loading. */
+    private val placeholders = setOf("Reading projects…", "Saving…", "Writing the bundle…", "Restoring the bundle…")
+    private fun loading(view: View): Boolean = (view is TextView && view.isShown && view.text.toString() in placeholders) ||
+        (view is ViewGroup && (0 until view.childCount).any { loading(view.getChildAt(it)) })
 
     private fun signature(view: View): String = buildString {
         append(view.visibility).append(view.isEnabled)
