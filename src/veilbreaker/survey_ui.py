@@ -121,6 +121,7 @@ class SurveyPage(QWidget):
         for control in (button('New survey', self.new_survey, True),
                         button('Review mobile survey…', self.review_mobile_survey),
                         button('Imported mobile surveys…', self.open_mobile_survey_library),
+                        button('Mobile projects…', self.open_mobile_project_library),
                         button('Trash / restore', self.window.open_trash)):
             landing_actions.addWidget(control)
         layout.addLayout(landing_actions)
@@ -176,11 +177,12 @@ class SurveyPage(QWidget):
         self.add_existing_button = button('Add existing diagnostics', self.add_existing)
         self.add_mobile_button = button('Attach mobile survey…', self.add_mobile_survey)
         self.add_walk_button = button('Attach mobile walk…', self.add_mobile_walk)
+        self.project_walk_button = button('Attach walk from Mobile projects…', lambda: self.open_mobile_project_library(for_walk=True))
         self.add_capture_button = button('Attach instrument capture…', self.add_instrument_capture)
         self.restore_mobile_button = button('Recover mobile source…', self.restore_mobile_source)
         self.complete_button = button('Complete survey', self.toggle_complete)
         self.delete_survey_button = button('Delete survey', self.delete_session)
-        for control in (self.configure_button,self.add_tests_button,self.add_existing_button,self.add_mobile_button,self.add_walk_button,self.add_capture_button,self.restore_mobile_button,self.complete_button,self.delete_survey_button): detail_actions.addWidget(control)
+        for control in (self.configure_button,self.add_tests_button,self.add_existing_button,self.add_mobile_button,self.add_walk_button,self.project_walk_button,self.add_capture_button,self.restore_mobile_button,self.complete_button,self.delete_survey_button): detail_actions.addWidget(control)
         layout.addLayout(detail_actions)
         self.compare_visit_button = button("Compare this visit with a baseline…", self.compare_visit)
         self.compare_visit_button.setEnabled(False)
@@ -414,6 +416,19 @@ class SurveyPage(QWidget):
             self.status.setText('Walk evidence attached. The map shows recorded locations only; radio timing and positions remain unverified.')
         except (OSError, ValueError) as exc: self.window.error(str(exc))
 
+    def attach_walk_from_library(self, path):
+        """Attach a walk copy chosen in Mobile projects to the survey open on this page."""
+        if not self.session or self.session_path is None or self.window.process is not None: return False
+        try:
+            from .survey_walk_evidence import attach_walk
+            session = attach_walk(self.window.config, self.session_path, path)
+            self.show_session(session, self.session_path)
+            self.status.setText('Walk evidence attached from Mobile projects. The map shows recorded locations only; radio timing and positions remain unverified.')
+            return True
+        except (OSError, ValueError) as exc:
+            self.window.error(str(exc))
+            return False
+
     def add_instrument_capture(self):
         if not self.session or self.window.process is not None: return
         from .instrument_capture import captures_folder
@@ -542,6 +557,12 @@ class SurveyPage(QWidget):
         from .mobile_survey_library_ui import MobileSurveyLibraryDialog
         MobileSurveyLibraryDialog(self, self.window.config, attach_input=self.attach_mobile_input).exec()
 
+    def open_mobile_project_library(self, for_walk=False):
+        from . import mobile_project_library_ui
+        attach_walk = self.attach_walk_from_library if for_walk and self.session else None
+        mobile_project_library_ui.MobileProjectLibraryDialog(self, self.window.config, attach_input=self.attach_mobile_input,
+                                                            attach_walk=attach_walk).exec()
+
     def update_selection_summary(self, *_):
         tests = [box.text() for box in self.window.flags.values() if box.isChecked()]
         site = self.window.site.text().strip() or self.window.config.site_id
@@ -626,6 +647,7 @@ class SurveyPage(QWidget):
         self.add_existing_button.setEnabled(not completed and len(session['steps'])<20)
         self.add_mobile_button.setEnabled(not completed and self.window.process is None)
         self.add_walk_button.setEnabled(not completed and self.window.process is None)
+        self.project_walk_button.setEnabled(not completed and self.window.process is None)
         self.add_capture_button.setEnabled(not completed and self.window.process is None)
         self.restore_mobile_button.setEnabled(bool(session.get('mobile_sources')) and self.window.process is None)
         self.configure_button.setEnabled(not completed)

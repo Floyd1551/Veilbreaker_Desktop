@@ -249,6 +249,30 @@ class GuiTests(unittest.TestCase):
             page.load_queue_template()
         self.assertEqual(page.steps[0]["label"], "Roof")
 
+    def test_mobile_projects_from_landing_and_session(self):
+        from veilbreaker.survey import create_survey, read_session
+        from tests.test_mobile_project_bundle import walk_bytes
+        page = self.window.survey_page
+        page.show_landing()
+        landing = [b for b in page.landing.findChildren(type(page.add_walk_button)) if b.text() == "Mobile projects…"]
+        self.assertEqual(len(landing), 1)
+        with patch("veilbreaker.mobile_project_library_ui.MobileProjectLibraryDialog") as dialog:
+            landing[0].click()
+        self.assertIsNone(dialog.call_args.kwargs["attach_walk"])
+        self.assertEqual(dialog.call_args.kwargs["attach_input"], page.attach_mobile_input)
+        path = create_survey(self.window.config, "Walk site", [{}])["survey_path"]
+        page.show_session(read_session(self.window.config, path), path)
+        self.assertTrue(page.project_walk_button.isEnabled())
+        with patch("veilbreaker.mobile_project_library_ui.MobileProjectLibraryDialog") as dialog:
+            page.project_walk_button.click()
+        self.assertEqual(dialog.call_args.kwargs["attach_walk"], page.attach_walk_from_library)
+        walk = Path(self.temp.name) / "walk.json"
+        walk.write_bytes(walk_bytes())
+        self.assertTrue(page.attach_walk_from_library(str(walk)))
+        self.assertEqual(len(page.session["walk_sources"]), 1)
+        self.assertFalse(page.attach_walk_from_library(str(walk)))
+        self.assertTrue(self.errors)
+
     def test_visit_comparison_dialog_and_export(self):
         from veilbreaker.survey import execute_survey
         from PySide6.QtWidgets import QTableWidget, QPushButton
