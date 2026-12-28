@@ -23,7 +23,8 @@ object MobileSurvey {
         return trimmed
     }
 
-    private fun captureId(capture: JSONObject): String {
+    /** The existing capture check, shared with project bundles; returns the capture id. */
+    internal fun validateCapture(capture: JSONObject): String {
         require(capture.optString("format") == "veilbreaker.android.cellular" && capture.optInt("schema_version", -1) == 1) { "Choose a valid phone capture." }
         val id = capture.optString("capture_id")
         require(idPattern.matches(id)) { "Capture ID is invalid." }
@@ -50,7 +51,7 @@ object MobileSurvey {
             val point = points.optJSONObject(i) ?: throw IllegalArgumentException("Invalid survey point.")
             timestamp(point.optString("attached_utc"))
             val capture = point.optJSONObject("capture") ?: throw IllegalArgumentException("Capture is missing.")
-            require(ids.add(captureId(capture))) { "Duplicate capture in survey." }
+            require(ids.add(validateCapture(capture))) { "Duplicate capture in survey." }
         }
         if (survey.optString("lifecycle") == "completed") timestamp(survey.optString("completed_utc"))
         require(survey.toString().toByteArray(Charsets.UTF_8).size <= MAX_BYTES) { "Survey exceeds 16 MiB." }
@@ -60,7 +61,7 @@ object MobileSurvey {
     fun addCapture(survey: JSONObject, capture: JSONObject, now: String): JSONObject {
         validate(survey)
         require(survey.getString("lifecycle") == "open") { "Reopen the survey before adding captures." }
-        val id = captureId(capture); val points = survey.getJSONArray("points")
+        val id = validateCapture(capture); val points = survey.getJSONArray("points")
         require(points.length() < MAX_POINTS) { "A mobile survey can contain up to 20 captures." }
         require((0 until points.length()).none { points.getJSONObject(it).getJSONObject("capture").getString("capture_id") == id }) { "This capture is already in the survey." }
         val copy = JSONObject(survey.toString())
