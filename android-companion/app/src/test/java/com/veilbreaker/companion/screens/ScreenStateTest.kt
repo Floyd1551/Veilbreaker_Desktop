@@ -1,6 +1,12 @@
 package com.veilbreaker.companion.screens
 
 import com.veilbreaker.companion.MobileSurvey
+import com.veilbreaker.companion.MobileProject
+import com.veilbreaker.companion.MobileProjectStore
+import com.veilbreaker.companion.MobileCaptureArchiveStore
+import com.veilbreaker.companion.ProjectBundleSources
+import android.app.AlertDialog
+import android.app.Dialog
 import org.robolectric.shadows.ShadowDialog
 import com.veilbreaker.companion.WalkSession
 import com.veilbreaker.companion.MobileSurveyTransactions
@@ -611,5 +617,139 @@ class ScreenStateTest {
         ScreenCapture.settle(activity)
         assertTrue(visibleTexts(activity).toString(), "Live monitor stopped. No readings were saved." in visibleTexts(activity))
         assertTrue(button(activity, "Start live cellular").isShown)
+    }
+
+    // ---- Projects (Stage 3) ----
+    private val projectNow = "2026-12-28T09:00:00Z"
+    private val app get() = RuntimeEnvironment.getApplication()
+
+    private fun dialog(): Dialog = ShadowDialog.getLatestDialog().also { assertTrue(it != null && it.isShowing) }!!
+    private fun dialogViews(d: Dialog) = allViews(d.window!!.decorView)
+    private fun dialogTexts(d: Dialog) = dialogViews(d).filterIsInstance<TextView>().filter { it !is Button && it.isShown }.map { it.text.toString() }
+    private fun confirm(d: Dialog, activity: Activity) { (d as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).performClick(); ScreenCapture.settle(activity) }
+    private fun projectRow(activity: Activity, name: String) =
+        allViews(root(activity)).filterIsInstance<TextView>().single { it !is Button && it.isClickable && it.isShown && it.text.startsWith("$name · ") }
+    private fun openProject(activity: Activity, name: String) { projectRow(activity, name).performClick(); ScreenCapture.settle(activity) }
+    private fun projectCapture(id: String? = null) = CaptureSerializer.envelope("Synthetic", "JVM fixture", "15", 35, "test", emptyList(), 10000L, "partial", emptyList())
+        .apply { if (id != null) put("capture_id", id) }
+    private fun saveProject(name: String, site: String? = null, items: List<Pair<String, String>> = emptyList(), location: JSONObject? = null): JSONObject {
+        var project = MobileProject.edit(MobileProject.create(name, projectNow), name, site, "", location, projectNow)
+        for ((kind, id) in items) project = MobileProject.withItem(project, kind, id,
+            ProjectBundleSources.currentSha(app, kind, id) ?: "0".repeat(64), projectNow)
+        MobileProjectStore(app).save(project); return project
+    }
+
+    @Test fun projectsCardListsProjects() {
+        val texts = visibleTexts(launch(Destination.PROJECTS))
+        val empty = "No projects yet. Create one to group captures, surveys and walks from a site."
+        assertTrue(texts.toString(), texts.indexOf(empty) in 0 until texts.indexOf("Latest capture"))
+        assertTrue(texts.toString(), texts.subList(0, texts.indexOf(empty)).count { it == "Projects" } >= 2)
+        saveProject("Site A", "Main St", listOf("survey" to "11111111-1111-4111-8111-111111111111", "walk" to "22222222-2222-4222-8222-222222222222"))
+        val activity = launch(Destination.PROJECTS)
+        assertTrue(visibleTexts(activity).toString(), "Site A · Main St · 2 items · updated 2026-12-28" in visibleTexts(activity))
+    }
+
+    @Test fun newProjectSavesNameSiteNotes() {
+        val activity = launch(Destination.PROJECTS)
+        shownButton(activity, "New project").performClick(); ScreenCapture.settle(activity)
+        val d = dialog()
+        fun field(name: String) = dialogViews(d).filterIsInstance<EditText>().single { it.contentDescription == name }
+        field("Project name").setText("Site A"); field("Site name").setText("Main St"); field("Notes").setText("North roof\nLadder needed")
+        confirm(d, activity)
+        val saved = MobileProjectStore(activity).list().projects.single()
+        assertEquals(listOf("Site A", "Main St", "North roof\nLadder needed"), listOf("name", "site_name", "notes").map { saved.getString(it) })
+        assertTrue(visibleTexts(activity).toString(), "Site A" in visibleTexts(activity) && "Site: Main St" in visibleTexts(activity))
+    }
+
+    @Test fun newProjectNeedsAName() {
+        val activity = launch(Destination.PROJECTS)
+        shownButton(activity, "New project").performClick(); ScreenCapture.settle(activity)
+        val d = dialog(); confirm(d, activity)
+        assertTrue(d.isShowing); assertTrue(dialogTexts(d).toString(), dialogTexts(d).any { it.startsWith("Project name") })
+        assertEquals(0, MobileProjectStore(activity).list().projects.size)
+    }
+
+    @Test fun addItemsAddsReferences() {
+        val survey = MobileSurvey.create("North roof", projectNow).also { MobileSurveyStore(app).save(it) }
+        val walk = WalkSession.finish(WalkSession.create(projectNow), "2026-12-28T09:05:00Z", "completed").also { WalkSessionStore(app).save(it) }
+        saveProject("Site A")
+        val activity = launch(Destination.PROJECTS); openProject(activity, "Site A")
+        shownButton(activity, "Add items…").performClick(); ScreenCapture.settle(activity)
+        val d = dialog()
+        val boxes = dialogViews(d).filterIsInstance<CheckBox>()
+        boxes.single { it.text.startsWith("Survey North roof") }.isChecked = true
+        boxes.single { it.text.startsWith("Walk started $projectNow") }.isChecked = true
+        confirm(d, activity)
+        val items = MobileProjectStore(activity).list().projects.single().getJSONArray("items")
+        assertEquals(setOf("survey" to survey.getString("survey_id"), "walk" to walk.getString("session_id")),
+            (0 until items.length()).map { items.getJSONObject(it).let { i -> i.getString("kind") to i.getString("id") } }.toSet())
+        val texts = visibleTexts(activity)
+        assertTrue(texts.toString(), "Survey North roof · open · 0 points" in texts && "Walk started $projectNow · completed · 0 samples" in texts)
+    }
+
+    @Test fun addingLatestCaptureArchivesACopyFirst() {
+        val capture = projectCapture()
+        val file = AtomicFile(app.filesDir.resolve("last-capture.json"))
+        val stream = file.startWrite(); stream.write(capture.toString().toByteArray()); file.finishWrite(stream)
+        saveProject("Site A")
+        val activity = launch(Destination.PROJECTS); openProject(activity, "Site A")
+        shownButton(activity, "Add items…").performClick(); ScreenCapture.settle(activity)
+        val d = dialog()
+        assertTrue(dialogTexts(d).toString(), "The latest capture will be copied into the capture archive so the project keeps it." in dialogTexts(d))
+        dialogViews(d).filterIsInstance<CheckBox>().single { it.text == "Capture of ${capture.getString("created_utc")} (latest)" }.isChecked = true
+        confirm(d, activity)
+        assertEquals(listOf(capture.getString("capture_id")), MobileCaptureArchiveStore(activity).list().map { it.getString("capture_id") })
+        val item = MobileProjectStore(activity).list().projects.single().getJSONArray("items").getJSONObject(0)
+        assertEquals("capture" to capture.getString("capture_id"), item.getString("kind") to item.getString("id"))
+    }
+
+    @Test fun locationFromCaptureShowsSource() {
+        val capture = MobileCaptureArchiveStore(app).add(projectCapture()).single()
+        fun location(mock: Any) = JSONObject().put("latitude", 45.0).put("longitude", -93.25).put("source", "capture")
+            .put("capture_id", capture.getString("capture_id")).put("fix_utc", "2026-12-28T08:59:58Z").put("mock", mock)
+        saveProject("Site A", location = location(JSONObject.NULL)); saveProject("Site B", location = location(true))
+        val activity = launch(Destination.PROJECTS); openProject(activity, "Site A")
+        val source = "From capture of ${capture.getString("created_utc")}, fix 2026-12-28T08:59:58Z"
+        assertTrue(visibleTexts(activity).toString(), source in visibleTexts(activity))
+        shownButton(activity, "‹  All projects").performClick(); ScreenCapture.settle(activity)
+        openProject(activity, "Site B")
+        assertTrue(visibleTexts(activity).toString(), "$source · mock location" in visibleTexts(activity))
+    }
+
+    @Test fun changedItemIsMarked() {
+        val survey = MobileSurvey.create("North roof", projectNow).also { MobileSurveyStore(app).save(it) }
+        saveProject("Site A", items = listOf("survey" to survey.getString("survey_id")))
+        MobileSurveyStore(app).save(JSONObject(survey.toString()).put("name", "North roof east"))
+        val activity = launch(Destination.PROJECTS); openProject(activity, "Site A")
+        assertTrue(visibleTexts(activity).toString(), "updated since it was added" in visibleTexts(activity))
+    }
+
+    @Test fun missingItemIsMarked() {
+        saveProject("Site A", items = listOf("survey" to "33333333-3333-4333-8333-333333333333"))
+        val activity = launch(Destination.PROJECTS); openProject(activity, "Site A")
+        assertTrue(visibleTexts(activity).toString(), "No longer on this phone" in visibleTexts(activity))
+    }
+
+    @Test fun removeFromProjectKeepsItem() {
+        val survey = MobileSurvey.create("North roof", projectNow).also { MobileSurveyStore(app).save(it) }
+        saveProject("Site A", items = listOf("survey" to survey.getString("survey_id")))
+        val activity = launch(Destination.PROJECTS); openProject(activity, "Site A")
+        allViews(root(activity)).filterIsInstance<Button>().single { it.isShown && it.contentDescription == "Remove Survey North roof · open · 0 points from project" }.performClick()
+        ScreenCapture.settle(activity)
+        assertEquals(0, MobileProjectStore(activity).list().projects.single().getJSONArray("items").length())
+        assertTrue(MobileSurveyStore(activity).exists(survey.getString("survey_id")))
+    }
+
+    @Test fun deleteProjectAsksAndKeepsItems() {
+        val survey = MobileSurvey.create("North roof", projectNow).also { MobileSurveyStore(app).save(it) }
+        saveProject("Site A", items = listOf("survey" to survey.getString("survey_id")))
+        val activity = launch(Destination.PROJECTS); openProject(activity, "Site A")
+        shownButton(activity, "Delete project").performClick(); ScreenCapture.settle(activity)
+        val d = dialog()
+        assertTrue(dialogTexts(d).toString(), "Delete the project Site A? Its captures, surveys and walks stay on this phone." in dialogTexts(d))
+        confirm(d, activity)
+        assertEquals(0, MobileProjectStore(activity).list().projects.size)
+        assertTrue(MobileSurveyStore(activity).exists(survey.getString("survey_id")))
+        assertTrue(visibleTexts(activity).toString(), "No projects yet. Create one to group captures, surveys and walks from a site." in visibleTexts(activity))
     }
 }

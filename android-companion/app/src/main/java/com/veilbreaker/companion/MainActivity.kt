@@ -39,6 +39,7 @@ class MainActivity : Activity() {
     private var projectReads = 0
     private var firstStart = true
     private lateinit var captureArchive: CaptureArchiveWorkspace
+    private lateinit var projectsWorkspace: ProjectsWorkspace
     private lateinit var networkTestWorkspace: NetworkTestWorkspace
     private lateinit var detailsButton: Button
     private lateinit var rawButton: Button
@@ -118,10 +119,14 @@ class MainActivity : Activity() {
         showPage(Destination.TOOLS); showToolsTab(0); engineeringTools.open(link)
     }
 
-    /** Reads the saved surveys and walks for Projects; unreadable storage is said, not hidden. */
+    /** Reads the projects and the saved surveys and walks for Projects; unreadable storage is said, not hidden. */
     private fun reloadProjects() {
         if (!::projectSurveys.isInitialized) return
         val read=++projectReads
+        readStores {
+            val snapshot=runCatching { ProjectsWorkspace.Snapshot.read(this) }
+            ({ if (read==projectReads) snapshot.fold(projectsWorkspace::show) { projectsWorkspace.finish("Saved projects could not be read.") } })
+        }
         readStores {
             val surveyRows=runCatching { ProjectsLibrary.surveyRows(MobileSurveyStore(this).list()) }.getOrElse { listOf("Saved surveys could not be read.") }
             val walkRows=runCatching { ProjectsLibrary.walkRows(WalkSessionStore(this).list()) }.getOrElse { listOf("Saved walk sessions could not be read.") }
@@ -373,6 +378,13 @@ class MainActivity : Activity() {
         val reports=page(Destination.PROJECTS, "Projects", "Saved captures, surveys and walks, with reports and exports.")
         reportOptionsOpen=state?.getBoolean("report_options_open",false) ?: false
         previewMode=state?.getString("report_preview_mode")?.takeIf { it in setOf("summary","details","raw") } ?: "summary"
+        projectsWorkspace=ProjectsWorkspace(this, { }, { }) { work ->
+            readStores {
+                val message=runCatching(work).getOrElse { it.message ?: "The project could not be saved." }
+                ({ projectsWorkspace.finish(message);captureArchive.refresh();reloadProjects() })
+            }
+        }
+        card(reports,"Projects").addView(projectsWorkspace)
         val local=card(reports,"Latest capture")
         reportSummary=text(local,"No saved capture.")
         browseCellsButton=button(local,"Browse captured cells") {

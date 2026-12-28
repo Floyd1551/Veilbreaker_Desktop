@@ -36,6 +36,8 @@ class CaptureArchiveWorkspace(
     init { orientation = VERTICAL; body.orientation = VERTICAL; addView(body); reload() }
 
     fun setExternalEnabled(enabled: Boolean) { externalEnabled = enabled; render() }
+    /** Reads the archive again after another part of the app changed it. */
+    fun refresh() = reload()
     private fun text(value: String, size: Float = 13f, bold: Boolean = false) = TextView(context).apply {
         text = value; textSize = size; setTextColor(Color.parseColor(if (bold) "#edf5f8" else "#b4c8d1"))
         if (bold) setTypeface(null, Typeface.BOLD)

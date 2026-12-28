@@ -10,7 +10,7 @@ import java.io.File
 object ProjectBundleSources {
     class Collected(val items: List<ProjectBundle.Item>, val leftOut: List<String>)
 
-    private fun latestCaptureBytes(context: Context): ByteArray? {
+    internal fun latestCaptureBytes(context: Context): ByteArray? {
         val file = File(context.filesDir, "last-capture.json")
         if (!file.exists() && !File(file.path + ".bak").exists()) return null
         val bytes = AtomicFile(file).openRead().use { input ->

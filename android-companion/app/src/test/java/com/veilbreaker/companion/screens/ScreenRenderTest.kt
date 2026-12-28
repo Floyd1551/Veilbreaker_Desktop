@@ -4,6 +4,10 @@ import android.app.Activity
 import android.os.Bundle
 import com.veilbreaker.companion.GpsMapActivity
 import com.veilbreaker.companion.MainActivity
+import com.veilbreaker.companion.MobileProject
+import com.veilbreaker.companion.MobileProjectStore
+import android.widget.TextView
+import android.widget.Button
 import com.veilbreaker.companion.WalkTestActivity
 import com.veilbreaker.companion.WifiSnapshotActivity
 import com.veilbreaker.companion.AnalyzeModule
@@ -67,6 +71,29 @@ class ScreenRenderTest {
         }
         assertEquals(24, count)
         ScreenCapture.writeFindings("main", findings)
+        assertTouchableAndNamed(findings)
+    }
+
+    /** Projects with one saved project, as a list and opened, at 100% and 200% text. */
+    @Test fun projectsWithOneProjectRenders() {
+        val findings = mutableListOf<LayoutFinding>()
+        val now = "2026-12-28T09:00:00Z"
+        val project = MobileProject.withItem(MobileProject.edit(MobileProject.create("Site A", now), "Site A", "Main St",
+            "North roof access by ladder.", MobileProject.operatorLocation(45.0, -93.25, now), now),
+            "survey", "11111111-1111-4111-8111-111111111111", "0".repeat(64), now)
+        MobileProjectStore(RuntimeEnvironment.getApplication()).save(project)
+        for (scale in listOf(1.0f, 2.0f)) for (opened in listOf(false, true)) {
+            RuntimeEnvironment.setFontScale(scale)
+            val state = Bundle().apply { putString("destination", Destination.PROJECTS.name) }
+            val controller = Robolectric.buildActivity(MainActivity::class.java).setup(state)
+            if (opened) {
+                val activity = controller.get(); ScreenCapture.settle(activity)
+                fun all(v: android.view.View): List<android.view.View> = listOf(v) + if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { all(v.getChildAt(it)) } else emptyList()
+                all(activity.window.decorView).filterIsInstance<TextView>().single { it !is Button && it.isClickable && it.text.startsWith("Site A · ") }.performClick()
+            }
+            render(controller, "main-projects-one${if (opened) "-open" else ""}-fs${(scale * 100).toInt()}", findings)
+        }
+        ScreenCapture.writeFindings("projects", findings)
         assertTouchableAndNamed(findings)
     }
 
