@@ -120,6 +120,34 @@ choose **Attach walk from Mobile projects…**; the walk is attached through the
 existing walk-evidence path, and its radio timing and positions remain
 unverified.
 
+## Upgrading to Mobile 1.0.0
+
+Mobile 1.0.0 is signed with the owner's release key. Development builds, such
+as 0.8.40-dev, were signed with a debug key. Android installs an update only
+when both are signed with the same key, so a development build cannot be
+updated to 1.0.0 in place, and 1.0.0 cannot be replaced by a development build.
+Uninstalling the app deletes everything it stores, so move the data out first:
+
+1. On the development build, open **Projects** and choose **Export everything**.
+   Save the bundle with the file picker. The result names anything left out;
+   deal with it before going on.
+2. Optional check: in Desktop 1.1.0, choose Surveys → **Mobile projects…** →
+   **Import project bundle…** and import the bundle. A bundle that imports
+   cleanly is complete and readable.
+3. Copy the bundle off the phone, to the PC or other storage. Uninstalling does
+   not delete files saved through the file picker in shared storage, but a copy
+   elsewhere is the backup.
+4. Uninstall the development build. This deletes its captures, surveys, walks,
+   projects and settings.
+5. Install Mobile 1.0.0 and grant the permissions again when asked.
+6. In **Projects**, choose **Restore from bundle…** and pick the bundle. The
+   latest capture, the archive, surveys, walks and projects are restored; the
+   result says how many.
+
+Settings such as the chosen SIM, tool favourites and an OpenCellID key are not
+in the bundle; set them again. Later 1.x versions signed with the same key
+install over 1.0.0 and keep the data.
+
 The recovered source is in the user's local Veilbreaker backup under
 `Mobile/Latest_Available_Source/VeilbreakerMobile_v0.3.0`; the implementation
 in this repository remains the maintained source for the unified application.
