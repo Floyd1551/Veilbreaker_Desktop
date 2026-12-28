@@ -222,6 +222,7 @@ def _logs(root):
             require(isinstance(log, dict) and log.get('format') == IMPORT_FORMAT and log.get('schema_version') == 1
                     and log.get('bundle_sha256') == path.name[:-5], 'Invalid import record')
             utc(log.get('imported_utc'))
+            utc(log.get('bundle_created_utc'))
             require(isinstance(log.get('items'), list) and isinstance(log.get('projects'), list), 'Invalid import record')
             for item in log['items']:
                 require(isinstance(item, dict) and item.get('kind') in KINDS and valid_id(item['kind'], item.get('id'))
@@ -229,12 +230,13 @@ def _logs(root):
             logs.append(log)
         except (OSError, ValueError, TypeError):
             unavailable += 1
-    logs.sort(key=lambda log: (_when(log['imported_utc']), log['bundle_sha256']))
+    # Newest data last: by when the phone made the bundle, not by when it was imported here.
+    logs.sort(key=lambda log: (_when(log['bundle_created_utc']), _when(log['imported_utc']), log['bundle_sha256']))
     return logs, unavailable
 
 
 def _newest_copies(logs):
-    """For each (kind, id), the copy from the most recently imported bundle that held it."""
+    """For each (kind, id), the copy from the most recently created bundle that held it."""
     newest = {}
     for log in logs:
         for item in log['items']:

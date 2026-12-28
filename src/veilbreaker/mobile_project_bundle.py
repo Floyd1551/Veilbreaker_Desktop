@@ -38,6 +38,8 @@ NOT_A_BUNDLE = 'This file is not a Veilbreaker Mobile project bundle.'
 _HEX = re.compile(r'[0-9a-f]{64}')
 _CAPTURE_ID = re.compile(r'[A-Za-z0-9_-]{1,128}')
 _SURVEY_ID = re.compile(r'[a-f0-9-]{36}')
+_PROJECT_KEYS = {'format', 'schema_version', 'project_id', 'name', 'site_name', 'location', 'notes',
+                 'created_utc', 'updated_utc', 'items'}
 _PROJECT_ITEM_KEYS = {'kind', 'id', 'sha256_when_added', 'added_utc'}
 _MANIFEST_ITEM_KEYS = {'kind', 'id', 'file', 'sha256', 'bytes', 'latest'}
 _OPERATOR_KEYS = {'latitude', 'longitude', 'source', 'entered_utc'}
@@ -136,6 +138,7 @@ def validate_project(record):
     try:
         require(isinstance(record, dict) and record.get('format') == PROJECT_FORMAT and _is_int(record.get('schema_version'))
                 and record['schema_version'] == 1, 'Unsupported project record')
+        require(set(record) == _PROJECT_KEYS, 'Invalid project record fields')
         require(_uuid(record.get('project_id')), 'Invalid project ID')
         _label(record.get('name'), 'Invalid project name')
         if record.get('site_name') is not None:

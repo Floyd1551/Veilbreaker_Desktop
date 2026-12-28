@@ -130,6 +130,36 @@ class MobileProjectLibraryTests(unittest.TestCase):
         self.assertEqual(item['sha256'], sha(updated))
         self.assertEqual(item['summary'], 'North roof · completed · 1 point')
 
+    def test_older_bundle_imported_later_does_not_replace_newer_copy(self):
+        older_survey = self.bundle.survey
+        survey = json.loads(older_survey)
+        survey['name'] = 'North roof v2'
+        newer_survey = json.dumps(survey).encode('utf-8')
+        older_project = dict(self.bundle.project)
+        self.bundle.survey = newer_survey
+        self.bundle.items[1] = ('survey', self.bundle.survey_id, newer_survey, False)
+        self.bundle.project = dict(older_project, updated_utc='2026-12-28T10:00:00Z',
+                                   items=[dict(item, sha256_when_added=sha(newer_survey)) if item['kind'] == 'survey' else item
+                                          for item in older_project['items']])
+        self.import_('newer.zip', manifest=self.bundle.manifest(created_utc='2026-12-28T10:00:00Z'))
+        self.bundle.survey = older_survey
+        self.bundle.items[1] = ('survey', self.bundle.survey_id, older_survey, False)
+        self.bundle.project = older_project
+        self.import_('older.zip', manifest=self.bundle.manifest(created_utc='2026-12-20T10:00:00Z'))
+        shown = read_project(self.config, older_project['project_id'])
+        item = shown['items'][1]
+        self.assertEqual(shown['project']['updated_utc'], '2026-12-28T10:00:00Z')
+        self.assertEqual((item['sha256'], item['summary']), (sha(newer_survey), 'North roof v2 · open · 1 point'))
+        unfiled = {(i['kind'], i['id']): i['sha256'] for i in unfiled_items(self.config)}
+        self.assertNotIn(('survey', self.bundle.survey_id), unfiled)
+
+    def test_record_without_site_name_key_is_refused_and_listing_still_works(self):
+        self.bundle.project = {k: v for k, v in self.bundle.project.items() if k != 'site_name'}
+        with self.assertRaises(ValueError):
+            self.import_()
+        self.assertEqual(files_under(self.library / 'projects'), [])
+        self.assertEqual(list_projects(self.config), ([], 0))
+
     def test_missing_item_is_reported(self):
         self.bundle.items = self.bundle.items[:2]
         self.import_()

@@ -235,7 +235,10 @@ class MobileProjectBundleTests(unittest.TestCase):
                dict(project, location={'latitude': 91, 'longitude': 0, 'source': 'operator', 'entered_utc': NOW}),
                dict(project, location={'latitude': 1, 'longitude': 0, 'source': 'guess', 'entered_utc': NOW}),
                dict(project, items=project['items'] + [project['items'][0]]),
-               dict(project, items=[dict(project['items'][0], extra=1)])]
+               dict(project, items=[dict(project['items'][0], extra=1)]),
+               {k: v for k, v in project.items() if k != 'site_name'},
+               {k: v for k, v in project.items() if k != 'location'},
+               dict(project, colour='red')]
         for record in bad:
             with self.subTest(record=record):
                 with self.assertRaises(ValueError):
