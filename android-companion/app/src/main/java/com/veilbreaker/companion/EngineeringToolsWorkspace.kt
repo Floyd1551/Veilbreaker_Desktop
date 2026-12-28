@@ -185,6 +185,16 @@ class EngineeringToolsWorkspace(context: Context) : LinearLayout(context) {
         }
     }
 
+    /** Opens a calculator filled from saved evidence; the operator still taps Calculate. */
+    fun open(link: ToolLink): Boolean {
+        val tool = EngineeringToolCatalog.tools.firstOrNull { it.id == link.toolId } ?: return false
+        (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(search.windowToken, 0)
+        search.clearFocus(); state.select(tool.id); state.saveDraft(tool.id, link.values)
+        browser.visibility = View.GONE; editor.visibility = View.VISIBLE
+        showTool(tool, link.source); revealWorkspace()
+        return true
+    }
+
     fun closeDetail(): Boolean {
         if (!::editor.isInitialized || editor.visibility != View.VISIBLE) return false
         (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
@@ -194,7 +204,7 @@ class EngineeringToolsWorkspace(context: Context) : LinearLayout(context) {
         return true
     }
 
-    private fun showTool(tool: EngineeringToolCatalog.Tool) {
+    private fun showTool(tool: EngineeringToolCatalog.Tool, source: String? = null) {
         editor.removeAllViews()
         Button(context).apply {
             text = "‹  All calculators"; styleFieldButton()
@@ -222,6 +232,7 @@ class EngineeringToolsWorkspace(context: Context) : LinearLayout(context) {
             }
             card.addView(this, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }
+        source?.let { label(card, it, 12f, cyan) }
         val visual = ToolVisualModel.forTool(tool.id)?.let { spec ->
             val diagram = EngineeringToolDiagram(context, tool.id, spec)
             card.addView(diagram, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })

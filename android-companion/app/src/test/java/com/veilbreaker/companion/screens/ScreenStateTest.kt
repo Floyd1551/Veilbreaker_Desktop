@@ -2,6 +2,7 @@ package com.veilbreaker.companion.screens
 
 import com.veilbreaker.companion.MobileSurvey
 import org.robolectric.shadows.ShadowDialog
+import org.json.JSONObject
 import android.net.ConnectivityManager
 import com.veilbreaker.companion.WalkSessionStore
 import com.veilbreaker.companion.MobileSurveyStore
@@ -231,6 +232,31 @@ class ScreenStateTest {
         allViews(root(activity)).filterIsInstance<Spinner>().single { it.contentDescription == "Calculator category" }.setSelection(1)
         ScreenCapture.settle(activity)
         assertTrue(visibleTexts(activity).toString(), "Favourites" !in visibleTexts(activity))
+    }
+
+    @Test fun savedCaptureOpensPrefilledCalculator() {
+        val nr = JSONObject().put("radio", "NR").put("registered", true).put("identity", JSONObject().put("nrarfcn", 632628))
+        val capture = CaptureSerializer.envelope("Synthetic", "JVM fixture", "15", 35, "test", listOf(nr), 10000L, "partial", emptyList())
+        val file = AtomicFile(RuntimeEnvironment.getApplication().filesDir.resolve("last-capture.json"))
+        val stream = file.startWrite(); stream.write(capture.toString().toByteArray()); file.finishWrite(stream)
+        val activity = launch(Destination.ANALYZE, AnalyzeModule.CELLULAR)
+        button(activity, "Show saved capture").performClick(); ScreenCapture.settle(activity)
+        assertTrue(visibleTexts(activity).toString(), "Related tools" in visibleTexts(activity))
+        shownButton(activity, "Convert NR-ARFCN 632628 to frequency").performClick(); ScreenCapture.settle(activity)
+        assertTrue(barItems(activity).any { it.contentDescription == "Tools, selected" })
+        assertTrue(allViews(root(activity)).any { it.contentDescription == "Calculate tools, selected" })
+        val texts = visibleTexts(activity)
+        val source = texts.indexOf("Filled from the saved capture of ${capture.getString("created_utc")}.")
+        assertTrue(texts.toString(), "NR-ARFCN to frequency" in texts && source >= 0 && source < texts.indexOf("NR-ARFCN (whole number)"))
+        assertEquals("632628", allViews(root(activity)).filterIsInstance<EditText>().single { it.isShown && it.contentDescription == "NR-ARFCN (whole number)" }.text.toString())
+    }
+
+    @Test fun cellularModuleLinksToSignalReference() {
+        val activity = launch(Destination.ANALYZE, AnalyzeModule.CELLULAR)
+        shownButton(activity, "About RSRP, RSRQ and SINR").performClick(); ScreenCapture.settle(activity)
+        val dialog = ShadowDialog.getLatestDialog()
+        assertTrue(dialog != null && dialog.isShowing)
+        assertTrue(allViews(dialog!!.window!!.decorView).filterIsInstance<TextView>().any { it.text.toString() == "RSRP and SS-RSRP" })
     }
 
     @Test fun toolsCategoryStillFilters() {

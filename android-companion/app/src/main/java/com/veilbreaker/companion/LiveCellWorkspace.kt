@@ -98,6 +98,10 @@ class LiveCellWorkspace(
             setOnClickListener { detailsExpanded = !detailsExpanded; renderDetails() }
         }
         addView(detailsButton)
+        addView(Button(context).apply {
+            text = "About RSRP, RSRQ and SINR"; styleFieldButton()
+            setOnClickListener { ReferenceReaderDialog(context, WirelessReferenceLibrary.entries.first { it.id == "cell-power" }).show() }
+        })
         val changes = group()
         changes.addView(TextView(context).apply {
             text = "Serving cell changes"; textSize = 15f; setTypeface(null, Typeface.BOLD)

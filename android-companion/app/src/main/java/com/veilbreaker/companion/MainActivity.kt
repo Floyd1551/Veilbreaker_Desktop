@@ -33,6 +33,7 @@ class MainActivity : Activity() {
     private lateinit var liveDashboard: LiveDashboard
     private lateinit var surveyWorkspace: SurveyWorkspace
     private lateinit var engineeringTools: EngineeringToolsWorkspace
+    private var showToolsTab: (Int) -> Unit = {}
     private lateinit var captureArchive: CaptureArchiveWorkspace
     private lateinit var networkTestWorkspace: NetworkTestWorkspace
     private lateinit var detailsButton: Button
@@ -106,6 +107,11 @@ class MainActivity : Activity() {
         if(page==Destination.SURVEY) surveyWorkspace.refresh()
         if(page==Destination.HOME) feedHome()
         if(page==Destination.PROJECTS) reloadProjects()
+    }
+
+    /** Shows Tools › Calculate with a calculator filled from saved evidence. */
+    private fun openTool(link: ToolLink) {
+        showPage(Destination.TOOLS); showToolsTab(0); engineeringTools.open(link)
     }
 
     /** Reads the saved surveys and walks for Projects; unreadable storage is said, not hidden. */
@@ -307,7 +313,7 @@ class MainActivity : Activity() {
         liveCellWorkspace=LiveCellWorkspace(this, { choices.getOrNull(subscriptions.selectedItemPosition-1)?.subscriptionId },
             { externalActionsEnabled() && cellularChoice.isChecked }, { channelPlan },
             { setSavedCaptureShown(!savedCapturePanel.expanded) })
-        savedCapturePanel=SavedCapturePanel(this) { showPage(Destination.PROJECTS) }
+        savedCapturePanel=SavedCapturePanel(this, { showPage(Destination.PROJECTS) }, ::openTool)
         liveCellWorkspace.attachSavedCapture(savedCapturePanel)
         cellularSection.addView(liveCellWorkspace)
         cellConnectionWorkspace=CellConnectionWorkspace(this) { choices.getOrNull(subscriptions.selectedItemPosition-1)?.subscriptionId }
@@ -404,13 +410,12 @@ class MainActivity : Activity() {
             addView(engineeringTools)
         }
         val planningWorkspace=PlanningModelsWorkspace(this) { capture }
-        lateinit var showTools:(Int)->Unit
         val onlineWorkspace=OnlineLookupWorkspace(this, onUseCandidate = { candidate ->
             AlertDialog.Builder(this).setTitle("Use OpenCellID candidate in FWA planning?")
                 .setMessage("This replaces the candidate-site coordinates in the current FWA form. Antenna coordinates and frequency are unchanged. OpenCellID is a community-derived estimate, not a verified tower or line-of-sight result.")
                 .setPositiveButton("Use candidate") { _,_ ->
                     planningWorkspace.useOpenCellCandidate(candidate)
-                    showTools(2)
+                    showToolsTab(2)
                     tools.post { (tools.parent as? ScrollView)?.smoothScrollTo(0,0) }
                 }.setNegativeButton("Cancel", null).show()
         }, captureProvider = { capture })
@@ -419,7 +424,7 @@ class MainActivity : Activity() {
         val aboutCard=card(tools,"About and licences")
         text(aboutCard,"${AppIdentity.PRODUCT} $installedVersion · ${AppIdentity.COPYRIGHT}",12f)
         button(aboutCard,"Show copyright and third-party notices") { showAbout() }
-        showTools = { selected ->
+        showToolsTab = { selected ->
             workspaces.forEachIndexed { i, workspace -> workspace.visibility=if(i==selected) View.VISIBLE else View.GONE }
             tabs.forEachIndexed { i, tab ->
                 tab.background=background(if(i==selected) "#28505b" else "#172c38")
@@ -427,7 +432,7 @@ class MainActivity : Activity() {
                 tab.contentDescription=tab.text.toString()+" tools"+if(i==selected) ", selected" else ""
             }
         }
-        tabs.forEachIndexed { i, tab -> tab.setOnClickListener { showTools(i) } };showTools(0)
+        tabs.forEachIndexed { i, tab -> tab.setOnClickListener { showToolsTab(i) } };showToolsTab(0)
         // One row of five: labels grow with system text up to 130%; long-press shows the name.
         val bar=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;setPadding(dp(6),dp(6),dp(6),dp(6));setBackgroundColor(Color.parseColor("#0b1921")) }
         val labels=listOf("Home","Analyze","Survey","Tools","Projects")
