@@ -39,7 +39,12 @@ class WalkSessionStore(context: Context) {
         return File(directory, "$id.json")
     }
 
-    fun load(id: String): JSONObject = synchronized(lock) {
+    /** The exact stored bytes, after the same checks [load] makes. */
+    fun readSource(id: String): ByteArray = synchronized(lock) { rawBytes(id).also { parse(id, it) } }
+
+    fun load(id: String): JSONObject = synchronized(lock) { parse(id, rawBytes(id)) }
+
+    private fun rawBytes(id: String): ByteArray {
         val target = file(id)
         require(target.exists() || File(target.path + ".bak").exists()) { "Walk session unavailable." }
         val bytes = AtomicFile(target).openRead().use { input ->
@@ -55,10 +60,14 @@ class WalkSessionStore(context: Context) {
             }
             output.toByteArray()
         }
+        return bytes
+    }
+
+    private fun parse(id: String, bytes: ByteArray): JSONObject {
         val session = try { JSONObject(String(bytes, Charsets.UTF_8)) }
         catch (_: Exception) { throw IllegalArgumentException("Walk session data is invalid.") }
         require(session.optString("session_id") == id) { "Walk session identity mismatch." }
-        WalkSession.validate(session)
+        return WalkSession.validate(session)
     }
 
     fun save(session: JSONObject) = synchronized(lock) {

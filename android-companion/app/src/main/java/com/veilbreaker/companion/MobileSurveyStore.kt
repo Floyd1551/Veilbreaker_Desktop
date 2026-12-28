@@ -23,7 +23,12 @@ class MobileSurveyStore(context: Context, archive: Boolean = false) {
         target.exists() || File(target.path + ".bak").exists()
     }
 
-    fun load(id: String): JSONObject = MobileSurveyTransactions.locked {
+    /** The exact stored bytes, after the same checks [load] makes. */
+    fun readSource(id: String): ByteArray = MobileSurveyTransactions.locked { rawBytes(id).also { parse(id, it) } }
+
+    fun load(id: String): JSONObject = MobileSurveyTransactions.locked { parse(id, rawBytes(id)) }
+
+    private fun rawBytes(id: String): ByteArray {
         val target = file(id)
         if (!target.exists() && !File(target.path + ".bak").exists()) throw IllegalArgumentException("Survey is unavailable.")
         val bytes = AtomicFile(target).openRead().use { input ->
@@ -35,9 +40,13 @@ class MobileSurveyStore(context: Context, archive: Boolean = false) {
             }
             output.toByteArray()
         }
+        return bytes
+    }
+
+    private fun parse(id: String, bytes: ByteArray): JSONObject {
         val survey = try { JSONObject(String(bytes, Charsets.UTF_8)) } catch (_: Exception) { throw IllegalArgumentException("Survey data is invalid.") }
         require(survey.optString("survey_id") == id) { "Survey identity mismatch." }
-        MobileSurvey.validate(survey)
+        return MobileSurvey.validate(survey)
     }
 
     fun save(survey: JSONObject) = MobileSurveyTransactions.locked {
