@@ -484,7 +484,7 @@ class SurveyWorkspace(
             }.toSet()
             val choices = saved.filterNot { it.optString("capture_id") in present }.asReversed()
             if (choices.isEmpty()) {
-                message = "No archived captures available to add. Save a copy in Reports, or check whether it is already in this survey."
+                message = "No archived captures available to add. Save a copy in Projects, or check whether it is already in this survey."
                 return@runJob
             }
             val labels = choices.map { capture ->
@@ -567,7 +567,7 @@ class SurveyWorkspace(
                 if (!capturing || generation != captureGeneration || activity.isFinishing || activity.isDestroyed) return@post
                 capturing = false
                 val capture = result.getOrElse {
-                    message = it.message ?: "Capture did not complete. Check phone inputs in Live; the survey is unchanged."
+                    message = it.message ?: "Capture did not complete. Check phone inputs in Analyze › Cellular; the survey is unchanged."
                     render(); return@post
                 }
                 if (current?.optString("survey_id") != surveyId) {
@@ -589,7 +589,7 @@ class SurveyWorkspace(
         }
         try { requestCapture(::completed) } catch (_: Exception) {
             capturing = false; captureGeneration++
-            message = "Capture could not start. Configure phone inputs in Live; the survey is unchanged."
+            message = "Capture could not start. Configure phone inputs in Analyze › Cellular; the survey is unchanged."
             render()
         }
     }

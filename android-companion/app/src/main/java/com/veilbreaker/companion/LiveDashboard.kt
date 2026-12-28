@@ -256,32 +256,23 @@ class LiveDashboard(context: Context, private val onWifi: () -> Unit, private va
         navigationStatus?.visibility = if (enabled) View.GONE else View.VISIBLE
     }
 
+    private var cardsBuilt = false
+    private lateinit var captureBody: LinearLayout
+    private lateinit var savedLocation: TextView
+
+    /** Builds the Home cards once; a new capture refreshes only what comes from it, so live GPS keeps running. */
     fun showCapture(capture: JSONObject?, plan: JSONObject?) {
-        removeAllViews(); wifiButton = null; gpsButton = null; navigationStatus = null; wifiSummary = null; wifiName = null; wifiFrequency = null; wifiValues.clear(); wifiChecked = null
         val model = runCatching { LiveOverviewModel.build(capture, plan) }.getOrElse { LiveOverviewModel.Overview(null, emptyList(), null) }
-        addView(simCards, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        renderSims()
-        val wifiAt = childCount
-        val network = panel("Network", "Active connection reported by Android", "network", "#63dbe9", "NETWORK")
-        networkView = text(network, networkText, 13f, "#e0edf5").apply { setPadding(0, dp(8), 0, 0) }
-        place(network, "Open network", Destination.ANALYZE, AnalyzeModule.NETWORK)
-        val surveys = panel("Survey and walks", "Saved on this phone", "survey", "#63dbe9", "SAVED")
-        surveyView = text(surveys, surveyText, 13f, "#e0edf5").apply { setPadding(0, dp(8), 0, 0) }
-        place(surveys, "Open Survey", Destination.SURVEY)
-        val locationAt = childCount
-        val equipmentCard = panel("Equipment", "Desktop connection and USB peripherals", "equipment", "#63dbe9", "USB")
-        equipmentView = LinearLayout(context).apply { orientation = VERTICAL; setPadding(0, dp(8), 0, 0) }
-        equipmentCard.addView(equipmentView)
-        renderEquipment()
-        place(equipmentCard, "Open equipment", Destination.ANALYZE, AnalyzeModule.EQUIPMENT)
-        val overview = panel("Recent captures", "Latest saved capture", "captures", "#63dbe9", "SAVED")
-        text(overview, model.receivedUtc?.let { "Received $it · sample ages at receipt" }
+        if (!cardsBuilt) { buildCards(); cardsBuilt = true }
+        savedLocation.text = model.gps ?: "No location in the latest saved capture."
+        captureBody.removeAllViews()
+        text(captureBody, model.receivedUtc?.let { "Received $it · sample ages at receipt" }
             ?: "No recorded phone capture yet. Capture in Analyze › Cellular.", 12f, "#a7c0cc").apply { setPadding(0, dp(10), 0, dp(2)) }
-        if (model.cells.isEmpty()) text(overview, "No registered LTE or NR cells in the latest capture.", 13f)
+        if (model.cells.isEmpty()) text(captureBody, "No registered LTE or NR cells in the latest capture.", 13f)
         for ((index, cell) in model.cells.withIndex()) {
-            if (index > 0) overview.addView(View(context).apply { setBackgroundColor(color("#2b424e")) },
+            if (index > 0) captureBody.addView(View(context).apply { setBackgroundColor(color("#2b424e")) },
                 LayoutParams(LayoutParams.MATCH_PARENT, dp(1)).apply { topMargin = dp(12) })
-            val card = details(overview)
+            val card = details(captureBody)
             text(card, cell.title, 15f, "#edf5f8", true)
             text(card, "${cell.carrier} · ${cell.band}", 13f, "#78d8db")
             text(card, "Channel ${cell.channel} · PCI ${cell.pci}", 12f, "#b4c8d1")
@@ -294,10 +285,13 @@ class LiveDashboard(context: Context, private val onWifi: () -> Unit, private va
             if (cell.receivedUtc != null && cell.receivedUtc != model.receivedUtc)
                 text(card, "Received ${cell.receivedUtc}", 11f, "#a8bfcd")
         }
-        archiveView = text(overview, archiveText, 12f, "#a7c0cc").apply { setPadding(0, dp(8), 0, 0) }
-        place(overview, "Open Projects", Destination.PROJECTS)
+        if (isAttachedToWindow) syncWifiMonitor()
+    }
+
+    private fun buildCards() {
+        addView(simCards, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        renderSims()
         val wifi = panel("Wi-Fi", "Current connection", "wifi", "#63dbe9", "CURRENT")
-        removeView(wifi); addView(wifi, wifiAt)
         val wifiCard = details(wifi)
         wifiSummary = text(wifiCard, wifiDetails.status, 15f, "#edf5f8", true)
         wifiName = text(wifiCard, wifiDetails.name, 13f, "#78d8db")
@@ -314,18 +308,29 @@ class LiveDashboard(context: Context, private val onWifi: () -> Unit, private va
             visibility = if (wifiCheckedText.isEmpty()) View.GONE else View.VISIBLE
         }
         wifiButton = action(wifi, "Open Wi-Fi", onWifi)
-
+        val network = panel("Network", "Active connection reported by Android", "network", "#63dbe9", "NETWORK")
+        networkView = text(network, networkText, 13f, "#e0edf5").apply { setPadding(0, dp(8), 0, 0) }
+        place(network, "Open network", Destination.ANALYZE, AnalyzeModule.NETWORK)
+        val surveys = panel("Survey and walks", "Saved on this phone", "survey", "#63dbe9", "SAVED")
+        surveyView = text(surveys, surveyText, 13f, "#e0edf5").apply { setPadding(0, dp(8), 0, 0) }
+        place(surveys, "Open Survey", Destination.SURVEY)
         val gps = panel("Location", "Latest saved capture and on-demand GPS", "location", "#63dbe9", "GPS")
-        removeView(gps); addView(gps, locationAt + 1)
-        text(gps, model.gps ?: "No location in the latest saved capture.", 13f, "#e0edf5").apply {
-            setPadding(0, dp(6), 0, dp(4))
-        }
+        savedLocation = text(gps, "", 13f, "#e0edf5").apply { setPadding(0, dp(6), 0, dp(4)) }
         detach(gpsWorkspace); gps.addView(gpsWorkspace)
         gpsButton = action(gps, "Open GPS & map", onGps)
         navigationStatus = text(gps, "Stop the current capture or desktop connection to open these views.", 12f, "#d2bd91").apply {
             visibility = if (navigationEnabled) View.GONE else View.VISIBLE
         }
-        if (isAttachedToWindow) syncWifiMonitor()
+        val equipmentCard = panel("Equipment", "Desktop connection and USB peripherals", "equipment", "#63dbe9", "USB")
+        equipmentView = LinearLayout(context).apply { orientation = VERTICAL; setPadding(0, dp(8), 0, 0) }
+        equipmentCard.addView(equipmentView)
+        renderEquipment()
+        place(equipmentCard, "Open equipment", Destination.ANALYZE, AnalyzeModule.EQUIPMENT)
+        val overview = panel("Recent captures", "Latest saved capture", "captures", "#63dbe9", "SAVED")
+        captureBody = LinearLayout(context).apply { orientation = VERTICAL }
+        overview.addView(captureBody, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        archiveView = text(overview, archiveText, 12f, "#a7c0cc").apply { setPadding(0, dp(8), 0, 0) }
+        place(overview, "Open Projects", Destination.PROJECTS)
     }
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); syncWifiMonitor() }

@@ -2,6 +2,8 @@ package com.veilbreaker.companion.screens
 
 import com.veilbreaker.companion.MobileSurvey
 import org.robolectric.shadows.ShadowDialog
+import com.veilbreaker.companion.WalkSession
+import com.veilbreaker.companion.MobileSurveyTransactions
 import org.json.JSONObject
 import android.net.ConnectivityManager
 import com.veilbreaker.companion.WalkSessionStore
@@ -257,6 +259,67 @@ class ScreenStateTest {
         val dialog = ShadowDialog.getLatestDialog()
         assertTrue(dialog != null && dialog.isShowing)
         assertTrue(allViews(dialog!!.window!!.decorView).filterIsInstance<TextView>().any { it.text.toString() == "RSRP and SS-RSRP" })
+    }
+
+    private fun allowLiveGps(activity: Activity) {
+        org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION)
+        val locations = org.robolectric.Shadows.shadowOf(activity.getSystemService(android.location.LocationManager::class.java))
+        locations.setLocationEnabled(true); locations.setProviderEnabled(android.location.LocationManager.GPS_PROVIDER, true)
+    }
+
+    @Test fun newCaptureKeepsLiveGpsRunningOnHome() {
+        val activity = launch(Destination.HOME)
+        allowLiveGps(activity)
+        shownButton(activity, "Start live GPS").performClick(); ScreenCapture.settle(activity)
+        shownButton(activity, "Stop live GPS")
+        dashboard(activity).showCapture(null, null); ScreenCapture.settle(activity)
+        shownButton(activity, "Stop live GPS")
+    }
+
+    @Test fun liveGpsPermissionPointsToAnalyze() {
+        val activity = launch(Destination.HOME)
+        shownButton(activity, "Start live GPS").performClick(); ScreenCapture.settle(activity)
+        assertTrue(visibleTexts(activity).toString(), "Precise location permission is required. Grant it in Analyze › Cellular." in visibleTexts(activity))
+    }
+
+    @Test fun savedListsAreNotReadOnTheMainThread() {
+        val activity = launch(Destination.HOME)
+        val held = java.util.concurrent.CountDownLatch(1)
+        val holder = Thread { MobileSurveyTransactions.locked { held.countDown(); Thread.sleep(3000) } }.apply { start() }
+        held.await()
+        val started = System.nanoTime()
+        barItems(activity)[Destination.PROJECTS.ordinal].performClick(); org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        val tookMs = (System.nanoTime() - started) / 1_000_000
+        holder.join(); ScreenCapture.settle(activity)
+        assertTrue("Projects took $tookMs ms while survey storage was busy", tookMs < 1000)
+        assertTrue(visibleTexts(activity).toString(), "No surveys saved." in visibleTexts(activity))
+    }
+
+    @Test fun projectsListsRefreshAfterReturningToTheApp() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup(state(Destination.PROJECTS))
+        val activity = controller.get(); ScreenCapture.settle(activity)
+        assertTrue(visibleTexts(activity).toString(), "No walk sessions saved." in visibleTexts(activity))
+        WalkSessionStore(activity).save(WalkSession.create("2026-12-27T10:00:00Z"))
+        controller.pause().stop().start().resume(); ScreenCapture.settle(activity)
+        assertTrue(visibleTexts(activity).toString(), visibleTexts(activity).any { it.startsWith("2026-12-27T10:00:00Z · ") })
+    }
+
+    @Test fun prefilledCalculatorKeepsItsSource() {
+        val nr = JSONObject().put("radio", "NR").put("registered", true).put("identity", JSONObject().put("nrarfcn", 632628))
+        val capture = CaptureSerializer.envelope("Synthetic", "JVM fixture", "15", 35, "test", listOf(nr), 10000L, "partial", emptyList())
+        val file = AtomicFile(RuntimeEnvironment.getApplication().filesDir.resolve("last-capture.json"))
+        val stream = file.startWrite(); stream.write(capture.toString().toByteArray()); file.finishWrite(stream)
+        val activity = launch(Destination.ANALYZE, AnalyzeModule.CELLULAR)
+        button(activity, "Show saved capture").performClick(); ScreenCapture.settle(activity)
+        shownButton(activity, "Convert NR-ARFCN 632628 to frequency").performClick(); ScreenCapture.settle(activity)
+        val source = "Filled from the saved capture of ${capture.getString("created_utc")}."
+        shownButton(activity, "‹  All calculators").performClick(); ScreenCapture.settle(activity)
+        toolTiles(activity, "NR-ARFCN to frequency").first().performClick(); ScreenCapture.settle(activity)
+        assertTrue(visibleTexts(activity).toString(), source in visibleTexts(activity))
+        val field = allViews(root(activity)).filterIsInstance<EditText>().single { it.isShown && it.contentDescription == "NR-ARFCN (whole number)" }
+        assertEquals("632628", field.text.toString())
+        field.setText("632629"); ScreenCapture.settle(activity)
+        assertTrue(visibleTexts(activity).toString(), "$source Values edited since." in visibleTexts(activity))
     }
 
     @Test fun toolsCategoryStillFilters() {

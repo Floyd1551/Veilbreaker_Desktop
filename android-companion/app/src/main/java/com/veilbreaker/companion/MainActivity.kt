@@ -34,6 +34,10 @@ class MainActivity : Activity() {
     private lateinit var surveyWorkspace: SurveyWorkspace
     private lateinit var engineeringTools: EngineeringToolsWorkspace
     private var showToolsTab: (Int) -> Unit = {}
+    private val storeReader = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private var homeReads = 0
+    private var projectReads = 0
+    private var firstStart = true
     private lateinit var captureArchive: CaptureArchiveWorkspace
     private lateinit var networkTestWorkspace: NetworkTestWorkspace
     private lateinit var detailsButton: Button
@@ -117,11 +121,23 @@ class MainActivity : Activity() {
     /** Reads the saved surveys and walks for Projects; unreadable storage is said, not hidden. */
     private fun reloadProjects() {
         if (!::projectSurveys.isInitialized) return
-        val surveyRows=runCatching { ProjectsLibrary.surveyRows(MobileSurveyStore(this).list()) }.getOrElse { listOf("Saved surveys could not be read.") }
-        val walkRows=runCatching { ProjectsLibrary.walkRows(WalkSessionStore(this).list()) }.getOrElse { listOf("Saved walk sessions could not be read.") }
-        for ((holder,rows) in listOf(projectSurveys to surveyRows, projectWalks to walkRows)) {
-            holder.removeAllViews()
-            rows.forEach { row -> holder.addView(TextView(this).apply { text=row;textSize=13f;setTextColor(Color.parseColor("#b4c8d1"));setPadding(0,dp(4),0,dp(6)) }) }
+        val read=++projectReads
+        readStores {
+            val surveyRows=runCatching { ProjectsLibrary.surveyRows(MobileSurveyStore(this).list()) }.getOrElse { listOf("Saved surveys could not be read.") }
+            val walkRows=runCatching { ProjectsLibrary.walkRows(WalkSessionStore(this).list()) }.getOrElse { listOf("Saved walk sessions could not be read.") }
+            ({ if (read==projectReads) for ((holder,rows) in listOf(projectSurveys to surveyRows, projectWalks to walkRows)) {
+                holder.removeAllViews()
+                rows.forEach { row -> holder.addView(TextView(this).apply { text=row;textSize=13f;setTextColor(Color.parseColor("#b4c8d1"));setPadding(0,dp(4),0,dp(6)) }) }
+            } })
+        }
+    }
+
+    /** Saved stores can hold 64 MiB and share a lock with survey writes, so they are read on a worker. */
+    private fun readStores(read: () -> (() -> Unit)) {
+        if (storeReader.isShutdown) return
+        storeReader.execute {
+            val show=read()
+            runOnUiThread { if (!isDestroyed) show() }
         }
     }
 
@@ -131,9 +147,14 @@ class MainActivity : Activity() {
         val manager=getSystemService(ConnectivityManager::class.java)
         runCatching { manager?.activeNetwork?.let { NetworkInventoryWorkspace.read(manager,it,it) } }
             .onSuccess(liveDashboard::showNetwork).onFailure { liveDashboard.showNetworkUnavailable() }
-        liveDashboard.showSurveys(runCatching { MobileSurveyStore(this).list() }.getOrNull(), runCatching { WalkSessionStore(this).list() }.getOrNull())
-        liveDashboard.showArchiveCount(runCatching { MobileCaptureArchiveStore(this).list().size }.getOrNull())
         feedEquipment()
+        val read=++homeReads
+        readStores {
+            val surveys=runCatching { MobileSurveyStore(this).list() }.getOrNull()
+            val walks=runCatching { WalkSessionStore(this).list() }.getOrNull()
+            val archived=runCatching { MobileCaptureArchiveStore(this).list().size }.getOrNull()
+            ({ if (read==homeReads) { liveDashboard.showSurveys(surveys,walks);liveDashboard.showArchiveCount(archived) } })
+        }
     }
     private fun feedEquipment() {
         if (!::liveDashboard.isInitialized) return
@@ -680,7 +701,14 @@ class MainActivity : Activity() {
     }
     private fun stopUsb() { endpoint?.close();endpoint=null;connection?.revoke();connection=null;feedEquipment();if(::stopUsbButton.isInitialized) { stopUsbButton.isEnabled=false;connectButton.isEnabled=true };location.stop();usbStatus.text="Disconnected · reconnect for another survey.";window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     // Permissions may be granted in Settings or another screen; re-read them when the user comes back.
-    override fun onStart() { super.onStart();if(::subscriptions.isInitialized) refresh();if(currentPage==Destination.HOME) feedHome() }
+    override fun onStart() {
+        super.onStart();if(::subscriptions.isInitialized) refresh()
+        // onCreate already read the page it showed; later starts (back from walk test, GPS, another app) read again.
+        if(firstStart) { firstStart=false;return }
+        if(currentPage==Destination.HOME) feedHome()
+        if(currentPage==Destination.PROJECTS) reloadProjects()
+    }
+    override fun onDestroy() { storeReader.shutdownNow();super.onDestroy() }
     override fun onStop() { liveCellWorkspace.stop();networkTestWorkspace.cancel();stopUsb();cancelPending();super.onStop() }
     @Deprecated("Platform result keeps companion dependency-light")
     override fun onActivityResult(request:Int,result:Int,data:Intent?) {

@@ -101,7 +101,7 @@ class LiveGpsWorkspace(context: Context) : LinearLayout(context) {
     private fun start() {
         if (!isShown || !isAttachedToWindow) return
         if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            status.text = "Precise location permission is required. Grant it in Configure cellular & GPS."
+            status.text = "Precise location permission is required. Grant it in Analyze › Cellular."
             return
         }
         val receiver = manager
@@ -140,7 +140,7 @@ class LiveGpsWorkspace(context: Context) : LinearLayout(context) {
             action.text = "Stop live GPS"
             handler.post(tick)
         } catch (_: SecurityException) {
-            stop("Precise location permission is unavailable. Grant it in Configure cellular & GPS.")
+            stop("Precise location permission is unavailable. Grant it in Analyze › Cellular.")
         } catch (_: IllegalArgumentException) {
             stop("GPS provider is unavailable on this device.")
         } catch (_: RuntimeException) {

@@ -189,9 +189,9 @@ class EngineeringToolsWorkspace(context: Context) : LinearLayout(context) {
     fun open(link: ToolLink): Boolean {
         val tool = EngineeringToolCatalog.tools.firstOrNull { it.id == link.toolId } ?: return false
         (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(search.windowToken, 0)
-        search.clearFocus(); state.select(tool.id); state.saveDraft(tool.id, link.values)
+        search.clearFocus(); state.select(tool.id); state.fillFrom(tool.id, link.values, link.source)
         browser.visibility = View.GONE; editor.visibility = View.VISIBLE
-        showTool(tool, link.source); revealWorkspace()
+        showTool(tool); revealWorkspace()
         return true
     }
 
@@ -204,7 +204,7 @@ class EngineeringToolsWorkspace(context: Context) : LinearLayout(context) {
         return true
     }
 
-    private fun showTool(tool: EngineeringToolCatalog.Tool, source: String? = null) {
+    private fun showTool(tool: EngineeringToolCatalog.Tool) {
         editor.removeAllViews()
         Button(context).apply {
             text = "‹  All calculators"; styleFieldButton()
@@ -232,7 +232,7 @@ class EngineeringToolsWorkspace(context: Context) : LinearLayout(context) {
             }
             card.addView(this, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }
-        source?.let { label(card, it, 12f, cyan) }
+        val sourceLine = state.source(tool.id)?.let { label(card, it, 12f, cyan) }
         val visual = ToolVisualModel.forTool(tool.id)?.let { spec ->
             val diagram = EngineeringToolDiagram(context, tool.id, spec)
             card.addView(diagram, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
@@ -267,6 +267,7 @@ class EngineeringToolsWorkspace(context: Context) : LinearLayout(context) {
         fields.forEachIndexed { index, field -> if (index < draft.size) field.setText(draft[index]) }
         fields.forEach { field -> field.addTextChangedListener(watcher {
             state.saveDraft(tool.id, fields.map { it.text.toString() })
+            state.markEdited(tool.id); sourceLine?.text = state.source(tool.id)
             result.text = "Inputs changed. Calculate again."
             calculatedInputs = null; worksheetText = null; copy.isEnabled = false
             worksheet.removeAllViews(); worksheet.visibility = View.GONE; visual?.clearCalculation()
