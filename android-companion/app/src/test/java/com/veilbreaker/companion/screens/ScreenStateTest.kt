@@ -867,6 +867,21 @@ class ScreenStateTest {
         assertFalse(texts.toString(), empty in texts)
     }
 
+    @Test fun unreadableProjectsStillOffersExportAndRestore() {
+        File(app.filesDir, "mobile-projects").writeText("not a folder")
+        val activity = launch(Destination.PROJECTS)
+        assertTrue(visibleTexts(activity).toString(), "Saved projects could not be read." in visibleTexts(activity))
+        for (name in listOf("Export everything", "Restore from bundle…")) assertTrue(name, shownButton(activity, name).isEnabled)
+        val file = bundleFile("after-failure.zip")
+        val capture = projectCapture()
+        file.outputStream().use { ProjectBundle.write(it, "everything", emptyList(), listOf(ProjectBundle.Item("capture", capture.getString("capture_id"), capture.toString().toByteArray())), "1.0.0", projectNow) }
+        shownButton(activity, "Restore from bundle…").performClick(); ScreenCapture.settle(activity)
+        answerPicker(activity, Uri.fromFile(file))
+        val texts = visibleTexts(activity)
+        assertTrue(texts.toString(), texts.any { it.startsWith("Restored 1 item and 0 projects.") && it.endsWith("Saved projects could not be read.") })
+        assertTrue(MobileCaptureArchiveStore(app).list().any { it.getString("capture_id") == capture.getString("capture_id") })
+    }
+
     @Test fun restoreRejectsBadBundleAndWritesNothing() {
         val good = bundleFile("good.zip"); val (survey, project) = writeBundle(good)
         val entries = java.util.zip.ZipInputStream(good.inputStream()).use { zip -> generateSequence { zip.nextEntry }.map { it.name to zip.readBytes() }.toList() }

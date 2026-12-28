@@ -56,6 +56,7 @@ class ProjectsWorkspace(
     }
 
     private var snapshot: Snapshot? = null
+    private var readFailed = false
     private var openId: String? = null
     private var busyMessage: String? = null
     private var status = ""
@@ -68,7 +69,7 @@ class ProjectsWorkspace(
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
 
     fun show(snapshot: Snapshot) {
-        this.snapshot = snapshot
+        this.snapshot = snapshot; readFailed = false
         if (snapshot.projects.projects.none { it.getString("project_id") == openId }) openId = null
         render()
     }
@@ -81,6 +82,13 @@ class ProjectsWorkspace(
 
     /** Called with the result of a [change]; the caller then reads a new [Snapshot]. */
     fun finish(message: String) { busyMessage = null; status = message; render() }
+
+    /** The saved projects could not be read; whatever was shown before stays, and Export and Restore stay offered. */
+    fun readFailed(message: String) {
+        readFailed = true
+        // Keep the result of the job that just finished (a restore summary, say) above the read failure.
+        finish(when { status.isEmpty() -> message; status.endsWith(message) -> status; else -> "$status\n$message" })
+    }
 
     /** Keeps the export target while the file picker is open, so a rotation or process restart does not lose it. */
     fun saveState(out: Bundle) { pendingExport?.let { out.putString(STATE_PENDING_EXPORT, it) } }
@@ -108,7 +116,14 @@ class ProjectsWorkspace(
     private fun render() {
         removeAllViews()
         (busyMessage ?: status.takeIf { it.isNotEmpty() })?.let { text(this, it) }
-        val snap = snapshot ?: run { text(this, "Reading projects…"); return }
+        val snap = snapshot ?: run {
+            // A failed read must not take away Export everything and Restore: restoring is how data moves to a new install.
+            if (readFailed && busyMessage == null) {
+                action(this, "Export everything", external = true) { startExport(null) }
+                action(this, "Restore from bundle…", external = true) { startRestore() }
+            } else text(this, "Reading projects…")
+            return
+        }
         val open = snap.projects.projects.firstOrNull { it.getString("project_id") == openId }
         if (open != null) renderProject(snap, open) else renderList(snap)
     }

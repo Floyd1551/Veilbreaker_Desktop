@@ -125,7 +125,7 @@ class MainActivity : Activity() {
         val read=++projectReads
         readStores {
             val snapshot=runCatching { ProjectsWorkspace.Snapshot.read(this) }
-            ({ if (read==projectReads) snapshot.fold(projectsWorkspace::show) { projectsWorkspace.finish("Saved projects could not be read.") } })
+            ({ if (read==projectReads) snapshot.fold(projectsWorkspace::show) { projectsWorkspace.readFailed("Saved projects could not be read.") } })
         }
         readStores {
             val surveyRows=runCatching { ProjectsLibrary.surveyRows(MobileSurveyStore(this).list()) }.getOrElse { listOf("Saved surveys could not be read.") }

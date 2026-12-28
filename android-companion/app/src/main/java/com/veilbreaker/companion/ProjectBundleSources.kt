@@ -57,7 +57,9 @@ object ProjectBundleSources {
     /** All projects, plus every capture, survey and walk on the phone, filed or not. */
     fun everything(context: Context): Pair<List<JSONObject>, Collected> {
         val items = mutableListOf<ProjectBundle.Item>(); val leftOut = mutableListOf<String>()
-        val projects = MobileProjectStore(context).list().also { if (it.unavailable > 0) leftOut += "${it.unavailable} project(s) (could not be read)" }.projects
+        val projects = runCatching { MobileProjectStore(context).list() }
+            .onFailure { leftOut += "projects (could not be read)" }.getOrNull()
+            ?.also { if (it.unavailable > 0) leftOut += "${it.unavailable} project(s) (could not be read)" }?.projects ?: emptyList()
         val archive = runCatching { archived(context) }.getOrElse { leftOut += "the capture archive (could not be read)"; emptyList() }
         val latest = runCatching { latestCaptureBytes(context) }.getOrElse { leftOut += "the latest capture (could not be read)"; null }
         val latestId = latest?.let { JSONObject(String(it, Charsets.UTF_8)).getString("capture_id") }

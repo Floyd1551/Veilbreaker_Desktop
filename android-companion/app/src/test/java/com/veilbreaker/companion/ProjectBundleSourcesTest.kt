@@ -88,6 +88,13 @@ class ProjectBundleSourcesTest {
         assertEquals(1, captures.size); assertEquals(true, captures.single().latest)
     }
 
+    @Test fun everythingWithUnreadableProjectStoreLeavesProjectsOut() {
+        java.io.File(context.filesDir, "mobile-projects").writeText("not a folder")
+        val (projects, collected) = ProjectBundleSources.everything(context)
+        assertEquals(emptyList<JSONObject>(), projects)
+        assertTrue(collected.leftOut.toString(), "projects (could not be read)" in collected.leftOut)
+    }
+
     @Test fun recordingReservedWalkIsLeftOut() {
         val walk = WalkSession.create(now).also { WalkSessionStore(context).save(it) }
         val id = walk.getString("session_id"); WalkSessionStore.reserve(id); reserved += id
