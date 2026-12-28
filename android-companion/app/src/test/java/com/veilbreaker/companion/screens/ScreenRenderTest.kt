@@ -6,7 +6,8 @@ import com.veilbreaker.companion.GpsMapActivity
 import com.veilbreaker.companion.MainActivity
 import com.veilbreaker.companion.WalkTestActivity
 import com.veilbreaker.companion.WifiSnapshotActivity
-import com.veilbreaker.companion.WorkspacePage
+import com.veilbreaker.companion.AnalyzeModule
+import com.veilbreaker.companion.Destination
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,7 +34,7 @@ class ScreenRenderTest {
 
     @After fun resetFontScale() { RuntimeEnvironment.setFontScale(1.0f) }
 
-    private fun sectionsFor(page: WorkspacePage) = if (page == WorkspacePage.DIAGNOSE) (0..4).toList() else listOf(0)
+    private fun sectionsFor(page: Destination) = if (page == Destination.ANALYZE) AnalyzeModule.entries else listOf(AnalyzeModule.CELLULAR)
 
     private fun render(controller: ActivityController<out Activity>, name: String, findings: MutableList<LayoutFinding>) {
         val activity = controller.get()
@@ -57,14 +58,14 @@ class ScreenRenderTest {
     @Test fun everyMainPageRenders() {
         val findings = mutableListOf<LayoutFinding>()
         var count = 0
-        for (scale in scales) for (page in WorkspacePage.entries) for (section in sectionsFor(page)) {
+        for (scale in scales) for (page in Destination.entries) for (section in sectionsFor(page)) {
             RuntimeEnvironment.setFontScale(scale)
-            val state = Bundle().apply { putInt("workspace_page", page.ordinal); putInt("diagnose_section", section) }
+            val state = Bundle().apply { putString("destination", page.name); putString("analyze_module", section.name) }
             val controller = Robolectric.buildActivity(MainActivity::class.java).setup(state)
-            render(controller, "main-${page.name.lowercase()}-s$section-fs${(scale * 100).toInt()}", findings)
+            render(controller, "main-${page.name.lowercase()}-s${section.ordinal}-fs${(scale * 100).toInt()}", findings)
             count++
         }
-        assertEquals(27, count)
+        assertEquals(24, count)
         ScreenCapture.writeFindings("main", findings)
         assertTouchableAndNamed(findings)
     }
@@ -88,9 +89,9 @@ class ScreenRenderTest {
     @Test @Config(sdk = [33]) fun largeTextRendersOnAndroid13() {
         val findings = mutableListOf<LayoutFinding>()
         RuntimeEnvironment.setFontScale(2.0f)
-        for (page in WorkspacePage.entries) for (section in sectionsFor(page)) {
-            val state = Bundle().apply { putInt("workspace_page", page.ordinal); putInt("diagnose_section", section) }
-            render(Robolectric.buildActivity(MainActivity::class.java).setup(state), "main-${page.name.lowercase()}-s$section-fs200-api33", findings)
+        for (page in Destination.entries) for (section in sectionsFor(page)) {
+            val state = Bundle().apply { putString("destination", page.name); putString("analyze_module", section.name) }
+            render(Robolectric.buildActivity(MainActivity::class.java).setup(state), "main-${page.name.lowercase()}-s${section.ordinal}-fs200-api33", findings)
         }
         for ((name, type) in listOf("wifi" to WifiSnapshotActivity::class.java, "gps" to GpsMapActivity::class.java, "walk" to WalkTestActivity::class.java)) {
             render(Robolectric.buildActivity(type).setup(), "$name-fs200-api33", findings)

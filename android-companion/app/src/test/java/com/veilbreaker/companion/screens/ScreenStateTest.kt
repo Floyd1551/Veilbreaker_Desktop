@@ -4,11 +4,13 @@ import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.telephony.SubscriptionManager
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
 import android.util.AtomicFile
@@ -20,7 +22,8 @@ import com.veilbreaker.companion.NetworkTestWorkspace
 import com.veilbreaker.companion.WalkTestActivity
 import com.veilbreaker.companion.WifiSnapshotActivity
 import com.veilbreaker.companion.plotCaption
-import com.veilbreaker.companion.WorkspacePage
+import com.veilbreaker.companion.AnalyzeModule
+import com.veilbreaker.companion.Destination
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,6 +36,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowSubscriptionManager
 
 /** What each screen shows in its empty, permission-denied state: enabled states, reasons, labels and styles. */
 @RunWith(RobolectricTestRunner::class)
@@ -43,11 +47,23 @@ class ScreenStateTest {
 
     @After fun resetFontScale() { RuntimeEnvironment.setFontScale(1.0f) }
 
-    private fun launch(page: WorkspacePage, section: Int = 0): MainActivity {
-        val state = Bundle().apply { putInt("workspace_page", page.ordinal); putInt("diagnose_section", section) }
+    private fun state(destination: Destination, module: AnalyzeModule = AnalyzeModule.CELLULAR) =
+        Bundle().apply { putString("destination", destination.name); putString("analyze_module", module.name) }
+
+    private fun launch(state: Bundle): MainActivity {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup(state).get()
         ScreenCapture.settle(activity)
         return activity
+    }
+
+    private fun launch(destination: Destination, module: AnalyzeModule = AnalyzeModule.CELLULAR) = launch(state(destination, module))
+
+    /** The bottom-bar entries, left to right. */
+    private fun barItems(activity: Activity): List<View> {
+        val names = listOf("Home", "Analyze", "Survey", "Tools", "Projects")
+        return allViews(root(activity)).filter { v -> v is LinearLayout && v.isClickable &&
+            names.any { v.contentDescription?.toString() == it || v.contentDescription?.toString() == "$it, selected" } }
+            .sortedBy { IntArray(2).also(it::getLocationOnScreen)[0] }
     }
 
     private fun root(activity: Activity): View = activity.window.decorView
@@ -67,18 +83,18 @@ class ScreenStateTest {
     private fun button(activity: Activity, text: String): Button = buttons(activity, text).single()
 
     @Test fun inputSettingsPointsAtTheButtonAbove() {
-        val texts = visibleTexts(launch(WorkspacePage.DIAGNOSE, 0))
+        val texts = visibleTexts(launch(Destination.ANALYZE, AnalyzeModule.CELLULAR))
         assertTrue(texts.toString(), texts.none { it.endsWith("in Input settings.") })
         assertTrue(texts.toString(), "Tap Permissions and refresh SIMs above to grant phone permissions." in texts)
     }
 
     @Test fun overviewStillPointsToInputSettings() {
-        val texts = visibleTexts(launch(WorkspacePage.LIVE))
+        val texts = visibleTexts(launch(Destination.HOME))
         assertTrue(texts.toString(), "Grant the required phone permissions in Input settings." in texts)
     }
 
     @Test fun reviewButtonsExplainWhyDisabled() {
-        val activity = launch(WorkspacePage.DIAGNOSE, 0)
+        val activity = launch(Destination.ANALYZE, AnalyzeModule.CELLULAR)
         val review = buttons(activity, "Review latest saved capture")
         assertEquals(2, review.size)
         assertTrue(review.none { it.isEnabled })
@@ -86,15 +102,15 @@ class ScreenStateTest {
     }
 
     @Test fun browseCellsDisabledWithoutCapture() {
-        assertFalse(button(launch(WorkspacePage.REPORTS), "Browse captured cells").isEnabled)
+        assertFalse(button(launch(Destination.PROJECTS), "Browse captured cells").isEnabled)
     }
 
     @Test fun stopDisabledWhileDisconnected() {
-        assertFalse(button(launch(WorkspacePage.DIAGNOSE, 3), "Stop and disconnect").isEnabled)
+        assertFalse(button(launch(Destination.ANALYZE, AnalyzeModule.EQUIPMENT), "Stop and disconnect").isEnabled)
     }
 
     @Test fun refusedConnectKeepsStopDisabled() {
-        val activity = launch(WorkspacePage.DIAGNOSE, 3)
+        val activity = launch(Destination.ANALYZE, AnalyzeModule.EQUIPMENT)
         button(activity, "Connect to Veilbreaker").performClick()
         ScreenCapture.settle(activity)
         assertFalse(button(activity, "Stop and disconnect").isEnabled)
@@ -102,7 +118,7 @@ class ScreenStateTest {
     }
 
     @Test fun grantingPermissionsUpdatesReadiness() {
-        val activity = launch(WorkspacePage.LIVE)
+        val activity = launch(Destination.HOME)
         val granted = arrayOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.ACCESS_FINE_LOCATION)
         shadowOf(activity.application).grantPermissions(*granted)
         activity.onRequestPermissionsResult(1, granted, intArrayOf(PackageManager.PERMISSION_GRANTED, PackageManager.PERMISSION_GRANTED))
@@ -116,19 +132,19 @@ class ScreenStateTest {
         val capture = CaptureSerializer.envelope("Synthetic", "JVM fixture", "15", 35, "test", emptyList(), 10000L, "partial", emptyList())
         val file = AtomicFile(context.filesDir.resolve("last-capture.json"))
         val stream = file.startWrite(); stream.write(capture.toString().toByteArray()); file.finishWrite(stream)
-        val diagnose = launch(WorkspacePage.DIAGNOSE, 0)
+        val diagnose = launch(Destination.ANALYZE, AnalyzeModule.CELLULAR)
         assertTrue(buttons(diagnose, "Review latest saved capture").all { it.isEnabled })
         assertTrue(reviewReason !in visibleTexts(diagnose))
-        assertTrue(button(launch(WorkspacePage.REPORTS), "Browse captured cells").isEnabled)
+        assertTrue(button(launch(Destination.PROJECTS), "Browse captured cells").isEnabled)
     }
 
     @Test fun simChooserIsNamed() {
-        val spinners = allViews(root(launch(WorkspacePage.DIAGNOSE, 0))).filterIsInstance<Spinner>()
+        val spinners = allViews(root(launch(Destination.ANALYZE, AnalyzeModule.CELLULAR))).filterIsInstance<Spinner>()
         assertTrue(spinners.map { it.contentDescription }.toString(), spinners.any { it.contentDescription == "Choose SIM for capture" })
     }
 
     @Test fun toolsCategoryStillFilters() {
-        val activity = launch(WorkspacePage.TOOLS)
+        val activity = launch(Destination.TOOLS)
         val category = allViews(root(activity)).filterIsInstance<Spinner>().single { it.contentDescription == "Calculator category" }
         fun count() = visibleTexts(activity).single { it.endsWith("· tap to open") }
         val all = count()
@@ -150,26 +166,26 @@ class ScreenStateTest {
     private fun fill(button: Button) = button.backgroundTintList?.defaultColor
 
     @Test fun networkTestUsesFieldButtons() {
-        val activity = launch(WorkspacePage.DIAGNOSE, 2)
+        val activity = launch(Destination.ANALYZE, AnalyzeModule.NETWORK)
         assertEquals(primary, fill(button(activity, "Run test")))
         assertEquals(secondary, fill(button(activity, "Cancel test")))
         assertEquals(secondary, fill(button(activity, "Refresh network interfaces")))
     }
 
     @Test fun usbRefreshIsAFieldButton() {
-        assertEquals(secondary, fill(button(launch(WorkspacePage.DIAGNOSE, 4), "Refresh USB devices")))
+        assertEquals(secondary, fill(button(launch(Destination.ANALYZE, AnalyzeModule.EQUIPMENT), "Refresh USB devices")))
     }
 
     @Test fun surveyButtonsUseFieldStyle() {
-        val fills = allViews(root(launch(WorkspacePage.SURVEY))).filterIsInstance<Button>().filter { it.isShown }.map { it.text.toString() to fill(it) }
+        val fills = allViews(root(launch(Destination.SURVEY))).filterIsInstance<Button>().filter { it.isShown }.map { it.text.toString() to fill(it) }
         assertTrue(fills.toString(), fills.any { it.second == primary })
         assertTrue(fills.toString(), fills.none { it.second == 0xFF78D8DB.toInt() || it.second == 0xFF1C374B.toInt() })
     }
 
     @Test fun sectionHeadingsAreTitleCase() {
         val texts = mutableSetOf<String>()
-        for (page in WorkspacePage.entries) for (section in if (page == WorkspacePage.DIAGNOSE) 0..4 else 0..0)
-            texts += allViews(root(launch(page, section))).filterIsInstance<TextView>().map { it.text.toString() }
+        for (page in Destination.entries) for (module in if (page == Destination.ANALYZE) AnalyzeModule.entries else listOf(AnalyzeModule.CELLULAR))
+            texts += allViews(root(launch(page, module))).filterIsInstance<TextView>().map { it.text.toString() }
         for (heading in listOf("Network test", "Network interfaces", "USB peripherals", "Cellular overview", "Cell inventory")) {
             assertTrue(heading, heading in texts)
             assertFalse(heading, heading.uppercase() in texts)
@@ -200,21 +216,21 @@ class ScreenStateTest {
     }
 
     @Test fun networkCardsAreSpaced() {
-        val views = allViews(root(launch(WorkspacePage.DIAGNOSE, 2)))
+        val views = allViews(root(launch(Destination.ANALYZE, AnalyzeModule.NETWORK)))
         val test = views.filterIsInstance<NetworkTestWorkspace>().single()
         val interfaces = views.filterIsInstance<NetworkInventoryWorkspace>().single()
         assertTrue("gap ${interfaces.top - test.bottom}px", interfaces.top - test.bottom >= (8 * test.resources.displayMetrics.density).toInt())
     }
 
     @Test fun urlFieldHasVisibleLabelAndShortHint() {
-        val activity = launch(WorkspacePage.DIAGNOSE, 2)
+        val activity = launch(Destination.ANALYZE, AnalyzeModule.NETWORK)
         assertTrue("Test file URL (HTTPS)" in visibleTexts(activity))
         val field = allViews(root(activity)).filterIsInstance<EditText>().single { it.contentDescription == "HTTPS test URL" }
         assertEquals("https://…", field.hint.toString())
     }
 
     @Test fun archiveHasOneHeading() {
-        val activity = launch(WorkspacePage.REPORTS)
+        val activity = launch(Destination.PROJECTS)
         assertTrue("Capture archive" in visibleTexts(activity))
         assertTrue(textViews(activity, "Saved capture copies").isEmpty())
     }
@@ -242,7 +258,7 @@ class ScreenStateTest {
     }
 
     @Test fun permissionsGrantedElsewhereUpdateReadinessOnReturn() {
-        val state = Bundle().apply { putInt("workspace_page", WorkspacePage.LIVE.ordinal) }
+        val state = state(Destination.HOME)
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup(state)
         val activity = controller.get()
         ScreenCapture.settle(activity)
@@ -256,7 +272,7 @@ class ScreenStateTest {
 
     @Test fun connectIsDisabledWhileASessionIsOpen() {
         val controller = Robolectric.buildActivity(MainActivity::class.java)
-            .setup(Bundle().apply { putInt("workspace_page", WorkspacePage.DIAGNOSE.ordinal); putInt("diagnose_section", 3) })
+            .setup(state(Destination.ANALYZE, AnalyzeModule.EQUIPMENT))
         val activity = controller.get()
         shadowOf(activity.application).grantPermissions(Manifest.permission.READ_PHONE_STATE, Manifest.permission.ACCESS_FINE_LOCATION)
         val boxes = allViews(root(activity)).filterIsInstance<CheckBox>()
@@ -276,5 +292,58 @@ class ScreenStateTest {
         } finally {
             controller.pause().stop().destroy()
         }
+    }
+
+    @Test fun legacyStateRestoresMatchingDestination() {
+        val reports = visibleTexts(launch(Bundle().apply { putInt("workspace_page", 3) }))
+        assertTrue(reports.toString(), "Projects" in reports)
+        val usb = visibleTexts(launch(Bundle().apply { putInt("workspace_page", 1); putInt("diagnose_section", 4) }))
+        assertTrue(usb.toString(), "USB peripherals" in usb && "Desktop connection" in usb)
+    }
+
+    @Test fun destinationIsSavedByName() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup(state(Destination.ANALYZE, AnalyzeModule.NETWORK))
+        val saved = Bundle().also { controller.saveInstanceState(it) }
+        assertEquals("ANALYZE", saved.getString("destination"))
+        assertEquals("NETWORK", saved.getString("analyze_module"))
+        assertFalse(saved.containsKey("workspace_page"))
+    }
+
+    @Test fun destinationOrderAndNamesInBar() {
+        val items = barItems(launch(Destination.TOOLS))
+        assertEquals(listOf("Home", "Analyze", "Survey", "Tools, selected", "Projects"), items.map { it.contentDescription.toString() })
+    }
+
+    @Test fun bottomBarIsOneRowAtLargeText() {
+        RuntimeEnvironment.setFontScale(2f)
+        val items = barItems(launch(Destination.HOME))
+        assertEquals(5, items.size)
+        assertEquals(1, items.map { IntArray(2).also(it::getLocationOnScreen)[1] }.distinct().size)
+    }
+
+    @Test fun analyzeHasFourModules() {
+        val activity = launch(Destination.ANALYZE, AnalyzeModule.EQUIPMENT)
+        val tabs = allViews(root(activity)).filterIsInstance<TextView>().filter { it !is Button && it.isClickable && it.isShown }.map { it.text.toString() }
+        assertEquals(listOf("Cellular", "Wi-Fi", "Network", "Equipment"), tabs.filter { it in setOf("Cellular", "Wi-Fi", "Network", "Equipment", "Desktop", "USB") })
+        val texts = visibleTexts(activity)
+        assertTrue(texts.toString(), texts.indexOf("Desktop connection") in 0 until texts.indexOf("USB peripherals"))
+    }
+
+    @Test fun leavingAnalyzeStillStopsLiveCellular() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(Manifest.permission.READ_PHONE_STATE, Manifest.permission.ACCESS_FINE_LOCATION)
+        shadowOf(app.getSystemService(SubscriptionManager::class.java)).setActiveSubscriptionInfoList(listOf(
+            ShadowSubscriptionManager.SubscriptionInfoBuilder.newBuilder().setId(7).setSimSlotIndex(0).setDisplayName("Test SIM").buildSubscriptionInfo()))
+        val activity = launch(Destination.ANALYZE, AnalyzeModule.CELLULAR)
+        allViews(root(activity)).filterIsInstance<Spinner>().single { it.contentDescription == "Choose SIM for capture" }.setSelection(1)
+        ScreenCapture.settle(activity)
+        button(activity, "Start live cellular").performClick()
+        assertTrue(buttons(activity, "Stop live cellular").isNotEmpty())
+        barItems(activity).single { it.contentDescription.toString() == "Home" }.performClick()
+        ScreenCapture.settle(activity)
+        barItems(activity).single { it.contentDescription.toString() == "Analyze" }.performClick()
+        ScreenCapture.settle(activity)
+        assertTrue(visibleTexts(activity).toString(), "Live monitor stopped. No readings were saved." in visibleTexts(activity))
+        assertTrue(button(activity, "Start live cellular").isShown)
     }
 }

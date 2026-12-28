@@ -4,18 +4,32 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WorkspaceNavigationTest {
-    @Test fun bottomNavigationWrapsAtLargeTextAndNarrowWidths() {
-        assertEquals(5, WorkspaceNavigation.bottomColumns(411, 1.0f))
-        assertEquals(5, WorkspaceNavigation.bottomColumns(411, 1.3f))
-        assertEquals(3, WorkspaceNavigation.bottomColumns(411, 1.8f))
-        assertEquals(3, WorkspaceNavigation.bottomColumns(240, 1.0f))
+    @Test fun legacyPageOrdinalsMapToDestinations() {
+        assertEquals(listOf(Destination.HOME, Destination.ANALYZE, Destination.SURVEY, Destination.PROJECTS, Destination.TOOLS),
+            (0..4).map { WorkspaceNavigation.restoreDestination(null, it) })
     }
-    @Test fun restoreRejectsInvalidPageValues() {
-        assertEquals(WorkspacePage.LIVE, WorkspaceNavigation.restore(-1))
-        assertEquals(WorkspacePage.LIVE, WorkspaceNavigation.restore(99))
-        assertEquals(WorkspacePage.SURVEY, WorkspaceNavigation.restore(2))
-        assertEquals(WorkspacePage.REPORTS, WorkspaceNavigation.restore(3))
-        assertEquals(WorkspacePage.TOOLS, WorkspaceNavigation.restore(4))
+
+    @Test fun savedNameWinsAndUnknownFallsBackToHome() {
+        assertEquals(Destination.PROJECTS, WorkspaceNavigation.restoreDestination("PROJECTS", 1))
+        assertEquals(Destination.HOME, WorkspaceNavigation.restoreDestination("REPORTS", null))
+        assertEquals(Destination.HOME, WorkspaceNavigation.restoreDestination(null, 9))
+        assertEquals(Destination.HOME, WorkspaceNavigation.restoreDestination(null, -1))
+        assertEquals(Destination.HOME, WorkspaceNavigation.restoreDestination(null, null))
+    }
+
+    @Test fun legacySectionsMapToModules() {
+        assertEquals(listOf(AnalyzeModule.CELLULAR, AnalyzeModule.WIFI, AnalyzeModule.NETWORK, AnalyzeModule.EQUIPMENT, AnalyzeModule.EQUIPMENT),
+            (0..4).map { WorkspaceNavigation.restoreModule(null, it) })
+        assertEquals(AnalyzeModule.NETWORK, WorkspaceNavigation.restoreModule("NETWORK", 0))
+        assertEquals(AnalyzeModule.CELLULAR, WorkspaceNavigation.restoreModule("USB", -1))
+        assertEquals(AnalyzeModule.CELLULAR, WorkspaceNavigation.restoreModule(null, null))
+    }
+
+    @Test fun navLabelsGrowWithTextButStopAt130Percent() {
+        assertEquals(11f, WorkspaceNavigation.navLabelDp(0.85f), 0.001f)
+        assertEquals(11f, WorkspaceNavigation.navLabelDp(1f), 0.001f)
+        assertEquals(14.3f, WorkspaceNavigation.navLabelDp(1.3f), 0.001f)
+        assertEquals(14.3f, WorkspaceNavigation.navLabelDp(2f), 0.001f)
     }
 
     @Test fun externalActivitiesAreBlockedWhileCapturingOrConnected() {

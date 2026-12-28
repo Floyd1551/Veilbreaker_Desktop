@@ -13,6 +13,7 @@ import android.text.TextWatcher
 import android.os.*
 import android.telephony.*
 import android.util.AtomicFile
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.*
@@ -68,15 +69,15 @@ class MainActivity : Activity() {
     private var connection: UsbConnection?=null
     private var endpoint: LoopbackEndpoint?=null
     private var capture: JSONObject?=null
-    private val pages = mutableListOf<View>()
+    private val pages = mutableMapOf<Destination, View>()
     private val navItems = mutableListOf<LinearLayout>()
     private val navLabels = mutableListOf<TextView>()
     private val navIcons = mutableListOf<ImageView>()
-    private val diagnoseSections = mutableListOf<View>()
-    private val diagnoseTabs = mutableListOf<TextView>()
-    private lateinit var diagnoseScroll: ScrollView
-    private var diagnoseSection = 0
-    private var currentPage = WorkspacePage.LIVE
+    private val analyzeSections = mutableListOf<View>()
+    private val analyzeTabs = mutableListOf<TextView>()
+    private lateinit var analyzeScroll: ScrollView
+    private var analyzeModule = AnalyzeModule.CELLULAR
+    private var currentPage = Destination.HOME
     private var previewMode="summary"
     private var reportOptionsOpen=false
     private val channelPlan by lazy { JSONObject(assets.open("channel-bands.json").bufferedReader().use { it.readText() }) }
@@ -84,11 +85,11 @@ class MainActivity : Activity() {
     private fun dp(n:Int)=(n*resources.displayMetrics.density).toInt()
     private fun background(color:String)=GradientDrawable().apply { setColor(Color.parseColor(color)); cornerRadius=dp(14).toFloat() }
 
-    private fun showPage(page: WorkspacePage) {
-        if(currentPage==WorkspacePage.DIAGNOSE && page!=WorkspacePage.DIAGNOSE && ::networkTestWorkspace.isInitialized) networkTestWorkspace.cancel()
-        if(currentPage==WorkspacePage.DIAGNOSE && page!=WorkspacePage.DIAGNOSE && ::liveCellWorkspace.isInitialized) liveCellWorkspace.stop()
+    private fun showPage(page: Destination) {
+        if(currentPage==Destination.ANALYZE && page!=Destination.ANALYZE && ::networkTestWorkspace.isInitialized) networkTestWorkspace.cancel()
+        if(currentPage==Destination.ANALYZE && page!=Destination.ANALYZE && ::liveCellWorkspace.isInitialized) liveCellWorkspace.stop()
         currentPage=page
-        pages.forEachIndexed { index, view -> view.visibility=if(index==page.ordinal) View.VISIBLE else View.GONE }
+        pages.forEach { (destination, view) -> view.visibility=if(destination==page) View.VISIBLE else View.GONE }
         navItems.forEachIndexed { index, item ->
             val selected=index==page.ordinal
             item.background=background(if(selected) "#123e4a" else "#0b1921")
@@ -97,23 +98,24 @@ class MainActivity : Activity() {
             item.isSelected=selected
             item.contentDescription=navLabels[index].text.toString() + if(selected) ", selected" else ""
         }
-        if(page==WorkspacePage.SURVEY) surveyWorkspace.refresh()
+        if(page==Destination.SURVEY) surveyWorkspace.refresh()
     }
 
-    private fun showDiagnoseSection(index: Int) {
-        if (index !in diagnoseSections.indices) return
-        if (diagnoseSection==2 && index!=2 && ::networkTestWorkspace.isInitialized) networkTestWorkspace.cancel()
-        if (diagnoseSection==0 && index!=0 && ::liveCellWorkspace.isInitialized) liveCellWorkspace.stop()
-        diagnoseSection=index
-        diagnoseSections.forEachIndexed { i, view -> view.visibility=if(i==index) View.VISIBLE else View.GONE }
-        diagnoseTabs.forEachIndexed { i, tab ->
+    private fun showModule(module: AnalyzeModule) {
+        val index=module.ordinal
+        if (index !in analyzeSections.indices) return
+        if (analyzeModule==AnalyzeModule.NETWORK && module!=AnalyzeModule.NETWORK && ::networkTestWorkspace.isInitialized) networkTestWorkspace.cancel()
+        if (analyzeModule==AnalyzeModule.CELLULAR && module!=AnalyzeModule.CELLULAR && ::liveCellWorkspace.isInitialized) liveCellWorkspace.stop()
+        analyzeModule=module
+        analyzeSections.forEachIndexed { i, view -> view.visibility=if(i==index) View.VISIBLE else View.GONE }
+        analyzeTabs.forEachIndexed { i, tab ->
             val selected=i==index
             tab.background=background(if(selected) "#28505b" else "#172c38")
             tab.setTextColor(Color.parseColor(if(selected) "#f1fbfb" else "#b6c9d1"))
             tab.isSelected=selected
-            tab.contentDescription=tab.text.toString()+" diagnostics"+if(selected) ", selected" else ""
+            tab.contentDescription=tab.text.toString()+" module"+if(selected) ", selected" else ""
         }
-        if (::diagnoseScroll.isInitialized) diagnoseScroll.scrollTo(0,0)
+        if (::analyzeScroll.isInitialized) analyzeScroll.scrollTo(0,0)
     }
 
     private fun externalActionsEnabled() = WorkspaceNavigation.canOpenExternal(connection!=null,pending)
@@ -148,8 +150,8 @@ class MainActivity : Activity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        outState.putInt("workspace_page",currentPage.ordinal)
-        outState.putInt("diagnose_section",diagnoseSection)
+        outState.putString("destination",currentPage.name)
+        outState.putString("analyze_module",analyzeModule.name)
         outState.putBoolean("report_options_open",reportOptionsOpen)
         outState.putString("report_preview_mode",previewMode)
         outState.putBoolean("cellular_input",cellularChoice.isChecked)
@@ -162,7 +164,7 @@ class MainActivity : Activity() {
 
     @Deprecated("Android back dispatch")
     override fun onBackPressed() {
-        if (currentPage == WorkspacePage.TOOLS && ::engineeringTools.isInitialized &&
+        if (currentPage == Destination.TOOLS && ::engineeringTools.isInitialized &&
             engineeringTools.isShown && engineeringTools.closeDetail()) return
         super.onBackPressed()
     }
@@ -190,10 +192,10 @@ class MainActivity : Activity() {
         fun text(parent:LinearLayout,value:String,size:Float=14f)=TextView(this).apply {
             text=value;textSize=size;setTextColor(Color.parseColor("#b4c8d1"));setPadding(0,dp(4),0,dp(6));parent.addView(this)
         }
-        fun page(title:String, description:String, scrollable:Boolean=true):LinearLayout {
+        fun page(destination:Destination, title:String, description:String, scrollable:Boolean=true):LinearLayout {
             val body=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(dp(16),dp(12),dp(16),dp(12)) }
             val screen: View = if(scrollable) ScrollView(this).apply { isFillViewport=true;addView(body) } else body
-            content.addView(screen);pages.add(screen)
+            content.addView(screen);pages[destination]=screen
             text(body,title,23f).apply { setTypeface(null,Typeface.BOLD);setTextColor(Color.parseColor("#edf5f8")) }
             text(body,description,13f)
             return body
@@ -229,7 +231,7 @@ class MainActivity : Activity() {
                 }
             }
         }
-        val live=page("Overview", "Your connections and latest field evidence.")
+        val live=page(Destination.HOME, "Home", "Your phone, connections and latest field work.")
         val captureCard=card(live,"Phone capture")
         text(captureCard,"Collect cellular and optional GPS evidence on this device.",12f)
         inputReadiness=text(captureCard,"Checking phone inputs…",12f).apply {
@@ -240,7 +242,7 @@ class MainActivity : Activity() {
             captureCard.addView(this,LinearLayout.LayoutParams(-1,-2))
         }
         captureButton=button(captureActions,"Capture",true) { takeSnapshot(null) }
-        val configureButton=button(captureActions,"Input settings") { showPage(WorkspacePage.DIAGNOSE);showDiagnoseSection(0) }
+        val configureButton=button(captureActions,"Input settings") { showPage(Destination.ANALYZE);showModule(AnalyzeModule.CELLULAR) }
         if(captureActions.orientation==LinearLayout.HORIZONTAL) {
             captureButton.layoutParams=LinearLayout.LayoutParams(0,-2,1f).apply { marginEnd=dp(6) }
             configureButton.layoutParams=LinearLayout.LayoutParams(0,-2,1f)
@@ -255,21 +257,21 @@ class MainActivity : Activity() {
         }
         liveDashboard=LiveDashboard(this,::openWifi,::openGps);live.addView(liveDashboard)
 
-        val diagnose=page("Diagnose", "Choose an area to configure or test.",false)
-        val segmentNames=listOf("Cellular","Wi-Fi","Network","Desktop","USB")
+        val diagnose=page(Destination.ANALYZE, "Analyze", "Measure and test cellular, Wi-Fi, network and equipment.",false)
+        val segmentNames=listOf("Cellular","Wi-Fi","Network","Equipment")
         segmentNames.forEachIndexed { index, name ->
             val tab=TextView(this).apply {
                 text=name;textSize=11f;gravity=Gravity.CENTER;isClickable=true;isFocusable=true
-                minimumHeight=dp(48);contentDescription="$name diagnostics"
-                setOnClickListener { showDiagnoseSection(index) }
+                minimumHeight=dp(48);contentDescription="$name module"
+                setOnClickListener { showModule(AnalyzeModule.entries[index]) }
             }
-            diagnoseTabs.add(tab)
+            analyzeTabs.add(tab)
         }
-        diagnose.addView(tabRows(diagnoseTabs))
-        diagnoseScroll=ScrollView(this).apply { isFillViewport=true }
+        diagnose.addView(tabRows(analyzeTabs))
+        analyzeScroll=ScrollView(this).apply { isFillViewport=true }
         val sectionRoot=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
-        diagnoseScroll.addView(sectionRoot);diagnose.addView(diagnoseScroll,LinearLayout.LayoutParams(-1,0,1f))
-        fun section():LinearLayout = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;sectionRoot.addView(this);diagnoseSections.add(this) }
+        analyzeScroll.addView(sectionRoot);diagnose.addView(analyzeScroll,LinearLayout.LayoutParams(-1,0,1f))
+        fun section():LinearLayout = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;sectionRoot.addView(this);analyzeSections.add(this) }
         val cellularSection=section()
         val inputs=card(cellularSection,"Phone inputs")
         cellularChoice=CheckBox(this).apply { text="Cellular measurements";styleFieldCheckBox();isChecked=true;inputs.addView(this) }
@@ -281,7 +283,7 @@ class MainActivity : Activity() {
         text(inputs,"A snapshot replaces the latest capture. Archive or export earlier evidence if you need to keep it.",12f)
         cellularCaptureButton=button(inputs,"Capture cellular evidence",true) { takeSnapshot(null) }
         cellularCaptureStatus=text(inputs,"")
-        cellularReviewButton=button(inputs,"Review latest saved capture") { showPage(WorkspacePage.REPORTS) }
+        cellularReviewButton=button(inputs,"Review latest saved capture") { showPage(Destination.PROJECTS) }
         cellularReviewReason=text(inputs,"",12f)
         status.addTextChangedListener(object:TextWatcher {
             override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int) {}
@@ -295,7 +297,7 @@ class MainActivity : Activity() {
         cellularCaptureStatus.visibility=View.GONE
         liveCellWorkspace=LiveCellWorkspace(this, { choices.getOrNull(subscriptions.selectedItemPosition-1)?.subscriptionId },
             { externalActionsEnabled() && cellularChoice.isChecked }, { channelPlan },
-            { takeSnapshot(null) }, { showPage(WorkspacePage.REPORTS) })
+            { takeSnapshot(null) }, { showPage(Destination.PROJECTS) })
         cellularSection.addView(liveCellWorkspace)
         cellConnectionWorkspace=CellConnectionWorkspace(this) { choices.getOrNull(subscriptions.selectedItemPosition-1)?.subscriptionId }
         cellularSection.addView(cellConnectionWorkspace)
@@ -306,15 +308,14 @@ class MainActivity : Activity() {
         val networkSection=section()
         networkTestWorkspace=NetworkTestWorkspace(this);networkSection.addView(networkTestWorkspace)
         networkSection.addView(NetworkInventoryWorkspace(this),LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(12) })
-        val desktopSection=section()
-        val connect=card(desktopSection,"Desktop connection")
+        val equipmentSection=section()
+        val connect=card(equipmentSection,"Desktop connection")
         connectButton=button(connect,"Connect to Veilbreaker",true) { armUsb() }
         usbStatus=text(connect,"Disconnected · USB cable and debugging approval required. No code needs to be typed.")
         stopUsbButton=button(connect,"Stop and disconnect") { stopUsb();cancelPending() }.apply { isEnabled=false }
-        val hardwareSection=section()
-        hardwareSection.addView(UsbHardwareWorkspace(this))
+        equipmentSection.addView(UsbHardwareWorkspace(this),LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(12) })
 
-        val survey=page("Survey", "Organize field captures and inspect GPS positions.",false)
+        val survey=page(Destination.SURVEY, "Survey", "Organize field captures and inspect GPS positions.",false)
         val surveyActions=LinearLayout(this).apply {
             orientation=if(resources.configuration.screenWidthDp / resources.configuration.fontScale.coerceAtLeast(1f) >= 320f) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
             survey.addView(this,LinearLayout.LayoutParams(-1,-2))
@@ -331,7 +332,7 @@ class MainActivity : Activity() {
             { if(pending && connection==null) cancelPending() }, state?.getBundle("survey_workspace"))
         survey.addView(surveyWorkspace,LinearLayout.LayoutParams(-1,0,1f))
 
-        val reports=page("Reports", "Review and export the latest saved phone capture.")
+        val reports=page(Destination.PROJECTS, "Projects", "Saved captures, surveys and walks, with reports and exports.")
         reportOptionsOpen=state?.getBoolean("report_options_open",false) ?: false
         previewMode=state?.getString("report_preview_mode")?.takeIf { it in setOf("summary","details","raw") } ?: "summary"
         val local=card(reports,"Captured evidence")
@@ -368,7 +369,7 @@ class MainActivity : Activity() {
         captureArchive=CaptureArchiveWorkspace(this, { capture }, { channelPlan }, ::exportCaptureJson, ::exportCapturePdf)
         archiveCard.addView(captureArchive)
         captureDocumentExport=CaptureDocumentExport(this,state,{ externalActionsEnabled() },::updateCaptureExportControls)
-        val tools=page("Tools", "Calculators, field references, planning and optional online lookup.")
+        val tools=page(Destination.TOOLS, "Tools", "Calculators, field references, planning and optional online lookup.")
         val names=listOf("Calculate", "References", "Planning", "Online")
         val tabs=names.map { name -> TextView(this).apply { text=name;textSize=12f;gravity=Gravity.CENTER;minimumHeight=dp(48);isClickable=true;isFocusable=true;contentDescription="$name tools" } }
         tools.addView(tabRows(tabs))
@@ -410,21 +411,17 @@ class MainActivity : Activity() {
             }
         }
         tabs.forEachIndexed { i, tab -> tab.setOnClickListener { showTools(i) } };showTools(0)
-        val bar=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(dp(6),dp(6),dp(6),dp(6));setBackgroundColor(Color.parseColor("#0b1921")) }
-        val navColumns=WorkspaceNavigation.bottomColumns(resources.configuration.screenWidthDp,resources.configuration.fontScale)
-        var navRow:LinearLayout?=null
-        val labels=listOf("Overview","Diagnose","Survey","Reports","Tools")
-        val icons=listOf(R.drawable.ic_nav_live,R.drawable.ic_nav_diagnose,R.drawable.ic_nav_survey,R.drawable.ic_nav_reports,R.drawable.ic_nav_tools)
-        WorkspacePage.entries.forEachIndexed { index, page ->
-            val item=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;isClickable=true;isFocusable=true;contentDescription=labels[index];minimumHeight=dp(54);setOnClickListener { showPage(page) } }
+        // One row of five: labels grow with system text up to 130%; long-press shows the name.
+        val bar=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;setPadding(dp(6),dp(6),dp(6),dp(6));setBackgroundColor(Color.parseColor("#0b1921")) }
+        val labels=listOf("Home","Analyze","Survey","Tools","Projects")
+        val icons=listOf(R.drawable.ic_nav_live,R.drawable.ic_nav_diagnose,R.drawable.ic_nav_survey,R.drawable.ic_nav_tools,R.drawable.ic_nav_reports)
+        val labelDp=WorkspaceNavigation.navLabelDp(resources.configuration.fontScale)
+        Destination.entries.forEachIndexed { index, page ->
+            val item=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;isClickable=true;isFocusable=true;contentDescription=labels[index];tooltipText=labels[index];minimumHeight=dp(54);setOnClickListener { showPage(page) } }
             val icon=ImageView(this).apply { setImageResource(icons[index]);contentDescription=null }
-            val caption=TextView(this).apply { text=labels[index];textSize=11f;gravity=Gravity.CENTER }
+            val caption=TextView(this).apply { text=labels[index];setTextSize(TypedValue.COMPLEX_UNIT_DIP,labelDp);maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END;gravity=Gravity.CENTER }
             item.addView(icon,LinearLayout.LayoutParams(dp(21),dp(21)));item.addView(caption)
-            if (index % navColumns == 0) {
-                navRow=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL }
-                bar.addView(navRow)
-            }
-            navRow!!.addView(item,LinearLayout.LayoutParams(0,-2,1f));navItems.add(item);navLabels.add(caption);navIcons.add(icon)
+            bar.addView(item,LinearLayout.LayoutParams(0,-2,1f));navItems.add(item);navLabels.add(caption);navIcons.add(icon)
         }
         shell.addView(bar)
         if(state!=null) {
@@ -443,7 +440,8 @@ class MainActivity : Activity() {
             subscriptions.setSelection(SimSelection.spinnerPosition(choices.map { it.subscriptionId },state.getInt("selected_subscription_id")))
             updateCaptureReadiness()
         }
-        showDiagnoseSection((state?.getInt("diagnose_section",0) ?: 0).coerceIn(0,4));showPage(WorkspaceNavigation.restore(state?.getInt("workspace_page",0) ?: 0))
+        showModule(WorkspaceNavigation.restoreModule(state?.getString("analyze_module"),state?.takeIf { it.containsKey("diagnose_section") }?.getInt("diagnose_section")))
+        showPage(WorkspaceNavigation.restoreDestination(state?.getString("destination"),state?.takeIf { it.containsKey("workspace_page") }?.getInt("workspace_page")))
         captureDocumentExport.activate()
     }
     private fun allowed() = (!cellularChoice.isChecked || (checkSelfPermission(Manifest.permission.READ_PHONE_STATE)==PackageManager.PERMISSION_GRANTED && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED)) &&
