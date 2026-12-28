@@ -36,8 +36,12 @@ class EngineeringToolsWorkspace(context: Context) : LinearLayout(context) {
     private lateinit var results: LinearLayout
     private lateinit var editor: LinearLayout
     private lateinit var count: TextView
+    private lateinit var favouritesSection: LinearLayout
+    private lateinit var favouriteRows: LinearLayout
     private var category = "All categories"
     private val state = ToolWorkspaceState()
+    private val preferences = context.applicationContext.getSharedPreferences(ToolFavourites.PREFERENCES, Context.MODE_PRIVATE)
+    private var favourites = ToolFavourites.parse(preferences.getString(ToolFavourites.KEY, null), EngineeringToolCatalog.tools.map { it.id }.toSet())
 
     init {
         orientation = VERTICAL
@@ -62,6 +66,9 @@ class EngineeringToolsWorkspace(context: Context) : LinearLayout(context) {
             }
             browser.addView(this, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }
+        favouritesSection = LinearLayout(context).apply { orientation = VERTICAL; browser.addView(this) }
+        label(favouritesSection, "Favourites", 14f, bright, true).isAccessibilityHeading = true
+        favouriteRows = LinearLayout(context).apply { orientation = VERTICAL; favouritesSection.addView(this) }
         count = label(browser, "", 12f)
         results = LinearLayout(context).apply { orientation = VERTICAL; browser.addView(this) }
         editor = LinearLayout(context).apply { orientation = VERTICAL; visibility = View.GONE; this@EngineeringToolsWorkspace.addView(this) }
@@ -104,6 +111,11 @@ class EngineeringToolsWorkspace(context: Context) : LinearLayout(context) {
         count.text = if (found == 0) "No tools found. Try another search or category."
             else "$found tool${if (found == 1) "" else "s"} · tap to open"
         results.removeAllViews()
+        favouritesSection.visibility = if (searchTerms.isEmpty() && category == "All categories") View.VISIBLE else View.GONE
+        favouriteRows.removeAllViews()
+        val favouriteTools = favourites.mapNotNull { id -> EngineeringToolCatalog.tools.firstOrNull { it.id == id } }
+        if (favouriteTools.isEmpty()) label(favouriteRows, "Open a calculator and tap Add to favourites to keep it here.", 12f)
+        favouriteTools.forEach { addToolTile(favouriteRows, it) }
         if (showExplorer) {
             val tile = LinearLayout(context).apply {
                 orientation = VERTICAL; setPadding(dp(16), dp(10), dp(16), dp(10)); minimumHeight = dp(64)
@@ -133,41 +145,43 @@ class EngineeringToolsWorkspace(context: Context) : LinearLayout(context) {
             label(tile, "2.4 GHz channel explorer  ›", 15f, bright, true).importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             label(tile, "Compare two nominal channels with adjustable sliders and a diagram.", 12f).importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        matches.forEach { tool ->
-            val categoryColor = Color.parseColor(when (tool.category) {
-                "Cellular" -> "#a8c9ff"
-                "Wi-Fi" -> "#8ce0d5"
-                "Networking" -> "#c1b9f5"
-                "Fiber & Power" -> "#e9c58b"
-                "Location" -> "#b7e3a1"
-                "Radar" -> "#f0a8b8"
-                else -> "#78d8db"
-            })
-            val tile = LinearLayout(context).apply {
-                orientation = VERTICAL; setPadding(dp(16), dp(10), dp(16), dp(10)); minimumHeight = dp(64)
-                val shape = GradientDrawable().apply { setColor(Color.parseColor("#142a39")); cornerRadius = dp(16).toFloat() }
-                background = RippleDrawable(ColorStateList.valueOf(Color.parseColor("#365b66")), shape, null)
-                isClickable = true; isFocusable = true
-                contentDescription = "${tool.title}, ${tool.category} calculator. ${tool.description} Open calculator."
-                accessibilityDelegate = object : View.AccessibilityDelegate() {
-                    override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
-                        super.onInitializeAccessibilityNodeInfo(host, info); info.className = Button::class.java.name
-                    }
+        matches.forEach { addToolTile(results, it) }
+    }
+
+    private fun addToolTile(parent: LinearLayout, tool: EngineeringToolCatalog.Tool) {
+        val categoryColor = Color.parseColor(when (tool.category) {
+            "Cellular" -> "#a8c9ff"
+            "Wi-Fi" -> "#8ce0d5"
+            "Networking" -> "#c1b9f5"
+            "Fiber & Power" -> "#e9c58b"
+            "Location" -> "#b7e3a1"
+            "Radar" -> "#f0a8b8"
+            else -> "#78d8db"
+        })
+        val tile = LinearLayout(context).apply {
+            orientation = VERTICAL; setPadding(dp(16), dp(10), dp(16), dp(10)); minimumHeight = dp(64)
+            val shape = GradientDrawable().apply { setColor(Color.parseColor("#142a39")); cornerRadius = dp(16).toFloat() }
+            background = RippleDrawable(ColorStateList.valueOf(Color.parseColor("#365b66")), shape, null)
+            isClickable = true; isFocusable = true
+            contentDescription = "${tool.title}, ${tool.category} calculator. ${tool.description} Open calculator."
+            accessibilityDelegate = object : View.AccessibilityDelegate() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
+                    super.onInitializeAccessibilityNodeInfo(host, info); info.className = Button::class.java.name
                 }
-                setOnClickListener {
-                    (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(search.windowToken, 0)
-                    search.clearFocus(); state.select(tool.id); browser.visibility = View.GONE; editor.visibility = View.VISIBLE
-                    showTool(tool); revealWorkspace()
-                }
-                results.addView(this, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
             }
-            label(tile, tool.category, 11f, categoryColor, true).importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            label(tile, "${tool.title}  ›", 15f, bright, true).importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            label(tile, tool.description, 12f).apply {
-                maxLines = 2
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            setOnClickListener {
+                (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(search.windowToken, 0)
+                search.clearFocus(); state.select(tool.id); browser.visibility = View.GONE; editor.visibility = View.VISIBLE
+                showTool(tool); revealWorkspace()
             }
+            parent.addView(this, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        }
+        label(tile, tool.category, 11f, categoryColor, true).importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        label(tile, "${tool.title}  ›", 15f, bright, true).importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        label(tile, tool.description, 12f).apply {
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
     }
 
@@ -198,6 +212,16 @@ class EngineeringToolsWorkspace(context: Context) : LinearLayout(context) {
         label(card, tool.category.uppercase(Locale.ROOT), 11f, cyan, true)
         label(card, tool.title, 20f, bright, true)
         label(card, tool.description, 13f)
+        Button(context).apply {
+            fun label() = if (tool.id in favourites) "Remove from favourites" else "Add to favourites"
+            text = label(); styleFieldButton()
+            setOnClickListener {
+                favourites = ToolFavourites.toggle(favourites, tool.id)
+                preferences.edit().putString(ToolFavourites.KEY, ToolFavourites.serialize(favourites)).apply()
+                text = label(); refresh()
+            }
+            card.addView(this, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        }
         val visual = ToolVisualModel.forTool(tool.id)?.let { spec ->
             val diagram = EngineeringToolDiagram(context, tool.id, spec)
             card.addView(diagram, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })

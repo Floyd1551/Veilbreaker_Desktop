@@ -198,6 +198,41 @@ class ScreenStateTest {
         assertTrue(spinners.map { it.contentDescription }.toString(), spinners.any { it.contentDescription == "Choose SIM for capture" })
     }
 
+    private fun toolTiles(activity: Activity, title: String) =
+        allViews(root(activity)).filter { it.isShown && it.contentDescription?.toString()?.startsWith("$title, ") == true }
+
+    @Test fun favouriteAppearsAtTopOfTools() {
+        val empty = "Open a calculator and tap Add to favourites to keep it here."
+        val activity = launch(Destination.TOOLS)
+        assertTrue(visibleTexts(activity).toString(), "Favourites" in visibleTexts(activity) && empty in visibleTexts(activity))
+        toolTiles(activity, "Free-space path loss").first().performClick(); ScreenCapture.settle(activity)
+        shownButton(activity, "Add to favourites").performClick(); ScreenCapture.settle(activity)
+        shownButton(activity, "Remove from favourites")
+        shownButton(activity, "‹  All calculators").performClick(); ScreenCapture.settle(activity)
+        for (shown in listOf(activity, launch(Destination.TOOLS))) {
+            val texts = visibleTexts(shown)
+            assertTrue(texts.toString(), empty !in texts)
+            val heading = texts.indexOf("Favourites")
+            val count = texts.indexOfFirst { it.endsWith("· tap to open") }
+            val first = texts.indexOf("Free-space path loss  ›")
+            assertTrue(texts.toString(), heading in 0 until first && first < count)
+            assertEquals(2, toolTiles(shown, "Free-space path loss").size)
+        }
+    }
+
+    @Test fun favouritesHiddenWhileSearching() {
+        val activity = launch(Destination.TOOLS)
+        allViews(root(activity)).filterIsInstance<EditText>().single { it.contentDescription == "Search calculators" }.setText("path loss")
+        ScreenCapture.settle(activity)
+        assertTrue(visibleTexts(activity).toString(), "Favourites" !in visibleTexts(activity))
+        allViews(root(activity)).filterIsInstance<EditText>().single { it.contentDescription == "Search calculators" }.setText("")
+        ScreenCapture.settle(activity)
+        assertTrue(visibleTexts(activity).toString(), "Favourites" in visibleTexts(activity))
+        allViews(root(activity)).filterIsInstance<Spinner>().single { it.contentDescription == "Calculator category" }.setSelection(1)
+        ScreenCapture.settle(activity)
+        assertTrue(visibleTexts(activity).toString(), "Favourites" !in visibleTexts(activity))
+    }
+
     @Test fun toolsCategoryStillFilters() {
         val activity = launch(Destination.TOOLS)
         val category = allViews(root(activity)).filterIsInstance<Spinner>().single { it.contentDescription == "Calculator category" }
