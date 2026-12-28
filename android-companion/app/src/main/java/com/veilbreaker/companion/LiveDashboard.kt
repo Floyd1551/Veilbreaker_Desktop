@@ -57,19 +57,10 @@ class LiveDashboard(context: Context, private val onWifi: () -> Unit, private va
     private var wifiChecked: TextView? = null
     private var wifiDetails = LiveWifiSummary.details(false, false, false, false, null, null, null, null)
     private var wifiCheckedText = ""
-    private val wifiHandler = Handler(Looper.getMainLooper())
-    private val wifiInfo = mutableMapOf<Network, WifiInfo>()
-    private var wifiCallback: ConnectivityManager.NetworkCallback? = null
-    private var wifiPermissionAtRegistration = false
-    private var wifiEpoch = 0
-    private var redrawPending = false
-    private val redrawWifi = Runnable { redrawPending = false; updateWifiSummary() }
-    private val wifiPoll = object : Runnable {
-        override fun run() {
-            if (wifiCallback == null || !isShown || windowVisibility != View.VISIBLE) return
-            updateWifiSummary()
-            wifiHandler.postDelayed(this, 3000)
-        }
+    private val wifiMonitor = WifiConnectionMonitor(context) { details, checked ->
+        wifiDetails = details; wifiCheckedText = checked
+        renderWifi()
+        wifiChecked?.apply { text = checked; visibility = if (checked.isEmpty()) View.GONE else View.VISIBLE }
     }
 
     init { orientation = VERTICAL }
@@ -338,91 +329,18 @@ class LiveDashboard(context: Context, private val onWifi: () -> Unit, private va
     }
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); syncWifiMonitor() }
-    override fun onDetachedFromWindow() { stopWifiMonitor(); super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() { wifiMonitor.stop(); super.onDetachedFromWindow() }
     override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(visibility); if (isAttachedToWindow) syncWifiMonitor() }
     override fun onVisibilityChanged(changedView: View, visibility: Int) { super.onVisibilityChanged(changedView, visibility); if (isAttachedToWindow) syncWifiMonitor() }
 
     /** Refresh after a permission decision without recording location. */
     fun refreshWifi() { if (isAttachedToWindow) syncWifiMonitor() }
 
-    /** Phone location permission enables Wi-Fi identity access but does not record GPS coordinates. */
+    /** The monitor runs only while this card is on screen. */
     private fun syncWifiMonitor() {
-        if (!isAttachedToWindow || !isShown || windowVisibility != View.VISIBLE) { stopWifiMonitor(); return }
-        val permission = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (wifiCallback != null && wifiPermissionAtRegistration == permission) { updateWifiSummary(); return }
-        if (wifiCallback != null) stopWifiMonitor()
-        updateWifiSummary()
-        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return
-        val epoch = ++wifiEpoch
-        val callback = if (Build.VERSION.SDK_INT >= 31) callbackWithLocation(epoch) else callback(epoch)
-        try {
-            manager.registerNetworkCallback(NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(), callback)
-            wifiCallback = callback; wifiPermissionAtRegistration = permission
-            wifiHandler.removeCallbacks(wifiPoll); wifiHandler.post(wifiPoll)
-        } catch (_: RuntimeException) { wifiCallback = null }
+        if (!isAttachedToWindow || !isShown || windowVisibility != View.VISIBLE) wifiMonitor.stop() else wifiMonitor.start()
     }
 
-    private fun callback(epoch: Int) = object : ConnectivityManager.NetworkCallback() {
-        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) = onWifiCapabilities(network, capabilities, epoch)
-        override fun onLost(network: Network) = onWifiLost(network, epoch)
-    }
-    private fun callbackWithLocation(epoch: Int) = object : ConnectivityManager.NetworkCallback(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO) {
-        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) = onWifiCapabilities(network, capabilities, epoch)
-        override fun onLost(network: Network) = onWifiLost(network, epoch)
-    }
-    private fun onWifiCapabilities(network: Network, capabilities: NetworkCapabilities, epoch: Int) {
-        val info = capabilities.transportInfo as? WifiInfo
-        wifiHandler.post {
-            if (wifiEpoch == epoch && wifiCallback != null) {
-                if (info == null) wifiInfo.remove(network) else wifiInfo[network] = info
-                scheduleWifiRedraw()
-            }
-        }
-    }
-    private fun onWifiLost(network: Network, epoch: Int) {
-        wifiHandler.post { if (wifiEpoch == epoch && wifiCallback != null) { wifiInfo.remove(network); scheduleWifiRedraw() } }
-    }
-    private fun scheduleWifiRedraw() {
-        if (!redrawPending) { redrawPending = true; wifiHandler.postDelayed(redrawWifi, 300) }
-    }
-    private fun stopWifiMonitor() {
-        wifiEpoch++; wifiHandler.removeCallbacks(redrawWifi); wifiHandler.removeCallbacks(wifiPoll); redrawPending = false; wifiInfo.clear()
-        val existing = wifiCallback; wifiCallback = null
-        if (existing != null) try { context.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(existing) }
-            catch (_: RuntimeException) { }
-        wifiDetails = LiveWifiSummary.details(false, false, false, false, null, null, null, null).copy(status = "Wi-Fi monitor inactive")
-        wifiCheckedText = ""
-        renderWifi()
-        wifiChecked?.visibility = View.GONE
-    }
-
-    @Suppress("DEPRECATION")
-    private fun updateWifiSummary() {
-        wifiCheckedText = ""
-        val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
-        val manager = context.getSystemService(ConnectivityManager::class.java)
-        if (wifi == null || manager == null) {
-            wifiDetails = LiveWifiSummary.details(false, false, false, false, null, null, null, null).copy(status = "Android Wi-Fi information unavailable")
-        } else {
-            try {
-                val networks = manager.allNetworks.filter { manager.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
-                val active = manager.activeNetwork
-                val network = networks.firstOrNull { it == active } ?: networks.firstOrNull()
-                // Never borrow legacy connectionInfo for a different selected network.
-                val info = network?.let {
-                    val fresh = manager.getNetworkCapabilities(it)?.transportInfo as? WifiInfo
-                    val callback = wifiInfo[it]
-                    if (fresh != null && (WifiSnapshotFormat.ssid(fresh.ssid) != null || callback == null)) fresh else callback
-                }
-                val permission = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                wifiDetails = LiveWifiSummary.details(wifi.isWifiEnabled, network != null, network != null && network == active,
-                    permission, info?.ssid, info?.rssi, info?.frequency, info?.linkSpeed)
-                wifiCheckedText = "Checked " + DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date())
-            } catch (_: RuntimeException) { wifiDetails = LiveWifiSummary.details(false, false, false, false, null, null, null, null).copy(status = "Android did not expose Wi-Fi connection information") }
-        }
-        renderWifi()
-        wifiChecked?.apply { text = wifiCheckedText; visibility = if (wifiCheckedText.isEmpty()) View.GONE else View.VISIBLE }
-    }
     private fun renderWifi() {
         wifiSummary?.text = wifiDetails.status
         wifiName?.text = wifiDetails.name

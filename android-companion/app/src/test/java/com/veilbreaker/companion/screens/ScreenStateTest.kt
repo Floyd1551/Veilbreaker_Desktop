@@ -1,5 +1,7 @@
 package com.veilbreaker.companion.screens
 
+import org.robolectric.shadows.ShadowDialog
+import android.net.ConnectivityManager
 import com.veilbreaker.companion.WalkSessionStore
 import com.veilbreaker.companion.MobileSurveyStore
 import com.veilbreaker.companion.HomeSim
@@ -415,6 +417,30 @@ class ScreenStateTest {
         assertSame(gps, allViews(home).filterIsInstance<LiveGpsWorkspace>().single())
         assertEquals("SIM 1 · Carrier A", homeHeadings(activity).first())
         assertTrue(visibleTexts(activity).toString(), "Desktop: not connected" in visibleTexts(activity))
+    }
+
+    private val wifiStatus = "Location permission required for connection details"
+
+    @Test fun wifiModuleShowsConnectionInline() {
+        assertTrue(visibleTexts(launch(Destination.HOME)).contains(wifiStatus))
+        val activity = launch(Destination.ANALYZE, AnalyzeModule.WIFI)
+        val texts = visibleTexts(activity)
+        assertTrue(texts.toString(), "Current connection" in texts && wifiStatus in texts)
+        assertTrue(texts.toString(), texts.any { it.startsWith("Link rate is negotiated") || it.startsWith("Channel is derived from frequency") })
+        assertTrue(button(activity, "Inspect nearby Wi-Fi").isShown)
+        button(activity, "About Wi-Fi signal and RSSI").performClick(); ScreenCapture.settle(activity)
+        val dialog = ShadowDialog.getLatestDialog()
+        assertTrue(dialog != null && dialog.isShowing)
+        assertTrue(allViews(dialog!!.window!!.decorView).filterIsInstance<TextView>().any { it.text.toString() == "Wi-Fi signal and RSSI" })
+    }
+
+    @Test fun wifiMonitorStopsWhenModuleHidden() {
+        val activity = launch(Destination.ANALYZE, AnalyzeModule.WIFI)
+        val connectivity = shadowOf(activity.getSystemService(ConnectivityManager::class.java))
+        assertTrue(connectivity.networkCallbacks.isNotEmpty())
+        allViews(root(activity)).filterIsInstance<TextView>().single { it.isShown && it.contentDescription == "Network module" }.performClick()
+        ScreenCapture.settle(activity)
+        assertTrue(connectivity.networkCallbacks.toString(), connectivity.networkCallbacks.isEmpty())
     }
 
     @Test fun analyzeHasFourModules() {

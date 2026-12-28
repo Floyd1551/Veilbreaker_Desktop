@@ -58,6 +58,7 @@ class MainActivity : Activity() {
     private lateinit var captureDocumentExport: CaptureDocumentExport
     private lateinit var reportSummary: TextView
     private lateinit var wifiButton: Button
+    private lateinit var wifiConnectionCard: WifiConnectionCard
     private lateinit var gpsButton: Button
     private lateinit var walkButton: Button
     private lateinit var location: PhoneLocation
@@ -296,9 +297,9 @@ class MainActivity : Activity() {
         cellConnectionWorkspace=CellConnectionWorkspace(this) { choices.getOrNull(subscriptions.selectedItemPosition-1)?.subscriptionId }
         cellularSection.addView(cellConnectionWorkspace)
         val wifiSection=section()
-        val wifi=card(wifiSection,"Wi-Fi environment")
-        text(wifi,"Inspect connected and cached nearby networks. Stop a Desktop session before opening.")
-        wifiButton=button(wifi,"Inspect Wi-Fi") { openWifi() }
+        wifiConnectionCard=WifiConnectionCard(this) { openWifi() }
+        wifiSection.addView(wifiConnectionCard)
+        wifiButton=wifiConnectionCard.inspectButton
         val networkSection=section()
         networkTestWorkspace=NetworkTestWorkspace(this);networkSection.addView(networkTestWorkspace)
         networkSection.addView(NetworkInventoryWorkspace(this),LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(12) })
@@ -470,7 +471,7 @@ class MainActivity : Activity() {
         if (::captureButton.isInitialized) captureButton.isEnabled=CaptureReadiness.canCapture(readiness)
         if (::cellularCaptureReadiness.isInitialized) cellularCaptureReadiness.text=CaptureReadiness.message(readiness,ReadinessPlace.ANALYZE)
     }
-    override fun onRequestPermissionsResult(code:Int,p:Array<out String>,results:IntArray) { super.onRequestPermissionsResult(code,p,results);if(code==1) { refresh();liveDashboard.refreshWifi() } }
+    override fun onRequestPermissionsResult(code:Int,p:Array<out String>,results:IntArray) { super.onRequestPermissionsResult(code,p,results);if(code==1) { refresh();liveDashboard.refreshWifi();if(::wifiConnectionCard.isInitialized) wifiConnectionCard.refresh() } }
     private fun takeSnapshot(target:UsbSession?, onComplete: ((Result<JSONObject>) -> Unit)? = null) {
         fun reject(message: String) { status.text=message; onComplete?.invoke(Result.failure(IllegalStateException(message))) }
         if(pending) { reject("A capture is already in progress."); return }
