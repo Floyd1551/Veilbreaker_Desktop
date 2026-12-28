@@ -1,5 +1,6 @@
 package com.veilbreaker.companion.screens
 
+import com.veilbreaker.companion.MobileSurvey
 import org.robolectric.shadows.ShadowDialog
 import android.net.ConnectivityManager
 import com.veilbreaker.companion.WalkSessionStore
@@ -89,6 +90,7 @@ class ScreenStateTest {
         allViews(root(activity)).filterIsInstance<Button>().filter { it.text.toString() == text }
 
     private fun button(activity: Activity, text: String): Button = buttons(activity, text).single()
+    private fun shownButton(activity: Activity, text: String): Button = buttons(activity, text).single { it.isShown }
 
     private fun writeFixtureCapture() {
         val capture = CaptureSerializer.envelope("Synthetic", "JVM fixture", "15", 35, "test", emptyList(), 10000L, "partial", emptyList())
@@ -399,7 +401,7 @@ class ScreenStateTest {
         }
         for ((label, destination) in listOf("Open Survey" to "Survey", "Open Projects" to "Projects")) {
             val activity = launch(Destination.HOME)
-            button(activity, label).performClick(); ScreenCapture.settle(activity)
+            shownButton(activity, label).performClick(); ScreenCapture.settle(activity)
             assertTrue(label, barItems(activity).any { it.contentDescription == "$destination, selected" })
         }
     }
@@ -441,6 +443,24 @@ class ScreenStateTest {
         allViews(root(activity)).filterIsInstance<TextView>().single { it.isShown && it.contentDescription == "Network module" }.performClick()
         ScreenCapture.settle(activity)
         assertTrue(connectivity.networkCallbacks.toString(), connectivity.networkCallbacks.isEmpty())
+    }
+
+    @Test fun projectsShowsFourGroups() {
+        val activity = launch(Destination.PROJECTS)
+        val texts = visibleTexts(activity)
+        val at = listOf("Latest capture", "Capture archive", "Surveys", "Walks").map { texts.indexOf(it) }
+        assertTrue(texts.toString(), at.all { it >= 0 } && at == at.sorted())
+        assertTrue(texts.toString(), "No surveys saved." in texts && "No walk sessions saved." in texts)
+        shownButton(activity, "Open walk test")
+        shownButton(activity, "Open Survey").performClick(); ScreenCapture.settle(activity)
+        assertTrue(barItems(activity).any { it.contentDescription == "Survey, selected" })
+    }
+
+    @Test fun projectsListsRefreshOnShow() {
+        val activity = launch(Destination.HOME)
+        MobileSurveyStore(activity).save(MobileSurvey.create("Site A", "2026-12-27T10:00:00Z"))
+        barItems(activity)[Destination.PROJECTS.ordinal].performClick(); ScreenCapture.settle(activity)
+        assertTrue(visibleTexts(activity).toString(), "Site A · open · 0 points · created 2026-12-27" in visibleTexts(activity))
     }
 
     @Test fun analyzeHasFourModules() {

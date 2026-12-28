@@ -58,6 +58,9 @@ class MainActivity : Activity() {
     private lateinit var captureDocumentExport: CaptureDocumentExport
     private lateinit var reportSummary: TextView
     private lateinit var wifiButton: Button
+    private lateinit var projectSurveys: LinearLayout
+    private lateinit var projectWalks: LinearLayout
+    private lateinit var projectWalkButton: Button
     private lateinit var wifiConnectionCard: WifiConnectionCard
     private lateinit var gpsButton: Button
     private lateinit var walkButton: Button
@@ -102,6 +105,18 @@ class MainActivity : Activity() {
         }
         if(page==Destination.SURVEY) surveyWorkspace.refresh()
         if(page==Destination.HOME) feedHome()
+        if(page==Destination.PROJECTS) reloadProjects()
+    }
+
+    /** Reads the saved surveys and walks for Projects; unreadable storage is said, not hidden. */
+    private fun reloadProjects() {
+        if (!::projectSurveys.isInitialized) return
+        val surveyRows=runCatching { ProjectsLibrary.surveyRows(MobileSurveyStore(this).list()) }.getOrElse { listOf("Saved surveys could not be read.") }
+        val walkRows=runCatching { ProjectsLibrary.walkRows(WalkSessionStore(this).list()) }.getOrElse { listOf("Saved walk sessions could not be read.") }
+        for ((holder,rows) in listOf(projectSurveys to surveyRows, projectWalks to walkRows)) {
+            holder.removeAllViews()
+            rows.forEach { row -> holder.addView(TextView(this).apply { text=row;textSize=13f;setTextColor(Color.parseColor("#b4c8d1"));setPadding(0,dp(4),0,dp(6)) }) }
+        }
     }
 
     /** Home shows stored files and the phone's own reports. It makes no cell-info or network request. */
@@ -142,6 +157,7 @@ class MainActivity : Activity() {
     private fun syncExternalActions() {
         val enabled=externalActionsEnabled()
         wifiButton.isEnabled=enabled;gpsButton.isEnabled=enabled;walkButton.isEnabled=enabled
+        if(::projectWalkButton.isInitialized) projectWalkButton.isEnabled=enabled
         if(::liveCellWorkspace.isInitialized) liveCellWorkspace.setCollectionBlocked(!enabled || !cellularChoice.isChecked)
         liveDashboard.setNavigationEnabled(enabled);surveyWorkspace.setExternalActionsEnabled(enabled)
         val exportAvailable = !::captureDocumentExport.isInitialized || (!captureDocumentExport.busy && !captureDocumentExport.hasPending)
@@ -330,7 +346,7 @@ class MainActivity : Activity() {
         val reports=page(Destination.PROJECTS, "Projects", "Saved captures, surveys and walks, with reports and exports.")
         reportOptionsOpen=state?.getBoolean("report_options_open",false) ?: false
         previewMode=state?.getString("report_preview_mode")?.takeIf { it in setOf("summary","details","raw") } ?: "summary"
-        val local=card(reports,"Captured evidence")
+        val local=card(reports,"Latest capture")
         reportSummary=text(local,"No saved capture.")
         browseCellsButton=button(local,"Browse captured cells") {
             val opening=cellInventory.visibility!=View.VISIBLE
@@ -363,6 +379,12 @@ class MainActivity : Activity() {
         text(archiveCard,"Save a copy before taking another capture. Archived copies can be reviewed and exported later.",12f)
         captureArchive=CaptureArchiveWorkspace(this, { capture }, { channelPlan }, ::exportCaptureJson, ::exportCapturePdf)
         archiveCard.addView(captureArchive)
+        val surveysCard=card(reports,"Surveys")
+        projectSurveys=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL };surveysCard.addView(projectSurveys)
+        button(surveysCard,"Open Survey") { showPage(Destination.SURVEY) }
+        val walksCard=card(reports,"Walks")
+        projectWalks=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL };walksCard.addView(projectWalks)
+        projectWalkButton=button(walksCard,"Open walk test") { if (externalActionsEnabled()) startActivity(Intent(this,WalkTestActivity::class.java)) }
         captureDocumentExport=CaptureDocumentExport(this,state,{ externalActionsEnabled() },::updateCaptureExportControls)
         val tools=page(Destination.TOOLS, "Tools", "Calculators, field references, planning and optional online lookup.")
         val names=listOf("Calculate", "References", "Planning", "Online")
