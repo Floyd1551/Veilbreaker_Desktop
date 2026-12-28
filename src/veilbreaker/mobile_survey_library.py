@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .android_capture import MAX_BYTES, require, utc
-from .mobile_survey_import import _unique, _reject_constant, load_mobile_survey
+from .mobile_survey_import import _unique, _reject_constant, load_mobile_survey, parse_mobile_survey_bytes
 from .survey import session_lock
 
 MAX_SURVEYS = 100
@@ -96,6 +96,15 @@ def import_mobile_survey(config, source, expected_sha256):
     """Save exact validated source bytes once. Existing or damaged copies are never replaced."""
     loaded = load_mobile_survey(source)
     require(loaded['sha256'] == expected_sha256, 'Mobile survey changed since preview; reopen it before importing.')
+    root = _root(config, create=True)
+    require(not _link_or_reparse(root / 'library.lock'), 'Mobile survey library lock is unsafe.')
+    with session_lock(root / 'library.json'):
+        return _import_locked(config, root, loaded)
+
+
+def import_mobile_survey_bytes(config, raw):
+    """Save exact validated survey bytes that arrived inside another verified source (a Mobile project bundle)."""
+    loaded = parse_mobile_survey_bytes(raw)
     root = _root(config, create=True)
     require(not _link_or_reparse(root / 'library.lock'), 'Mobile survey library lock is unsafe.')
     with session_lock(root / 'library.json'):
