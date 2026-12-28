@@ -1,4 +1,4 @@
-# Veilbreaker Mobile 0.8.40-dev development build
+# Veilbreaker Mobile 1.0.0
 
 Android 10/API 29 or newer. Public LTE/NR and, when reported, GSM/WCDMA/TD-SCDMA/CDMA cell snapshots and bounded foreground USB sessions, with explicit SIM selection and user permissions. Optional phone location capture; no raw modem feed. Desktop analysis currently accepts only LTE/NR serving cells; legacy cells remain reference evidence.
 
@@ -10,7 +10,7 @@ start a scan, export Wi-Fi data, or send Wi-Fi observations to Desktop. Stop a
 USB session before opening it. See [the consolidation plan](../docs/android-mobile-unification.md)
 for remaining migration and reporting work.
 
-Overview, Diagnose, Survey, Reports and Tools pages remain inside the same foreground
+Home, Analyze, Survey, Tools and Projects stay inside the same foreground
 workspace. Tools offers 47 searchable offline engineering calculators, two
 additional two-way converters, 59 reference entries and 10 field guides.
 The nine calculators added in 0.8.40-dev use the same formulas as Veilbreaker
@@ -211,6 +211,27 @@ map; operator-supplied image settings are available on demand.
 A PNG with no EXIF orientation metadata can be used when the operator supplies
 a north-up image; declared rotated, mirrored or undefined orientations remain
 unsupported. The app does not verify image orientation or geographic bounds.
+
+## Release signing
+
+Release builds are signed with a key kept outside the repository, on the build
+PC, in `%USERPROFILE%\.veilbreaker-signing\` (`~/.veilbreaker-signing/` elsewhere).
+Beside the key, `signing.properties` holds four entries: `storeFile` (a path,
+relative to that folder or absolute; use forward slashes), `storePassword`,
+`keyAlias` and `keyPassword`. Set `VEILBREAKER_SIGNING_PROPERTIES` to use a
+properties file somewhere else. A file missing any entry stops the build and
+names what is missing. Without a file, `gradle assembleRelease` gives an
+unsigned `app-release-unsigned.apk`, as in CI.
+
+Back up the `.veilbreaker-signing` folder offline. Android installs an update
+only when it is signed with the same key, so losing the key means no later
+version can install over 1.0.0; the app would have to be uninstalled, which
+deletes its data. Neither the key nor the properties file is ever committed
+(`.gitignore` covers `*.p12`, `*.jks`, `*.keystore` and `signing.properties`).
+
+A development or debug build is signed with a different key, so it cannot
+install over 1.0.0, nor 1.0.0 over it. See "Upgrading to Mobile 1.0.0" in
+[the consolidation plan](../docs/android-mobile-unification.md).
 
 ## About and licences
 

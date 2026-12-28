@@ -33,6 +33,8 @@ android-companion/.kotlin/
 android-companion/local.properties
 *.jks
 *.keystore
+*.p12
+signing.properties
 
 # Downloaded offline maps and reference datasets are separate from source releases.
 map-packs/

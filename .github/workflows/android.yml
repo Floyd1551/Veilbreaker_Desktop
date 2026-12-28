@@ -25,7 +25,7 @@ jobs:
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Unit tests and debug APK
         working-directory: android-companion
-        run: gradle testDebugUnitTest assembleDebug --no-daemon
+        run: gradle testDebugUnitTest assembleDebug assembleRelease --no-daemon
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
