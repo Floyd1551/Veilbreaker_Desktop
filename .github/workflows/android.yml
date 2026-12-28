@@ -33,6 +33,10 @@ jobs:
         env:
           PYTHONPATH: src
         run: python -c "from pathlib import Path; from veilbreaker.android_capture import load_capture; [print(load_capture(p)['sha256']) for p in [Path('android-companion/app/build/contract-fixture.json'), Path('android-companion/app/build/session-fixture.json')]]"
+      - name: Validate Kotlin project bundle with Desktop reader
+        env:
+          PYTHONPATH: src
+        run: python -c "from veilbreaker.mobile_project_bundle import read_bundle; b = read_bundle('android-companion/app/build/project-bundle-fixture.zip'); print(b['sha256'], len(b['projects']), 'projects', len(b['items']), 'items')"
       - uses: actions/upload-artifact@v4
         with:
           name: veilbreaker-android-debug
@@ -40,4 +44,5 @@ jobs:
             android-companion/app/build/outputs/apk/debug/*.apk
             android-companion/app/build/reports/tests/
             android-companion/app/build/*fixture.json
+            android-companion/app/build/*fixture.zip
             android-companion/app/build/screens/
