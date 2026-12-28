@@ -82,23 +82,71 @@ class ScreenStateTest {
 
     private fun button(activity: Activity, text: String): Button = buttons(activity, text).single()
 
-    @Test fun inputSettingsPointsAtTheButtonAbove() {
+    private fun writeFixtureCapture() {
+        val capture = CaptureSerializer.envelope("Synthetic", "JVM fixture", "15", 35, "test", emptyList(), 10000L, "partial", emptyList())
+        val file = AtomicFile(RuntimeEnvironment.getApplication().filesDir.resolve("last-capture.json"))
+        val stream = file.startWrite(); stream.write(capture.toString().toByteArray()); file.finishWrite(stream)
+    }
+
+    @Test fun analyzePointsAtTheButtonAbove() {
         val texts = visibleTexts(launch(Destination.ANALYZE, AnalyzeModule.CELLULAR))
-        assertTrue(texts.toString(), texts.none { it.endsWith("in Input settings.") })
+        assertTrue(texts.toString(), texts.none { it.contains("in Analyze › Cellular") || it.contains("Input settings") })
         assertTrue(texts.toString(), "Tap Permissions and refresh SIMs above to grant phone permissions." in texts)
     }
 
-    @Test fun overviewStillPointsToInputSettings() {
-        val texts = visibleTexts(launch(Destination.HOME))
-        assertTrue(texts.toString(), "Grant the required phone permissions in Input settings." in texts)
+    @Test fun homeReadinessPointsToAnalyze() {
+        val activity = launch(Destination.HOME)
+        assertTrue(visibleTexts(activity).toString(), "Grant phone permissions in Analyze › Cellular." in visibleTexts(activity))
+        button(activity, "Open cellular").performClick()
+        ScreenCapture.settle(activity)
+        assertTrue(visibleTexts(activity).toString(), "Phone inputs" in visibleTexts(activity))
+        assertTrue(barItems(activity).any { it.contentDescription == "Analyze, selected" })
     }
 
-    @Test fun reviewButtonsExplainWhyDisabled() {
+    @Test fun noCaptureShowsReasonNotPanel() {
         val activity = launch(Destination.ANALYZE, AnalyzeModule.CELLULAR)
-        val review = buttons(activity, "Review latest saved capture")
-        assertEquals(2, review.size)
-        assertTrue(review.none { it.isEnabled })
-        assertTrue(visibleTexts(activity).count { it == reviewReason } >= 2)
+        assertFalse(button(activity, "Show saved capture").isEnabled)
+        assertTrue(visibleTexts(activity).toString(), reviewReason in visibleTexts(activity))
+        assertFalse("Latest saved capture" in visibleTexts(activity))
+    }
+
+    @Test fun cellularModuleHasOneCaptureAction() {
+        val activity = launch(Destination.ANALYZE, AnalyzeModule.CELLULAR)
+        val capture = allViews(root(activity)).filterIsInstance<Button>().filter { it.isShown && it.text.startsWith("Capture") }
+        assertEquals(listOf("Capture"), capture.map { it.text.toString() })
+        assertTrue(buttons(activity, "Take new snapshot").isEmpty())
+        for (page in Destination.entries) for (module in if (page == Destination.ANALYZE) AnalyzeModule.entries else listOf(AnalyzeModule.CELLULAR)) {
+            val texts = allViews(root(launch(page, module))).filterIsInstance<TextView>().map { it.text.toString() }
+            assertTrue("$page $module", texts.none { it.contains("Input settings") })
+        }
+    }
+
+    @Test fun locationOnlyCaptureStaysAvailable() {
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        val activity = launch(Destination.ANALYZE, AnalyzeModule.CELLULAR)
+        val boxes = allViews(root(activity)).filterIsInstance<CheckBox>()
+        boxes.single { it.text == "Cellular measurements" }.isChecked = false
+        boxes.single { it.text == "Record phone location (GPS)" }.isChecked = true
+        ScreenCapture.settle(activity)
+        assertTrue(button(activity, "Capture").isEnabled)
+        assertTrue(visibleTexts(activity).toString(), "Inputs ready for capture." in visibleTexts(activity))
+    }
+
+    @Test fun savedCaptureOpensInPlace() {
+        writeFixtureCapture()
+        val activity = launch(Destination.ANALYZE, AnalyzeModule.CELLULAR)
+        assertFalse("Latest saved capture" in visibleTexts(activity))
+        button(activity, "Show saved capture").performClick()
+        ScreenCapture.settle(activity)
+        val texts = visibleTexts(activity)
+        assertTrue(texts.toString(), "Latest saved capture" in texts && texts.any { it.startsWith("1 observation · partial") })
+        assertTrue(barItems(activity).any { it.contentDescription == "Analyze, selected" })
+        button(activity, "Hide saved capture").performClick()
+        assertFalse("Latest saved capture" in visibleTexts(activity))
+        button(activity, "Show saved capture").performClick()
+        button(activity, "Export in Projects").performClick()
+        ScreenCapture.settle(activity)
+        assertTrue(barItems(activity).any { it.contentDescription == "Projects, selected" })
     }
 
     @Test fun browseCellsDisabledWithoutCapture() {
@@ -114,7 +162,7 @@ class ScreenStateTest {
         button(activity, "Connect to Veilbreaker").performClick()
         ScreenCapture.settle(activity)
         assertFalse(button(activity, "Stop and disconnect").isEnabled)
-        assertTrue(visibleTexts(activity).toString(), "Grant the required phone permissions in Input settings." in visibleTexts(activity))
+        assertTrue(visibleTexts(activity).toString(), "Grant phone permissions in Analyze › Cellular." in visibleTexts(activity))
     }
 
     @Test fun grantingPermissionsUpdatesReadiness() {
@@ -124,16 +172,13 @@ class ScreenStateTest {
         activity.onRequestPermissionsResult(1, granted, intArrayOf(PackageManager.PERMISSION_GRANTED, PackageManager.PERMISSION_GRANTED))
         ScreenCapture.settle(activity)
         assertTrue(visibleTexts(activity).toString(),
-            "Choose a SIM in Input settings before capturing cellular data." in visibleTexts(activity))
+            "Choose a SIM in Analyze › Cellular before capturing cellular data." in visibleTexts(activity))
     }
 
     @Test fun savedCaptureEnablesReviewAndBrowse() {
-        val context = RuntimeEnvironment.getApplication()
-        val capture = CaptureSerializer.envelope("Synthetic", "JVM fixture", "15", 35, "test", emptyList(), 10000L, "partial", emptyList())
-        val file = AtomicFile(context.filesDir.resolve("last-capture.json"))
-        val stream = file.startWrite(); stream.write(capture.toString().toByteArray()); file.finishWrite(stream)
+        writeFixtureCapture()
         val diagnose = launch(Destination.ANALYZE, AnalyzeModule.CELLULAR)
-        assertTrue(buttons(diagnose, "Review latest saved capture").all { it.isEnabled })
+        assertTrue(button(diagnose, "Show saved capture").isEnabled)
         assertTrue(reviewReason !in visibleTexts(diagnose))
         assertTrue(button(launch(Destination.PROJECTS), "Browse captured cells").isEnabled)
     }
@@ -262,12 +307,12 @@ class ScreenStateTest {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup(state)
         val activity = controller.get()
         ScreenCapture.settle(activity)
-        assertTrue("Grant the required phone permissions in Input settings." in visibleTexts(activity))
+        assertTrue("Grant phone permissions in Analyze › Cellular." in visibleTexts(activity))
         controller.pause().stop()
         shadowOf(activity.application).grantPermissions(Manifest.permission.READ_PHONE_STATE, Manifest.permission.ACCESS_FINE_LOCATION)
         controller.start().resume()
         ScreenCapture.settle(activity)
-        assertTrue(visibleTexts(activity).toString(), "Choose a SIM in Input settings before capturing cellular data." in visibleTexts(activity))
+        assertTrue(visibleTexts(activity).toString(), "Choose a SIM in Analyze › Cellular before capturing cellular data." in visibleTexts(activity))
     }
 
     @Test fun connectIsDisabledWhileASessionIsOpen() {

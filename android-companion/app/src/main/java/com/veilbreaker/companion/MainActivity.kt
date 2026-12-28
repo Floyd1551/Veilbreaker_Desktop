@@ -42,14 +42,11 @@ class MainActivity : Activity() {
     private lateinit var cellularChoice: CheckBox
     private lateinit var locationChoice: CheckBox
     private lateinit var captureButton: Button
-    private lateinit var cellularCaptureButton: Button
-    private lateinit var cellularReviewButton: Button
-    private lateinit var cellularReviewReason: TextView
+    private lateinit var savedCapturePanel: SavedCapturePanel
     private lateinit var browseCellsButton: Button
     private lateinit var stopUsbButton: Button
     private lateinit var connectButton: Button
     private lateinit var cellularCaptureReadiness: TextView
-    private lateinit var cellularCaptureStatus: TextView
     private lateinit var exportButton: Button
     private lateinit var pdfButton: Button
     private lateinit var reportStatus: TextView
@@ -69,6 +66,8 @@ class MainActivity : Activity() {
     private var connection: UsbConnection?=null
     private var endpoint: LoopbackEndpoint?=null
     private var capture: JSONObject?=null
+    private var shownCaptureTime: String?=null
+    private var captureShownBefore=false
     private val pages = mutableMapOf<Destination, View>()
     private val navItems = mutableListOf<LinearLayout>()
     private val navLabels = mutableListOf<TextView>()
@@ -232,30 +231,13 @@ class MainActivity : Activity() {
             }
         }
         val live=page(Destination.HOME, "Home", "Your phone, connections and latest field work.")
-        val captureCard=card(live,"Phone capture")
-        text(captureCard,"Collect cellular and optional GPS evidence on this device.",12f)
+        val captureCard=card(live,"Cellular")
         inputReadiness=text(captureCard,"Checking phone inputs…",12f).apply {
             setTextColor(Color.parseColor("#b9d5d9"))
         }
-        val captureActions=LinearLayout(this).apply {
-            orientation=if(resources.configuration.screenWidthDp / resources.configuration.fontScale.coerceAtLeast(1f) >= 320f) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-            captureCard.addView(this,LinearLayout.LayoutParams(-1,-2))
-        }
-        captureButton=button(captureActions,"Capture",true) { takeSnapshot(null) }
-        val configureButton=button(captureActions,"Input settings") { showPage(Destination.ANALYZE);showModule(AnalyzeModule.CELLULAR) }
-        if(captureActions.orientation==LinearLayout.HORIZONTAL) {
-            captureButton.layoutParams=LinearLayout.LayoutParams(0,-2,1f).apply { marginEnd=dp(6) }
-            configureButton.layoutParams=LinearLayout.LayoutParams(0,-2,1f)
-        }
-        status=text(captureCard,"").apply {
-            visibility=View.GONE
-            addTextChangedListener(object:TextWatcher {
-                override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int) {}
-                override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int) { visibility=if(s.isNullOrBlank()) View.GONE else View.VISIBLE }
-                override fun afterTextChanged(s:Editable?) {}
-            })
-        }
+        button(captureCard,"Open cellular") { showPage(Destination.ANALYZE);showModule(AnalyzeModule.CELLULAR) }
         liveDashboard=LiveDashboard(this,::openWifi,::openGps);live.addView(liveDashboard)
+
 
         val diagnose=page(Destination.ANALYZE, "Analyze", "Measure and test cellular, Wi-Fi, network and equipment.",false)
         val segmentNames=listOf("Cellular","Wi-Fi","Network","Equipment")
@@ -280,24 +262,21 @@ class MainActivity : Activity() {
         button(inputs,"Permissions and refresh SIMs") { if(allowed()) refresh() else requestPermissions(permissions,1) }
         subscriptions=Spinner(this).apply { styleFieldSpinner("Choose SIM for capture") };inputs.addView(subscriptions)
         cellularCaptureReadiness=text(inputs,"Checking phone inputs…",12f)
-        text(inputs,"A snapshot replaces the latest capture. Archive or export earlier evidence if you need to keep it.",12f)
-        cellularCaptureButton=button(inputs,"Capture cellular evidence",true) { takeSnapshot(null) }
-        cellularCaptureStatus=text(inputs,"")
-        cellularReviewButton=button(inputs,"Review latest saved capture") { showPage(Destination.PROJECTS) }
-        cellularReviewReason=text(inputs,"",12f)
-        status.addTextChangedListener(object:TextWatcher {
-            override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int) {}
-            override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int) {
-                cellularCaptureStatus.text=s
-                cellularCaptureStatus.visibility=if(s.isNullOrBlank()) View.GONE else View.VISIBLE
-                if (::liveCellWorkspace.isInitialized) liveCellWorkspace.showCaptureStatus(s)
-            }
-            override fun afterTextChanged(s:Editable?) {}
-        })
-        cellularCaptureStatus.visibility=View.GONE
+        text(inputs,"A capture stops the live monitor and replaces the latest saved capture. Archive or export earlier evidence to keep it.",12f)
+        captureButton=button(inputs,"Capture",true) { takeSnapshot(null) }
+        status=text(inputs,"").apply {
+            visibility=View.GONE
+            addTextChangedListener(object:TextWatcher {
+                override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int) {}
+                override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int) { visibility=if(s.isNullOrBlank()) View.GONE else View.VISIBLE }
+                override fun afterTextChanged(s:Editable?) {}
+            })
+        }
         liveCellWorkspace=LiveCellWorkspace(this, { choices.getOrNull(subscriptions.selectedItemPosition-1)?.subscriptionId },
             { externalActionsEnabled() && cellularChoice.isChecked }, { channelPlan },
-            { takeSnapshot(null) }, { showPage(Destination.PROJECTS) })
+            { setSavedCaptureShown(!savedCapturePanel.expanded) })
+        savedCapturePanel=SavedCapturePanel(this) { showPage(Destination.PROJECTS) }
+        liveCellWorkspace.attachSavedCapture(savedCapturePanel)
         cellularSection.addView(liveCellWorkspace)
         cellConnectionWorkspace=CellConnectionWorkspace(this) { choices.getOrNull(subscriptions.selectedItemPosition-1)?.subscriptionId }
         cellularSection.addView(cellConnectionWorkspace)
@@ -470,13 +449,9 @@ class MainActivity : Activity() {
     private fun updateCaptureReadiness() {
         if (!::inputReadiness.isInitialized || !::subscriptions.isInitialized) return
         val readiness=readinessInputs()
-        inputReadiness.text=CaptureReadiness.message(readiness,ReadinessPlace.OVERVIEW)
-        captureButton.isEnabled=CaptureReadiness.canCapture(readiness)
-        if (::cellularCaptureButton.isInitialized) {
-            cellularCaptureButton.isEnabled=captureButton.isEnabled && cellularChoice.isChecked
-            cellularCaptureReadiness.text=if (!cellularChoice.isChecked) "Enable cellular measurements to capture cellular evidence." else CaptureReadiness.message(readiness,ReadinessPlace.INPUT_SETTINGS)
-            if (::liveCellWorkspace.isInitialized) liveCellWorkspace.setSnapshotReady(cellularCaptureButton.isEnabled, cellularCaptureReadiness.text)
-        }
+        inputReadiness.text=CaptureReadiness.message(readiness,ReadinessPlace.HOME)
+        if (::captureButton.isInitialized) captureButton.isEnabled=CaptureReadiness.canCapture(readiness)
+        if (::cellularCaptureReadiness.isInitialized) cellularCaptureReadiness.text=CaptureReadiness.message(readiness,ReadinessPlace.ANALYZE)
     }
     override fun onRequestPermissionsResult(code:Int,p:Array<out String>,results:IntArray) { super.onRequestPermissionsResult(code,p,results);if(code==1) { refresh();liveDashboard.refreshWifi() } }
     private fun takeSnapshot(target:UsbSession?, onComplete: ((Result<JSONObject>) -> Unit)? = null) {
@@ -582,9 +557,20 @@ class MainActivity : Activity() {
     private fun finishSnapshotRequest(result:Result<JSONObject>) {
         val completion=pendingSnapshotCompletion;pendingSnapshotCompletion=null;completion?.invoke(result)
     }
+    private fun setSavedCaptureShown(shown:Boolean) {
+        savedCapturePanel.expanded=shown
+        liveCellWorkspace.setSavedCaptureShown(savedCapturePanel.expanded)
+    }
     private fun showCapture() {
         val value=capture
-        if (::cellularReviewButton.isInitialized) showAvailability(cellularReviewButton,cellularReviewReason,value!=null,NO_CAPTURE_TO_REVIEW)
+        if (::savedCapturePanel.isInitialized) {
+            savedCapturePanel.show(value,if(value==null) null else channelPlan)
+            // A new capture made while Analyze › Cellular is open opens in place; loading the screen does not.
+            val time=value?.optString("created_utc")
+            if (value==null) setSavedCaptureShown(false)
+            else if (captureShownBefore && time!=shownCaptureTime && currentPage==Destination.ANALYZE && analyzeModule==AnalyzeModule.CELLULAR) setSavedCaptureShown(true)
+            shownCaptureTime=time;captureShownBefore=true
+        }
         if (::browseCellsButton.isInitialized) {
             browseCellsButton.isEnabled=value!=null
             if (value==null && cellInventory.visibility==View.VISIBLE) { cellInventory.visibility=View.GONE;browseCellsButton.text="Browse captured cells" }
@@ -593,22 +579,7 @@ class MainActivity : Activity() {
         cellularVisuals.showCapture(value,if(value==null) null else channelPlan)
         cellInventory.showCapture(value,if(value==null) null else channelPlan)
         liveDashboard.showCapture(value,if(value==null) null else channelPlan)
-        reportSummary.text=if(value==null) "No saved capture. Capture on the phone to create a report." else {
-            val observations=value.getJSONArray("observations")
-            val model=LiveOverviewModel.build(value,channelPlan)
-            val count=observations.length()
-            val lines=mutableListOf("$count observation${if(count==1) "" else "s"} · ${value.getJSONObject("collection").optString("outcome")}",
-                "Captured ${value.optString("created_utc","Time unavailable")}")
-            for(cell in model.cells.take(2)) {
-                val metrics=cell.values.joinToString(" · ") { metric ->
-                    "${metric.label}: " + (metric.value?.let { "${it} ${metric.unit}" } ?: "Not exposed")
-                }
-                lines.add("${cell.title} · ${cell.band}\n$metrics")
-            }
-            if(model.cells.isEmpty()) lines.add("No registered LTE/NR cell reported.")
-            model.gps?.let(lines::add)
-            lines.joinToString("\n")
-        }
+        reportSummary.text=if(value==null) "No saved capture. Capture in Analyze › Cellular to create a report." else CaptureSummaryText.lines(value,channelPlan).joinToString("\n")
         preview.text=if(value==null || previewMode=="summary") "" else if(previewMode=="raw") {
             val rawText=value.toString(2)
             rawText.take(20000)+if(rawText.length>20000) "\n[Preview truncated; export retains the complete capture.]" else ""
@@ -626,7 +597,7 @@ class MainActivity : Activity() {
     private fun cancelPending() { generation++;pending=false;location.stop();lockInputs(connection!=null);showCapture();finishSnapshotRequest(Result.failure(IllegalStateException("Capture cancelled; previous evidence is retained."))) }
     private fun armUsb() {
         val readiness=readinessInputs()
-        if(!CaptureReadiness.canCapture(readiness)) { if(connection==null) usbStatus.text=CaptureReadiness.message(readiness,ReadinessPlace.OVERVIEW);return }
+        if(!CaptureReadiness.canCapture(readiness)) { if(connection==null) usbStatus.text=CaptureReadiness.message(readiness,ReadinessPlace.HOME);return }
         val conn=UsbConnection({SystemClock.elapsedRealtime()},cellularChoice.isChecked,locationChoice.isChecked,{session->takeSnapshot(session)},{save(it);showCapture()},
             { generation++;pending=false;location.start(locationChoice.isChecked) },{ generation++;pending=false;location.stop() })
         connection=conn

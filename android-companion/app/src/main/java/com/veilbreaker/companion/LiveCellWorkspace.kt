@@ -27,7 +27,6 @@ class LiveCellWorkspace(
     private val selectedSubscriptionId: () -> Int?,
     private val canRun: () -> Boolean,
     private val channelPlan: () -> JSONObject,
-    private val captureSnapshot: () -> Unit,
     private val reviewCapture: () -> Unit
 ) : LinearLayout(context) {
     private val handler = Handler(Looper.getMainLooper())
@@ -35,11 +34,9 @@ class LiveCellWorkspace(
     private val details = TextView(context)
     private val detailsButton = Button(context)
     private val button = Button(context)
-    private val captureButton = Button(context)
     private val reviewButton = Button(context)
     private val reviewReason = TextView(context)
-    private val captureStatus = TextView(context)
-    private val captureReadiness = TextView(context)
+    private lateinit var saved: LinearLayout
     private val trend = LiveCellTrend()
     private val trendView = LiveCellTrendView(context)
     private val metricPanel = LiveCellMetricsPanel(context)
@@ -125,22 +122,12 @@ class LiveCellWorkspace(
         }
         changes.addView(changeExpand)
         renderChangeLog()
-        val saved = group()
+        saved = group()
         saved.addView(TextView(context).apply {
             text = "Saved capture"; textSize = 15f; setTypeface(null, Typeface.BOLD)
             setTextColor(Color.parseColor("#edf5f8")); setPadding(0, 0, 0, dp(5))
         })
-        saved.addView(TextView(context).apply {
-            text = "A snapshot stops the live monitor and replaces the latest capture. Archive or export earlier evidence to keep it."
-            textSize = 12f; setTextColor(Color.parseColor("#b4c8d1")); setPadding(0, 0, 0, dp(7))
-        })
-        captureButton.apply { text = "Take new snapshot"; styleFieldButton(); isEnabled = false; setOnClickListener { captureSnapshot() } }
-        saved.addView(captureButton)
-        captureReadiness.apply { textSize = 12f; setTextColor(Color.parseColor("#b8cbd9")); visibility = View.GONE }
-        saved.addView(captureReadiness)
-        captureStatus.apply { textSize = 13f; setTextColor(Color.parseColor("#b8cbd9")); visibility = View.GONE }
-        saved.addView(captureStatus)
-        reviewButton.apply { text = "Review latest saved capture"; styleFieldButton(); isEnabled = false; setOnClickListener { reviewCapture() } }
+        reviewButton.apply { text = "Show saved capture"; styleFieldButton(); isEnabled = false; setOnClickListener { reviewCapture() } }
         saved.addView(reviewButton)
         reviewReason.apply { textSize = 12f; setTextColor(Color.parseColor("#b8cbd9")) }
         saved.addView(reviewReason)
@@ -148,16 +135,10 @@ class LiveCellWorkspace(
         addView(CellularReferencePanel(context))
     }
 
-    fun setSnapshotReady(ready: Boolean, reason: CharSequence) {
-        captureButton.isEnabled = ready
-        captureReadiness.text = if (ready) "" else reason
-        captureReadiness.visibility = if (ready || reason.isBlank()) View.GONE else View.VISIBLE
-    }
     fun setCaptureAvailable(available: Boolean) = showAvailability(reviewButton, reviewReason, available, NO_CAPTURE_TO_REVIEW)
-    fun showCaptureStatus(message: CharSequence?) {
-        captureStatus.text = message
-        captureStatus.visibility = if (message.isNullOrBlank()) View.GONE else View.VISIBLE
-    }
+    fun setSavedCaptureShown(shown: Boolean) { reviewButton.text = if (shown) "Hide saved capture" else "Show saved capture" }
+    /** Places the saved-capture panel inside the Saved capture group, under its button. */
+    fun attachSavedCapture(panel: View) = saved.addView(panel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
 
     /** Keep the first, serving-prioritized cell visible; fold additional reports. */
     private fun renderDetails() {
