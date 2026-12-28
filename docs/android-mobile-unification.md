@@ -82,6 +82,44 @@ reporting. Bring those capabilities forward in independently verified slices.
    devices. Establish reproducible release signing and an upgrade/migration
    procedure before distributing a production APK.
 
+## Mobile projects
+
+A project on the phone groups captures, surveys and walks from one site, with
+an optional site name, location and notes. A location is either typed by the
+operator or taken from a capture's recorded fix, and it stays labelled that way.
+
+**Export on the phone.** In Projects, open a project and choose **Export
+project**, or choose **Export everything** for every project and every stored
+capture, survey and walk. The Android file picker chooses where the bundle is
+saved; Veilbreaker does not send it anywhere. The bundle is a ZIP file holding a
+manifest and each item exactly as the phone stored it, each with its SHA-256
+fingerprint. If an item is no longer on the phone, cannot be read, or is a walk
+that is still recording, the export names it as left out instead of failing.
+
+**Restore on the phone.** **Restore from bundle…** checks the whole bundle
+before changing anything. It adds what is missing and never replaces what is
+already there: an item or project that differs from the phone's copy is kept as
+it is on the phone, and the result names it.
+
+**Import on Desktop.** In Surveys, choose **Mobile projects…**, then **Import
+project bundle…**. Every item is checked against its fingerprint, its own
+format and the bundle's limits before anything is written; if any check fails,
+nothing is imported and the reason is shown. Desktop keeps exact copies in its
+own Mobile projects library, named by fingerprint, so importing the same bundle
+again adds nothing. "Already present" counts items and project records that the
+library already holds byte for byte. Surveys in the bundle are also added to
+**Imported mobile surveys**. Items that no project references appear under
+**Unfiled items**. A referenced item that was never imported shows "Not in this
+bundle". Keep the original bundle as a backup.
+
+**Nothing is analysed automatically.** Importing only stores copies. To use an
+item, select it: **Use capture as diagnostic input** hands a capture to the
+existing Android diagnostic-input workflow, and **Open survey** opens the
+existing mobile survey review. To attach a walk, open a Desktop survey and
+choose **Attach walk from Mobile projects…**; the walk is attached through the
+existing walk-evidence path, and its radio timing and positions remain
+unverified.
+
 The recovered source is in the user's local Veilbreaker backup under
 `Mobile/Latest_Available_Source/VeilbreakerMobile_v0.3.0`; the implementation
 in this repository remains the maintained source for the unified application.
