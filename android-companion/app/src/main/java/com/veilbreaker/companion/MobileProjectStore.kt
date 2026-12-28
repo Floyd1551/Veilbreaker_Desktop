@@ -44,6 +44,11 @@ class MobileProjectStore(context: Context) {
         val base = it.name.removeSuffix(".bak"); base.endsWith(".json") && validId(base.removeSuffix(".json"))
     } ?: throw IllegalArgumentException("Cannot read project storage.")
 
+    /** Saves the project only when no project has its id; returns false, changing nothing, when one does. */
+    fun saveNew(project: JSONObject): Boolean = MobileSurveyTransactions.locked {
+        if (exists(MobileProject.validate(project).getString("project_id"))) false else { save(project); true }
+    }
+
     fun save(project: JSONObject) = MobileSurveyTransactions.locked {
         MobileProject.validate(project)
         val target = file(project.getString("project_id"))

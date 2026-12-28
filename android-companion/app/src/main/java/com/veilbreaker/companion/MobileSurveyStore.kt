@@ -51,11 +51,20 @@ class MobileSurveyStore(context: Context, archive: Boolean = false) {
 
     fun save(survey: JSONObject) = MobileSurveyTransactions.locked {
         MobileSurvey.validate(survey)
-        val id = survey.getString("survey_id"); val target = file(id)
+        write(survey.getString("survey_id"), survey.toString().toByteArray(Charsets.UTF_8))
+    }
+
+    /** Stores these exact bytes when no survey has this id; returns false, changing nothing, when one does. */
+    fun saveNewSource(id: String, bytes: ByteArray): Boolean = MobileSurveyTransactions.locked {
+        if (exists(id)) return@locked false
+        parse(id, bytes); write(id, bytes); true
+    }
+
+    private fun write(id: String, data: ByteArray) {
+        val target = file(id)
         require(directory.isDirectory || directory.mkdirs()) { "Cannot create mobile survey storage." }
         val all = directory.listFiles()?.filter { it.isFile && it.name.endsWith(".json") } ?: emptyList()
         require(target.exists() || all.size < 100) { "Mobile survey limit reached." }
-        val data = survey.toString().toByteArray(Charsets.UTF_8)
         require(all.sumOf { if (it.name == target.name) 0L else it.length() } + data.size <= totalLimit) { "Mobile survey storage limit reached (64 MiB)." }
         val atomic = AtomicFile(target); val output = atomic.startWrite()
         try { output.write(data); atomic.finishWrite(output) } catch (e: Exception) { atomic.failWrite(output); throw e }

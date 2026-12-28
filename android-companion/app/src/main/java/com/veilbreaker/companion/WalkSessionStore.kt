@@ -70,17 +70,27 @@ class WalkSessionStore(context: Context) {
         return WalkSession.validate(session)
     }
 
+    fun exists(id: String): Boolean = synchronized(lock) { val target = file(id); target.exists() || File(target.path + ".bak").exists() }
+
+    /** Stores these exact bytes when no walk has this id; returns false, changing nothing, when one does. */
+    fun saveNewSource(id: String, bytes: ByteArray): Boolean = synchronized(lock) {
+        if (exists(id)) return@synchronized false
+        parse(id, bytes); write(id, bytes); true
+    }
+
     fun save(session: JSONObject) = synchronized(lock) {
         WalkSession.validate(session)
-        val id = session.getString("session_id")
+        write(session.getString("session_id"), session.toString().toByteArray(Charsets.UTF_8), session)
+    }
+
+    private fun write(id: String, data: ByteArray, session: JSONObject? = null) {
         val target = file(id)
         require(directory.isDirectory || directory.mkdirs()) { "Cannot create walk storage." }
         val files = directory.listFiles()?.filter { it.isFile && it.name.endsWith(".json") }
             ?: throw IllegalArgumentException("Cannot read walk storage.")
         require(target.exists() || File(target.path + ".bak").exists() || files.size < 100) { "Walk session limit reached." }
-        val data = session.toString().toByteArray(Charsets.UTF_8)
         require(files.sumOf { if (it.name == target.name) 0L else it.length() } + data.size <= totalLimit) { "Walk storage limit reached (64 MiB)." }
-        if (target.exists() || File(target.path + ".bak").exists()) {
+        if (session != null && (target.exists() || File(target.path + ".bak").exists())) {
             val previous = load(id)
             WalkCheckpointPolicy.validateReplacement(previous, session)
         }
