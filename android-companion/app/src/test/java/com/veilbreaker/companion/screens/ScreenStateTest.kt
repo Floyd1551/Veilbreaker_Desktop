@@ -853,6 +853,20 @@ class ScreenStateTest {
         assertTrue(texts.toString(), "Restored 1 item and 1 project." in texts && texts.any { it.startsWith("Site A · ") })
     }
 
+    @Test fun restoredLatestCaptureShowsWithoutRestart() {
+        val capture = projectCapture(); val bytes = capture.toString().toByteArray()
+        val file = bundleFile("latest.zip")
+        file.outputStream().use { ProjectBundle.write(it, "everything", emptyList(), listOf(ProjectBundle.Item("capture", capture.getString("capture_id"), bytes, latest = true)), "1.0.0", projectNow) }
+        val activity = launch(Destination.PROJECTS)
+        val empty = "No saved capture. Capture in Analyze › Cellular to create a report."
+        assertTrue(visibleTexts(activity).toString(), empty in visibleTexts(activity))
+        shownButton(activity, "Restore from bundle…").performClick(); ScreenCapture.settle(activity)
+        answerPicker(activity, Uri.fromFile(file))
+        val texts = visibleTexts(activity)
+        assertTrue(texts.toString(), "Restored 1 item and 0 projects." in texts)
+        assertFalse(texts.toString(), empty in texts)
+    }
+
     @Test fun restoreRejectsBadBundleAndWritesNothing() {
         val good = bundleFile("good.zip"); val (survey, project) = writeBundle(good)
         val entries = java.util.zip.ZipInputStream(good.inputStream()).use { zip -> generateSequence { zip.nextEntry }.map { it.name to zip.readBytes() }.toList() }

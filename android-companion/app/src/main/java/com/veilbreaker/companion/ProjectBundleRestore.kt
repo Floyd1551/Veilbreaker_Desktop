@@ -20,22 +20,39 @@ object ProjectBundleRestore {
 
     private fun compare(phone: ByteArray, bundle: ByteArray) = if (phone.contentEquals(bundle)) Outcome.PRESENT else Outcome.KEPT
 
+    /** Captures pass through the archive's JSON serialisation, so equal content can differ in bytes. */
+    private fun compareCapture(phone: ByteArray, bundle: ByteArray): Outcome =
+        if (phone.contentEquals(bundle) || runCatching { JSONObject(String(phone, Charsets.UTF_8)).toString() == JSONObject(String(bundle, Charsets.UTF_8)).toString() }.getOrDefault(false))
+            Outcome.PRESENT else Outcome.KEPT
+
     private fun restoreCapture(context: Context, item: ProjectBundle.Item): Outcome = MobileSurveyTransactions.locked {
         val archive = MobileCaptureArchiveStore(context)
         val archived = archive.list()
-        archived.firstOrNull { it.optString("capture_id") == item.id }?.let { return@locked compare(it.toString().toByteArray(Charsets.UTF_8), item.bytes) }
+        val inArchive = archived.firstOrNull { it.optString("capture_id") == item.id }
         val latest = AtomicFile(File(context.filesDir, "last-capture.json"))
         val latestBytes = if (latest.baseFile.exists() || File(latest.baseFile.path + ".bak").exists()) latest.readFully() else null
-        if (latestBytes != null && runCatching { JSONObject(String(latestBytes, Charsets.UTF_8)).optString("capture_id") }.getOrNull() == item.id)
-            return@locked compare(latestBytes, item.bytes)
-        if (item.latest && latestBytes == null) {
-            val output = latest.startWrite()
-            try { output.write(item.bytes); latest.finishWrite(output) } catch (e: Exception) { latest.failWrite(output); throw e }
+        val latestId = latestBytes?.let { runCatching { JSONObject(String(it, Charsets.UTF_8)).optString("capture_id") }.getOrNull() }
+        if (!item.latest) {
+            inArchive?.let { return@locked compareCapture(it.toString().toByteArray(Charsets.UTF_8), item.bytes) }
+            if (latestId == item.id) return@locked compareCapture(latestBytes!!, item.bytes)
+            require(archived.size < MobileSurvey.MAX_POINTS) { "the capture archive is full" }
+            archive.add(JSONObject(String(item.bytes, Charsets.UTF_8)))
             return@locked Outcome.RESTORED
         }
-        require(archived.size < MobileSurvey.MAX_POINTS) { "the capture archive is full" }
-        archive.add(JSONObject(String(item.bytes, Charsets.UTF_8)))
-        Outcome.RESTORED
+        // The latest capture goes back into the empty latest slot and into the archive; a different latest capture is never replaced.
+        val outcomes = mutableListOf<Outcome>()
+        when {
+            latestBytes == null -> {
+                val output = latest.startWrite()
+                try { output.write(item.bytes); latest.finishWrite(output) } catch (e: Exception) { latest.failWrite(output); throw e }
+                outcomes += Outcome.RESTORED
+            }
+            latestId == item.id -> outcomes += compareCapture(latestBytes, item.bytes)
+        }
+        if (inArchive != null) outcomes += compareCapture(inArchive.toString().toByteArray(Charsets.UTF_8), item.bytes)
+        else if (archived.size < MobileSurvey.MAX_POINTS) { archive.add(JSONObject(String(item.bytes, Charsets.UTF_8))); outcomes += Outcome.RESTORED }
+        else require(Outcome.RESTORED in outcomes) { "the capture archive is full" }
+        when { Outcome.RESTORED in outcomes -> Outcome.RESTORED; Outcome.KEPT in outcomes -> Outcome.KEPT; else -> Outcome.PRESENT }
     }
 
     fun apply(context: Context, contents: ProjectBundle.Contents, now: String): Report {

@@ -62,7 +62,8 @@ object ProjectBundleSources {
         val latest = runCatching { latestCaptureBytes(context) }.getOrElse { leftOut += "the latest capture (could not be read)"; null }
         val latestId = latest?.let { JSONObject(String(it, Charsets.UTF_8)).getString("capture_id") }
         if (latest != null && archive.none { it.optString("capture_id") == latestId }) items += ProjectBundle.Item("capture", latestId!!, latest, latest = true)
-        archive.forEach { items += ProjectBundle.Item("capture", it.getString("capture_id"), it.toString().toByteArray(Charsets.UTF_8)) }
+        // The latest capture is marked even when it is also archived, so a restore puts it back in both places.
+        archive.forEach { val id = it.getString("capture_id"); items += ProjectBundle.Item("capture", id, it.toString().toByteArray(Charsets.UTF_8), latest = id == latestId) }
         val surveys = MobileSurveyStore(context).list()
         if (surveys.unavailable > 0) leftOut += "${surveys.unavailable} survey(s) (could not be read)"
         for (summary in surveys.surveys) {

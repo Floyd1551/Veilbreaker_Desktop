@@ -48,7 +48,8 @@ class ProjectBundleRestoreTest {
         assertEquals(emptyList<String>(), report.notRestored); assertEquals(emptyList<String>(), report.keptOnPhone)
         assertArrayEquals(items[0].bytes, MobileSurveyStore(context).readSource(site.getString("survey_id")))
         assertArrayEquals(items[1].bytes, WalkSessionStore(context).readSource(walk.getString("session_id")))
-        assertEquals(listOf(archived.getString("capture_id")), MobileCaptureArchiveStore(context).list().map { it.getString("capture_id") })
+        assertEquals(setOf(archived.getString("capture_id"), latest.getString("capture_id")),
+            MobileCaptureArchiveStore(context).list().map { it.getString("capture_id") }.toSet())
         assertArrayEquals(items[3].bytes, AtomicFile(latestFile).readFully())
         assertEquals(project.toString(), MobileProjectStore(context).load(project.getString("project_id")).toString())
     }
@@ -76,6 +77,26 @@ class ProjectBundleRestoreTest {
         assertEquals(1, report.restored)
         assertEquals(phoneLatest.toString(), String(AtomicFile(latestFile).readFully()))
         assertEquals(listOf(bundled.getString("capture_id")), MobileCaptureArchiveStore(context).list().map { it.getString("capture_id") })
+    }
+
+    private fun archivedIds() = MobileCaptureArchiveStore(context).list().map { it.getString("capture_id") }
+
+    @Test fun latestCaptureRestoresSlotAndArchive() {
+        val x = capture()
+        val report = ProjectBundleRestore.apply(context, contents(listOf(item("capture", x, latest = true))), now)
+        assertEquals(1, report.restored); assertEquals(emptyList<String>(), report.notRestored)
+        assertArrayEquals(x.toString().toByteArray(), AtomicFile(latestFile).readFully())
+        assertEquals(1, archivedIds().count { it == x.getString("capture_id") })
+        val again = ProjectBundleRestore.apply(context, contents(listOf(item("capture", x, latest = true))), now)
+        assertEquals(0, again.restored); assertEquals(1, again.alreadyPresent); assertEquals(emptyList<String>(), again.keptOnPhone)
+    }
+
+    @Test fun bundleFrom0840RestoresArchivedLatest() {
+        val x = capture()
+        val report = ProjectBundleRestore.apply(context, ProjectBundle.Contents("everything", "0.8.40-dev", now, emptyList(), listOf(item("capture", x))), now)
+        assertEquals(1, report.restored); assertEquals(emptyList<String>(), report.notRestored)
+        assertEquals(listOf(x.getString("capture_id")), archivedIds())
+        assertFalse(latestFile.exists())
     }
 
     @Test fun archiveFullIsReportedNotRestored() {

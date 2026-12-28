@@ -383,7 +383,8 @@ class MainActivity : Activity() {
         projectsWorkspace=ProjectsWorkspace(this) { work ->
             readStores {
                 val message=runCatching(work).getOrElse { it.message ?: "The project could not be saved." }
-                ({ projectsWorkspace.finish(message);captureArchive.refresh();reloadProjects() })
+                val latest=readLatestCapture()
+                ({ projectsWorkspace.finish(message);captureArchive.refresh();reloadProjects();adoptRestoredCapture(latest) })
             }
         }
         projectsWorkspace.restoreState(state)
@@ -492,7 +493,7 @@ class MainActivity : Activity() {
             override fun onItemSelected(parent:android.widget.AdapterView<*>?, view:View?, position:Int, id:Long) { cellConnectionWorkspace.selectionChanged();liveCellWorkspace.selectionChanged();updateCaptureReadiness() }
             override fun onNothingSelected(parent:android.widget.AdapterView<*>?) { cellConnectionWorkspace.selectionChanged();liveCellWorkspace.selectionChanged();updateCaptureReadiness() }
         }
-        capture=try { JSONObject(AtomicFile(filesDir.resolve("last-capture.json")).openRead().bufferedReader().use { it.readText() }) } catch(_:Exception) { null }
+        capture=readLatestCapture()
         showCapture();refresh()
         if(state?.containsKey("selected_subscription_id")==true) {
             subscriptions.setSelection(SimSelection.spinnerPosition(choices.map { it.subscriptionId },state.getInt("selected_subscription_id")))
@@ -642,6 +643,9 @@ class MainActivity : Activity() {
         savedCapturePanel.expanded=shown
         liveCellWorkspace.setSavedCaptureShown(savedCapturePanel.expanded)
     }
+    private fun readLatestCapture():JSONObject? = try { JSONObject(AtomicFile(filesDir.resolve("last-capture.json")).openRead().bufferedReader().use { it.readText() }) } catch(_:Exception) { null }
+    /** A restore fills only an empty latest-capture slot, so this adopts it only while no capture is shown or being taken. */
+    private fun adoptRestoredCapture(latest:JSONObject?) { if(latest!=null && capture==null && !pending) { capture=latest;showCapture() } }
     private fun showCapture() {
         val value=capture
         if (::savedCapturePanel.isInitialized) {

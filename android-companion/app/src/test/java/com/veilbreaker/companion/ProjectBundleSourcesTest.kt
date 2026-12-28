@@ -82,10 +82,10 @@ class ProjectBundleSourcesTest {
         assertTrue(collected.items.none { it.id == MobileCaptureArchive.ID })
     }
 
-    @Test fun latestAlreadyArchivedIsExportedOnce() {
+    @Test fun latestAlsoArchivedIsExportedOnceAsLatest() {
         val capture = capture(); saveLatest(capture); MobileCaptureArchiveStore(context).add(capture)
         val captures = ProjectBundleSources.everything(context).second.items.filter { it.kind == "capture" }
-        assertEquals(1, captures.size); assertEquals(false, captures.single().latest)
+        assertEquals(1, captures.size); assertEquals(true, captures.single().latest)
     }
 
     @Test fun recordingReservedWalkIsLeftOut() {
