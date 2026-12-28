@@ -29,7 +29,23 @@ import java.util.Date
 import java.util.Locale
 
 /** Field dashboard of existing evidence; it never starts or modifies a capture. */
-class LiveDashboard(context: Context, private val onWifi: () -> Unit, private val onGps: () -> Unit) : LinearLayout(context) {
+class LiveDashboard(context: Context, private val onWifi: () -> Unit, private val onGps: () -> Unit,
+    private val onPlace: (Destination, AnalyzeModule?) -> Unit = { _, _ -> }) : LinearLayout(context) {
+    /** Capture readiness shown on the Cellular card; MainActivity sets its text. */
+    val cellularReadiness = TextView(context)
+    // Kept across rebuilds so an on-demand GPS reading survives a new capture or a card update.
+    private val gpsWorkspace = LiveGpsWorkspace(context)
+    private var simsPermitted = false
+    private var sims = emptyList<HomeSim>()
+    private var networkText = "Network not read yet."
+    private var surveyText = "Saved surveys and walks not read yet."
+    private var equipment = HomeCards.equipmentLines(false, 0)
+    private var archiveText = ""
+    private val simCards = LinearLayout(context).apply { orientation = VERTICAL }
+    private var networkView: TextView? = null
+    private var surveyView: TextView? = null
+    private var equipmentView: LinearLayout? = null
+    private var archiveView: TextView? = null
     private var navigationEnabled = true
     private var wifiButton: Button? = null
     private var gpsButton: Button? = null
@@ -91,6 +107,25 @@ class LiveDashboard(context: Context, private val onWifi: () -> Unit, private va
                     canvas.drawLine(20f, 23f, 20f, 14f, stroke)
                     canvas.drawLine(24.5f, 23f, 24.5f, 10.5f, stroke)
                 }
+                "network" -> {
+                    canvas.drawCircle(18f, 18f, 2.6f, stroke)
+                    canvas.drawLine(18f, 18f, 11f, 12f, stroke); canvas.drawCircle(10f, 11f, 2f, stroke)
+                    canvas.drawLine(18f, 18f, 25f, 12f, stroke); canvas.drawCircle(26f, 11f, 2f, stroke)
+                    canvas.drawLine(18f, 18f, 18f, 25f, stroke); canvas.drawCircle(18f, 27f, 2f, stroke)
+                }
+                "survey" -> {
+                    canvas.drawLine(10f, 25f, 16f, 16f, stroke); canvas.drawLine(16f, 16f, 21f, 21f, stroke); canvas.drawLine(21f, 21f, 26f, 11f, stroke)
+                    for ((x, y) in listOf(10f to 25f, 16f to 16f, 21f to 21f, 26f to 11f)) canvas.drawCircle(x, y, 1.6f, stroke)
+                }
+                "equipment" -> {
+                    canvas.drawRoundRect(12f, 15f, 24f, 26f, 2f, 2f, stroke)
+                    canvas.drawLine(15.5f, 15f, 15.5f, 10f, stroke); canvas.drawLine(20.5f, 15f, 20.5f, 10f, stroke)
+                    canvas.drawLine(18f, 26f, 18f, 29f, stroke)
+                }
+                "captures" -> {
+                    canvas.drawRoundRect(12f, 9f, 24f, 27f, 2f, 2f, stroke)
+                    canvas.drawLine(15f, 14f, 21f, 14f, stroke); canvas.drawLine(15f, 18f, 21f, 18f, stroke); canvas.drawLine(15f, 22f, 19f, 22f, stroke)
+                }
                 "wifi" -> {
                     canvas.drawArc(8f, 9f, 28f, 29f, 225f, 90f, false, stroke)
                     canvas.drawArc(12f, 13f, 24f, 25f, 225f, 90f, false, stroke)
@@ -110,10 +145,11 @@ class LiveDashboard(context: Context, private val onWifi: () -> Unit, private va
         }
     }
 
-    private fun panel(title: String, contextLabel: String, kind: String, accent: String, sourceLabel: String): LinearLayout = LinearLayout(context).apply {
+    private fun panel(title: String, contextLabel: String, kind: String, accent: String, sourceLabel: String,
+        parent: LinearLayout = this): LinearLayout = LinearLayout(context).apply {
         orientation = VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(14))
         background = surface("#0d1d26", 12, "#28434e")
-        this@LiveDashboard.addView(this, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
+        parent.addView(this, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
         val header = LinearLayout(context).apply {
             orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
         }
@@ -124,7 +160,7 @@ class LiveDashboard(context: Context, private val onWifi: () -> Unit, private va
         val titles = LinearLayout(context).apply {
             orientation = VERTICAL; header.addView(this, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         }
-        text(titles, title, 16f, "#edf5f8", true)
+        text(titles, title, 16f, "#edf5f8", true).isAccessibilityHeading = true
         text(titles, contextLabel, 12f, "#b4c8d1")
         // Badges identify provenance, not health or a live-connection verdict.
         if (resources.configuration.screenWidthDp / resources.configuration.fontScale.coerceAtLeast(1f) >= 310f) {
@@ -178,6 +214,52 @@ class LiveDashboard(context: Context, private val onWifi: () -> Unit, private va
             } else LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         }
 
+    /** A button that moves within the app; it stays enabled during a capture or Desktop session. */
+    private fun place(parent: LinearLayout, title: String, destination: Destination, module: AnalyzeModule? = null): Button =
+        Button(context).apply {
+            text = title; styleFieldButton(); gravity = Gravity.CENTER
+            setOnClickListener { onPlace(destination, module) }
+            parent.addView(this, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        }
+
+    private fun detach(view: View) { (view.parent as? android.view.ViewGroup)?.removeView(view) }
+
+    fun showSims(permitted: Boolean, sims: List<HomeSim>) { simsPermitted = permitted; this.sims = sims; renderSims() }
+    fun showNetwork(snapshot: NetworkInventoryFormat.Snapshot?) { networkText = HomeCards.networkLine(snapshot); networkView?.text = networkText }
+    fun showNetworkUnavailable() { networkText = "Android did not report the network state."; networkView?.text = networkText }
+    /** Null means that storage could not be read. */
+    fun showSurveys(surveys: MobileSurveyStore.Listing?, walks: WalkSessionStore.Listing?) {
+        surveyText = if (surveys == null || walks == null) "Saved surveys or walks could not be read." else HomeCards.surveyLine(surveys, walks)
+        surveyView?.text = surveyText
+    }
+    fun showEquipment(desktopConnected: Boolean, usbDevices: Int) { equipment = HomeCards.equipmentLines(desktopConnected, usbDevices); renderEquipment() }
+    /** Null means that the archive could not be read. */
+    fun showArchiveCount(count: Int?) {
+        archiveText = when (count) { null -> "Capture archive could not be read."; 0 -> "Capture archive: empty"; 1 -> "Capture archive: 1 capture"; else -> "Capture archive: $count captures" }
+        archiveView?.text = archiveText
+    }
+
+    private fun renderSims() {
+        simCards.removeAllViews()
+        detach(cellularReadiness)
+        val unavailable = HomeCards.simUnavailable(simsPermitted, sims)
+        HomeCards.simTitles(simsPermitted, sims).forEachIndexed { index, title ->
+            val card = panel(title, if (unavailable == null) "Active subscription reported by the phone" else "Phone capture", "cellular", "#63dbe9", "SIM", simCards)
+            if (index == 0) {
+                unavailable?.let { text(card, it, 13f, "#e0edf5").apply { setPadding(0, dp(8), 0, 0) } }
+                cellularReadiness.apply { textSize = 12f; setTextColor(color("#b9d5d9")); setPadding(0, dp(8), 0, 0) }
+                card.addView(cellularReadiness)
+                place(card, "Open cellular", Destination.ANALYZE, AnalyzeModule.CELLULAR)
+            }
+        }
+    }
+
+    private fun renderEquipment() {
+        val view = equipmentView ?: return
+        view.removeAllViews()
+        equipment.forEach { text(view, it, 13f, "#e0edf5") }
+    }
+
     fun setNavigationEnabled(enabled: Boolean) {
         navigationEnabled = enabled; wifiButton?.isEnabled = enabled; gpsButton?.isEnabled = enabled
         navigationStatus?.visibility = if (enabled) View.GONE else View.VISIBLE
@@ -186,9 +268,24 @@ class LiveDashboard(context: Context, private val onWifi: () -> Unit, private va
     fun showCapture(capture: JSONObject?, plan: JSONObject?) {
         removeAllViews(); wifiButton = null; gpsButton = null; navigationStatus = null; wifiSummary = null; wifiName = null; wifiFrequency = null; wifiValues.clear(); wifiChecked = null
         val model = runCatching { LiveOverviewModel.build(capture, plan) }.getOrElse { LiveOverviewModel.Overview(null, emptyList(), null) }
-        val overview = panel("Cellular", "Latest saved capture", "cellular", "#63dbe9", "SAVED")
+        addView(simCards, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        renderSims()
+        val wifiAt = childCount
+        val network = panel("Network", "Active connection reported by Android", "network", "#63dbe9", "NETWORK")
+        networkView = text(network, networkText, 13f, "#e0edf5").apply { setPadding(0, dp(8), 0, 0) }
+        place(network, "Open network", Destination.ANALYZE, AnalyzeModule.NETWORK)
+        val surveys = panel("Survey and walks", "Saved on this phone", "survey", "#63dbe9", "SAVED")
+        surveyView = text(surveys, surveyText, 13f, "#e0edf5").apply { setPadding(0, dp(8), 0, 0) }
+        place(surveys, "Open Survey", Destination.SURVEY)
+        val locationAt = childCount
+        val equipmentCard = panel("Equipment", "Desktop connection and USB peripherals", "equipment", "#63dbe9", "USB")
+        equipmentView = LinearLayout(context).apply { orientation = VERTICAL; setPadding(0, dp(8), 0, 0) }
+        equipmentCard.addView(equipmentView)
+        renderEquipment()
+        place(equipmentCard, "Open equipment", Destination.ANALYZE, AnalyzeModule.EQUIPMENT)
+        val overview = panel("Recent captures", "Latest saved capture", "captures", "#63dbe9", "SAVED")
         text(overview, model.receivedUtc?.let { "Received $it · sample ages at receipt" }
-            ?: "No recorded phone capture yet. Select Capture to collect.", 12f, "#a7c0cc").apply { setPadding(0, dp(10), 0, dp(2)) }
+            ?: "No recorded phone capture yet. Capture in Analyze › Cellular.", 12f, "#a7c0cc").apply { setPadding(0, dp(10), 0, dp(2)) }
         if (model.cells.isEmpty()) text(overview, "No registered LTE or NR cells in the latest capture.", 13f)
         for ((index, cell) in model.cells.withIndex()) {
             if (index > 0) overview.addView(View(context).apply { setBackgroundColor(color("#2b424e")) },
@@ -206,7 +303,10 @@ class LiveDashboard(context: Context, private val onWifi: () -> Unit, private va
             if (cell.receivedUtc != null && cell.receivedUtc != model.receivedUtc)
                 text(card, "Received ${cell.receivedUtc}", 11f, "#a8bfcd")
         }
+        archiveView = text(overview, archiveText, 12f, "#a7c0cc").apply { setPadding(0, dp(8), 0, 0) }
+        place(overview, "Open Projects", Destination.PROJECTS)
         val wifi = panel("Wi-Fi", "Current connection", "wifi", "#63dbe9", "CURRENT")
+        removeView(wifi); addView(wifi, wifiAt)
         val wifiCard = details(wifi)
         wifiSummary = text(wifiCard, wifiDetails.status, 15f, "#edf5f8", true)
         wifiName = text(wifiCard, wifiDetails.name, 13f, "#78d8db")
@@ -225,10 +325,11 @@ class LiveDashboard(context: Context, private val onWifi: () -> Unit, private va
         wifiButton = action(wifi, "Open Wi-Fi", onWifi)
 
         val gps = panel("Location", "Latest saved capture and on-demand GPS", "location", "#63dbe9", "GPS")
+        removeView(gps); addView(gps, locationAt + 1)
         text(gps, model.gps ?: "No location in the latest saved capture.", 13f, "#e0edf5").apply {
             setPadding(0, dp(6), 0, dp(4))
         }
-        gps.addView(LiveGpsWorkspace(context))
+        detach(gpsWorkspace); gps.addView(gpsWorkspace)
         gpsButton = action(gps, "Open GPS & map", onGps)
         navigationStatus = text(gps, "Stop the current capture or desktop connection to open these views.", 12f, "#d2bd91").apply {
             visibility = if (navigationEnabled) View.GONE else View.VISIBLE

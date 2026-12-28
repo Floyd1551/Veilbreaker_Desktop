@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.widget.Button
@@ -37,6 +38,45 @@ class NetworkInventoryWorkspace(context: Context) : LinearLayout(context) {
         label(output, "Tap refresh to inspect the networks currently visible to Android.")
     }
 
+
+    companion object {
+        /** Reads one Android network's reported state; unavailable properties stay blank. Makes no request. */
+        fun read(manager: ConnectivityManager, network: Network, active: Network?): NetworkInventoryFormat.Snapshot {
+        val caps = manager.getNetworkCapabilities(network)
+        val link = manager.getLinkProperties(network)
+        val transports = buildList {
+            if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) add("Wi-Fi")
+            if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true) add("Cellular")
+            if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true) add("Ethernet")
+            if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) add("VPN")
+            if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH) == true) add("Bluetooth")
+            if (Build.VERSION.SDK_INT >= 31 && caps?.hasTransport(NetworkCapabilities.TRANSPORT_USB) == true) add("USB")
+        }
+        val privateDns = link?.let {
+            when {
+                !it.isPrivateDnsActive -> "not active"
+                !it.privateDnsServerName.isNullOrBlank() -> "active · ${it.privateDnsServerName}"
+                else -> "active · opportunistic"
+            }
+        }
+        return NetworkInventoryFormat.Snapshot(
+            active = active?.let { it == network }, transports = transports,
+            internet = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+            validated = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+            captivePortal = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL),
+            metered = caps?.let { !it.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) },
+            interfaceName = link?.interfaceName,
+            addresses = link?.linkAddresses?.take(24)?.map { "${it.address.hostAddress}/${it.prefixLength}" }.orEmpty(),
+            dns = link?.dnsServers?.take(12)?.mapNotNull { it.hostAddress }.orEmpty(),
+            routes = link?.routes?.take(24)?.map { route ->
+                val gateway = route.gateway?.hostAddress
+                "${route.destination}" + if (gateway == null || route.gateway?.isAnyLocalAddress == true) " · on-link" else " via $gateway"
+            }.orEmpty(),
+            mtu = link?.mtu, privateDns = privateDns
+        )
+        }
+    }
+
     @Suppress("DEPRECATION")
     private fun refresh() {
         output.removeAllViews()
@@ -53,38 +93,7 @@ class NetworkInventoryWorkspace(context: Context) : LinearLayout(context) {
             for (network in networks.take(24)) {
                 // Each property is queried for the same Android network object. The network may
                 // disappear during this snapshot; unavailable properties remain explicitly blank.
-                val caps = manager.getNetworkCapabilities(network)
-                val link = manager.getLinkProperties(network)
-                val transports = buildList {
-                    if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) add("Wi-Fi")
-                    if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true) add("Cellular")
-                    if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true) add("Ethernet")
-                    if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) add("VPN")
-                    if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH) == true) add("Bluetooth")
-                    if (Build.VERSION.SDK_INT >= 31 && caps?.hasTransport(NetworkCapabilities.TRANSPORT_USB) == true) add("USB")
-                }
-                val privateDns = link?.let {
-                    when {
-                        !it.isPrivateDnsActive -> "not active"
-                        !it.privateDnsServerName.isNullOrBlank() -> "active · ${it.privateDnsServerName}"
-                        else -> "active · opportunistic"
-                    }
-                }
-                val snapshot = NetworkInventoryFormat.Snapshot(
-                    active = active?.let { it == network }, transports = transports,
-                    internet = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
-                    validated = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
-                    captivePortal = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL),
-                    metered = caps?.let { !it.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) },
-                    interfaceName = link?.interfaceName,
-                    addresses = link?.linkAddresses?.take(24)?.map { "${it.address.hostAddress}/${it.prefixLength}" }.orEmpty(),
-                    dns = link?.dnsServers?.take(12)?.mapNotNull { it.hostAddress }.orEmpty(),
-                    routes = link?.routes?.take(24)?.map { route ->
-                        val gateway = route.gateway?.hostAddress
-                        "${route.destination}" + if (gateway == null || route.gateway?.isAnyLocalAddress == true) " · on-link" else " via $gateway"
-                    }.orEmpty(),
-                    mtu = link?.mtu, privateDns = privateDns
-                )
+                val snapshot = read(manager, network, active)
                 label(output, NetworkInventoryFormat.describe(snapshot), 13f).apply {
                     setPadding(dp(10), dp(10), dp(10), dp(10))
                     background = GradientDrawable().apply { setColor(Color.parseColor("#172a3b")); cornerRadius = dp(8).toFloat() }

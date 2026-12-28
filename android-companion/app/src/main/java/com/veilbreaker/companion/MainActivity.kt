@@ -11,6 +11,8 @@ import android.graphics.drawable.GradientDrawable
 import android.text.Editable
 import android.text.TextWatcher
 import android.os.*
+import android.hardware.usb.UsbManager
+import android.net.ConnectivityManager
 import android.telephony.*
 import android.util.AtomicFile
 import android.util.TypedValue
@@ -98,6 +100,22 @@ class MainActivity : Activity() {
             item.contentDescription=navLabels[index].text.toString() + if(selected) ", selected" else ""
         }
         if(page==Destination.SURVEY) surveyWorkspace.refresh()
+        if(page==Destination.HOME) feedHome()
+    }
+
+    /** Home shows stored files and the phone's own reports. It makes no cell-info or network request. */
+    private fun feedHome() {
+        if (!::liveDashboard.isInitialized) return
+        val manager=getSystemService(ConnectivityManager::class.java)
+        runCatching { manager?.activeNetwork?.let { NetworkInventoryWorkspace.read(manager,it,it) } }
+            .onSuccess(liveDashboard::showNetwork).onFailure { liveDashboard.showNetworkUnavailable() }
+        liveDashboard.showSurveys(runCatching { MobileSurveyStore(this).list() }.getOrNull(), runCatching { WalkSessionStore(this).list() }.getOrNull())
+        liveDashboard.showArchiveCount(runCatching { MobileCaptureArchiveStore(this).list().size }.getOrNull())
+        feedEquipment()
+    }
+    private fun feedEquipment() {
+        if (!::liveDashboard.isInitialized) return
+        liveDashboard.showEquipment(connection!=null, runCatching { getSystemService(UsbManager::class.java)?.deviceList?.size ?: 0 }.getOrDefault(0))
     }
 
     private fun showModule(module: AnalyzeModule) {
@@ -231,12 +249,9 @@ class MainActivity : Activity() {
             }
         }
         val live=page(Destination.HOME, "Home", "Your phone, connections and latest field work.")
-        val captureCard=card(live,"Cellular")
-        inputReadiness=text(captureCard,"Checking phone inputs…",12f).apply {
-            setTextColor(Color.parseColor("#b9d5d9"))
-        }
-        button(captureCard,"Open cellular") { showPage(Destination.ANALYZE);showModule(AnalyzeModule.CELLULAR) }
-        liveDashboard=LiveDashboard(this,::openWifi,::openGps);live.addView(liveDashboard)
+        liveDashboard=LiveDashboard(this,::openWifi,::openGps) { destination, module -> showPage(destination);module?.let(::showModule) }
+        live.addView(liveDashboard)
+        inputReadiness=liveDashboard.cellularReadiness.apply { text="Checking phone inputs…" }
 
 
         val diagnose=page(Destination.ANALYZE, "Analyze", "Measure and test cellular, Wi-Fi, network and equipment.",false)
@@ -441,9 +456,11 @@ class MainActivity : Activity() {
         subscriptions.adapter=FieldSpinnerAdapter(this,listOf("Choose a SIM")+choices.map { "SIM ${it.simSlotIndex+1} · ${it.displayName}" })
         subscriptions.setSelection(SimSelection.spinnerPosition(choices.map { it.subscriptionId },selectedId))
         subscriptions.isEnabled=cellularChoice.isChecked
+        if (::liveDashboard.isInitialized) liveDashboard.showSims(allowedPhone(), choices.map { HomeSim(it.simSlotIndex, it.displayName?.toString().orEmpty().ifBlank { "Name not exposed" }) })
         updateCaptureReadiness()
         syncExternalActions()
     }
+    private fun allowedPhone()=checkSelfPermission(Manifest.permission.READ_PHONE_STATE)==PackageManager.PERMISSION_GRANTED
     private fun readinessInputs()=ReadinessInputs(desktopActive=connection!=null, capturing=pending, cellular=cellularChoice.isChecked,
         location=locationChoice.isChecked, permitted=allowed(), simChosen=choices.getOrNull(subscriptions.selectedItemPosition-1)!=null)
     private fun updateCaptureReadiness() {
@@ -601,6 +618,7 @@ class MainActivity : Activity() {
         val conn=UsbConnection({SystemClock.elapsedRealtime()},cellularChoice.isChecked,locationChoice.isChecked,{session->takeSnapshot(session)},{save(it);showCapture()},
             { generation++;pending=false;location.start(locationChoice.isChecked) },{ generation++;pending=false;location.stop() })
         connection=conn
+        feedEquipment()
         stopUsbButton.isEnabled=true;connectButton.isEnabled=false
         val pairing=UsbPairing({SystemClock.elapsedRealtime()},conn.token)
         try {
@@ -632,9 +650,9 @@ class MainActivity : Activity() {
             fun tick() { if(connection!==conn) return;conn.expire();handler.postDelayed({tick()},1000) };tick()
         } catch(_:Exception) { stopUsb();usbStatus.text="USB endpoint unavailable. Stop another companion and retry." }
     }
-    private fun stopUsb() { endpoint?.close();endpoint=null;connection?.revoke();connection=null;if(::stopUsbButton.isInitialized) { stopUsbButton.isEnabled=false;connectButton.isEnabled=true };location.stop();usbStatus.text="Disconnected · reconnect for another survey.";window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    private fun stopUsb() { endpoint?.close();endpoint=null;connection?.revoke();connection=null;feedEquipment();if(::stopUsbButton.isInitialized) { stopUsbButton.isEnabled=false;connectButton.isEnabled=true };location.stop();usbStatus.text="Disconnected · reconnect for another survey.";window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     // Permissions may be granted in Settings or another screen; re-read them when the user comes back.
-    override fun onStart() { super.onStart();if(::subscriptions.isInitialized) refresh() }
+    override fun onStart() { super.onStart();if(::subscriptions.isInitialized) refresh();if(currentPage==Destination.HOME) feedHome() }
     override fun onStop() { liveCellWorkspace.stop();networkTestWorkspace.cancel();stopUsb();cancelPending();super.onStop() }
     @Deprecated("Platform result keeps companion dependency-light")
     override fun onActivityResult(request:Int,result:Int,data:Intent?) {

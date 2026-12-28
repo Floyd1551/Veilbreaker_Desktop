@@ -1,5 +1,10 @@
 package com.veilbreaker.companion.screens
 
+import com.veilbreaker.companion.WalkSessionStore
+import com.veilbreaker.companion.MobileSurveyStore
+import com.veilbreaker.companion.HomeSim
+import com.veilbreaker.companion.LiveGpsWorkspace
+import com.veilbreaker.companion.LiveDashboard
 import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
@@ -27,6 +32,7 @@ import com.veilbreaker.companion.Destination
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -364,6 +370,51 @@ class ScreenStateTest {
         val items = barItems(launch(Destination.HOME))
         assertEquals(5, items.size)
         assertEquals(1, items.map { IntArray(2).also(it::getLocationOnScreen)[1] }.distinct().size)
+    }
+
+    private fun dashboard(activity: Activity) = allViews(root(activity)).filterIsInstance<LiveDashboard>().single()
+    private fun homeHeadings(activity: Activity) =
+        allViews(dashboard(activity)).filterIsInstance<TextView>().filter { it.isAccessibilityHeading && it.isShown }.map { it.text.toString() }
+    private fun selectedModule(activity: Activity) =
+        allViews(root(activity)).filterIsInstance<TextView>().single { it.isShown && it.contentDescription?.endsWith("module, selected") == true }.text.toString()
+
+    @Test fun homeCardsInFixedOrder() {
+        assertEquals(listOf("Cellular", "Wi-Fi", "Network", "Survey and walks", "Location", "Equipment", "Recent captures"),
+            homeHeadings(launch(Destination.HOME)))
+        val texts = visibleTexts(launch(Destination.HOME))
+        assertTrue(texts.toString(), "No recorded phone capture yet. Capture in Analyze › Cellular." in texts)
+        assertTrue(texts.toString(), "No survey open. No walk sessions saved." in texts)
+        assertTrue(texts.toString(), "Desktop: not connected" in texts && "USB: no devices attached" in texts)
+    }
+
+    @Test fun eachHomeCardOpensItsPlace() {
+        val places = listOf("Open cellular" to "Cellular", "Open network" to "Network", "Open equipment" to "Equipment")
+        for ((label, module) in places) {
+            val activity = launch(Destination.HOME)
+            button(activity, label).performClick(); ScreenCapture.settle(activity)
+            assertTrue(label, barItems(activity).any { it.contentDescription == "Analyze, selected" })
+            assertEquals(label, module, selectedModule(activity))
+        }
+        for ((label, destination) in listOf("Open Survey" to "Survey", "Open Projects" to "Projects")) {
+            val activity = launch(Destination.HOME)
+            button(activity, label).performClick(); ScreenCapture.settle(activity)
+            assertTrue(label, barItems(activity).any { it.contentDescription == "$destination, selected" })
+        }
+    }
+
+    @Test fun homeUpdatesKeepLocationReading() {
+        val activity = launch(Destination.HOME)
+        val home = dashboard(activity)
+        val gps = allViews(home).filterIsInstance<LiveGpsWorkspace>().single()
+        home.showSims(true, listOf(HomeSim(0, "Carrier A")))
+        home.showEquipment(true, 1)
+        home.showSurveys(MobileSurveyStore.Listing(emptyList(), 0), WalkSessionStore.Listing(emptyList(), 0))
+        home.showNetwork(null)
+        button(activity, "Open network").performClick(); ScreenCapture.settle(activity)
+        barItems(activity)[Destination.HOME.ordinal].performClick(); ScreenCapture.settle(activity)
+        assertSame(gps, allViews(home).filterIsInstance<LiveGpsWorkspace>().single())
+        assertEquals("SIM 1 · Carrier A", homeHeadings(activity).first())
+        assertTrue(visibleTexts(activity).toString(), "Desktop: not connected" in visibleTexts(activity))
     }
 
     @Test fun analyzeHasFourModules() {
