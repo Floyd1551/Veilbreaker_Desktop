@@ -6,6 +6,7 @@ import com.veilbreaker.companion.MobileProjectStore
 import com.veilbreaker.companion.MobileCaptureArchiveStore
 import com.veilbreaker.companion.ProjectBundleSources
 import com.veilbreaker.companion.ProjectBundle
+import com.veilbreaker.companion.ProjectsWorkspace
 import android.content.Intent
 import android.net.Uri
 import java.io.File
@@ -786,6 +787,30 @@ class ScreenStateTest {
         assertEquals("project", contents.scope); assertEquals(3, contents.items.size)
         assertEquals("Site A", contents.projects.single().getString("name"))
         assertTrue(visibleTexts(activity).toString(), "Exported Site A: 3 items." in visibleTexts(activity))
+    }
+
+    @Test fun exportSurvivesRecreationWhilePickerIsOpen() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup(state(Destination.PROJECTS, AnalyzeModule.CELLULAR))
+        ScreenCapture.settle(controller.get())
+        shownButton(controller.get(), "Export everything").performClick(); ScreenCapture.settle(controller.get())
+        assertTrue("no picker was opened", shadowOf(controller.get()).nextStartedActivityForResult != null)
+        controller.recreate()
+        val fresh = controller.get(); ScreenCapture.settle(fresh)
+        val out = bundleFile("after-rotation.zip").also { it.writeBytes(ByteArray(0)) }
+        shadowOf(fresh).callOnActivityResult(ProjectsWorkspace.EXPORT_REQUEST, Activity.RESULT_OK, Intent().setData(Uri.fromFile(out)))
+        ScreenCapture.settle(fresh)
+        assertEquals("everything", out.inputStream().use { ProjectBundle.read(it) }.scope)
+        assertTrue(visibleTexts(fresh).toString(), "Exported everything: 0 items and 0 projects." in visibleTexts(fresh))
+    }
+
+    @Test fun pickerAnswerWithNoWaitingExportSaysFileIsEmpty() {
+        val activity = launch(Destination.PROJECTS)
+        val out = bundleFile("stray.zip").also { it.writeBytes(ByteArray(0)) }
+        shadowOf(activity).callOnActivityResult(ProjectsWorkspace.EXPORT_REQUEST, Activity.RESULT_OK, Intent().setData(Uri.fromFile(out)))
+        ScreenCapture.settle(activity)
+        assertEquals(0L, out.length())
+        assertTrue(visibleTexts(activity).toString(),
+            "No export was waiting for the chosen file, so it was left empty. Choose Export again." in visibleTexts(activity))
     }
 
     @Test fun exportEverythingTitle() {

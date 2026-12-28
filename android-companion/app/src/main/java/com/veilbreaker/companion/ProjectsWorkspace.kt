@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -80,6 +81,14 @@ class ProjectsWorkspace(
 
     /** Called with the result of a [change]; the caller then reads a new [Snapshot]. */
     fun finish(message: String) { busyMessage = null; status = message; render() }
+
+    /** Keeps the export target while the file picker is open, so a rotation or process restart does not lose it. */
+    fun saveState(out: Bundle) { pendingExport?.let { out.putString(STATE_PENDING_EXPORT, it) } }
+
+    fun restoreState(state: Bundle?) {
+        pendingExport = state?.getString(STATE_PENDING_EXPORT) ?: return
+        status = "Choose where to save the bundle."; render()
+    }
 
     private fun text(parent: LinearLayout, value: String, size: Float = 13f, bold: Boolean = false) = TextView(context).apply {
         text = value; textSize = size; setTextColor(Color.parseColor(if (bold) "#edf5f8" else "#b4c8d1"))
@@ -188,7 +197,8 @@ class ProjectsWorkspace(
         when (request) {
             EXPORT_REQUEST -> {
                 val target = pendingExport; pendingExport = null
-                if (result != Activity.RESULT_OK || uri == null || target == null) { status = "Export cancelled. Nothing was written."; render(); return true }
+                if (result != Activity.RESULT_OK || uri == null) { status = "Export cancelled. Nothing was written."; render(); return true }
+                if (target == null) { status = "No export was waiting for the chosen file, so it was left empty. Choose Export again."; render(); return true }
                 store("Writing the bundle…") { export(target, uri) }
             }
             RESTORE_REQUEST -> {
@@ -373,6 +383,7 @@ class ProjectsWorkspace(
     }
 
     companion object {
+        private const val STATE_PENDING_EXPORT = "projects_pending_export"
         const val EXPORT_REQUEST = 80
         const val RESTORE_REQUEST = 81
         internal fun key(kind: String, id: String) = "$kind/$id"

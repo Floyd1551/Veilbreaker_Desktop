@@ -101,6 +101,19 @@ class MobileProjectTest {
         bad { MobileProject.operatorLocation(Double.NaN, 0.0, now) }
     }
 
+    @Test fun recordFieldsAreExactlyTheFormatsAndStrings() {
+        val project = MobileProject.withItem(MobileProject.create("Site", now), "survey", java.util.UUID.randomUUID().toString(), "a".repeat(64), later)
+        MobileProject.validate(JSONObject(project.toString()))
+        bad { MobileProject.validate(JSONObject(project.toString()).apply { remove("site_name") }) }
+        bad { MobileProject.validate(JSONObject(project.toString()).apply { remove("location") }) }
+        bad { MobileProject.validate(JSONObject(project.toString()).put("colour", "red")) }
+        bad { MobileProject.validate(JSONObject(project.toString()).put("name", 123)) }
+        bad { MobileProject.validate(JSONObject(project.toString()).put("site_name", 5)) }
+        bad { MobileProject.validate(JSONObject(project.toString()).put("project_id", JSONObject.NULL)) }
+        bad { MobileProject.validate(JSONObject(project.toString()).apply { getJSONArray("items").getJSONObject(0).put("sha256_when_added", 7) }) }
+        bad { MobileProject.validate(JSONObject(project.toString()).apply { getJSONArray("items").getJSONObject(0).put("kind", 1) }) }
+    }
+
     @Test fun rejectsUnknownSchema() {
         bad { MobileProject.validate(MobileProject.create("Site", now).put("schema_version", 2)) }
         bad { MobileProject.validate(MobileProject.create("Site", now).put("format", "other")) }

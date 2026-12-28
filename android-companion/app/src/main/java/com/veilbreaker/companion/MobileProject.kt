@@ -9,6 +9,8 @@ import java.util.UUID
 /** A site grouping that references captures, surveys and walks by id; it never holds or changes them. */
 object MobileProject {
     const val FORMAT = "veilbreaker.mobile.project"
+    private val RECORD_KEYS = setOf("format", "schema_version", "project_id", "name", "site_name", "location", "notes",
+        "created_utc", "updated_utc", "items")
     const val MAX_ITEMS = 200
     const val MAX_BYTES = 1048576
     val KINDS = listOf("capture", "survey", "walk")
@@ -85,9 +87,11 @@ object MobileProject {
     }
 
     fun validate(project: JSONObject): JSONObject {
-        require(project.optString("format") == FORMAT && project.opt("schema_version") == 1) { "Unsupported project record." }
-        require(uuid(project.optString("project_id"))) { "Invalid project ID." }
-        require(project.optString("name") == label(project.optString("name"), "Project name")) { "Invalid project name." }
+        require(project.opt("format") == FORMAT && project.opt("schema_version") == 1) { "Unsupported project record." }
+        require(project.keys().asSequence().toSet() == RECORD_KEYS) { "Invalid project record fields." }
+        require(uuid(project.opt("project_id") as? String ?: "")) { "Invalid project ID." }
+        val name = project.opt("name") as? String ?: throw IllegalArgumentException("Invalid project name.")
+        require(name == label(name, "Project name")) { "Invalid project name." }
         if (!project.isNull("site_name")) {
             val site = project.opt("site_name") as? String ?: throw IllegalArgumentException("Invalid site name.")
             require(site == label(site, "Site name")) { "Invalid site name." }
@@ -100,8 +104,8 @@ object MobileProject {
         val seen = HashSet<String>()
         for (index in 0 until items.length()) {
             val item = items.optJSONObject(index) ?: throw IllegalArgumentException("Invalid project item.")
-            val kind = item.optString("kind"); val id = item.optString("id")
-            require(item.length() == 4 && validId(kind, id) && hexPattern.matches(item.optString("sha256_when_added"))) { "Invalid project item." }
+            val kind = item.opt("kind") as? String; val id = item.opt("id") as? String; val sha = item.opt("sha256_when_added") as? String
+            require(item.length() == 4 && kind != null && id != null && sha != null && validId(kind, id) && hexPattern.matches(sha)) { "Invalid project item." }
             timestamp(item.opt("added_utc"))
             require(seen.add("$kind/$id")) { "Duplicate item in project." }
         }

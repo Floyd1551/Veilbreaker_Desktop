@@ -225,6 +225,7 @@ class MainActivity : Activity() {
         outState.putBoolean("location_input",locationChoice.isChecked)
         if (::captureDocumentExport.isInitialized) captureDocumentExport.saveState(outState)
         if (::surveyWorkspace.isInitialized) outState.putBundle("survey_workspace", surveyWorkspace.saveState())
+        if (::projectsWorkspace.isInitialized) projectsWorkspace.saveState(outState)
         choices.getOrNull(subscriptions.selectedItemPosition-1)?.subscriptionId?.let { outState.putInt("selected_subscription_id",it) }
         super.onSaveInstanceState(outState)
     }
@@ -385,6 +386,7 @@ class MainActivity : Activity() {
                 ({ projectsWorkspace.finish(message);captureArchive.refresh();reloadProjects() })
             }
         }
+        projectsWorkspace.restoreState(state)
         card(reports,"Projects").addView(projectsWorkspace)
         val local=card(reports,"Latest capture")
         reportSummary=text(local,"No saved capture.")
