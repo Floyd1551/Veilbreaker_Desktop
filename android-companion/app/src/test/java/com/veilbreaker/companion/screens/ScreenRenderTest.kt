@@ -82,7 +82,7 @@ class ScreenRenderTest {
             "North roof access by ladder.", MobileProject.operatorLocation(45.0, -93.25, now), now),
             "survey", "11111111-1111-4111-8111-111111111111", "0".repeat(64), now)
         MobileProjectStore(RuntimeEnvironment.getApplication()).save(project)
-        for (scale in listOf(1.0f, 2.0f)) for (opened in listOf(false, true)) {
+        for (scale in scales) for (opened in listOf(false, true)) {
             RuntimeEnvironment.setFontScale(scale)
             val state = Bundle().apply { putString("destination", Destination.PROJECTS.name) }
             val controller = Robolectric.buildActivity(MainActivity::class.java).setup(state)
@@ -94,6 +94,52 @@ class ScreenRenderTest {
             render(controller, "main-projects-one${if (opened) "-open" else ""}-fs${(scale * 100).toInt()}", findings)
         }
         ScreenCapture.writeFindings("projects", findings)
+        assertTouchableAndNamed(findings)
+    }
+
+    private fun allViews(v: android.view.View): List<android.view.View> = listOf(v) + if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { allViews(v.getChildAt(it)) } else emptyList()
+    private fun shownButton(activity: Activity, text: String) = allViews(activity.window.decorView).filterIsInstance<Button>().single { it.isShown && it.text == text }
+
+    /** The New project editor, with every location choice, at each font size: targets, names and no clipping. */
+    @Test fun projectEditorRenders() {
+        val findings = mutableListOf<LayoutFinding>()
+        for (scale in scales) {
+            RuntimeEnvironment.setFontScale(scale)
+            val state = Bundle().apply { putString("destination", Destination.PROJECTS.name) }
+            val controller = Robolectric.buildActivity(MainActivity::class.java).setup(state)
+            val activity = controller.get(); ScreenCapture.settle(activity)
+            shownButton(activity, "New project").performClick(); ShadowLooper.idleMainLooper()
+            val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+            assertTrue("editor did not open", dialog != null && dialog.isShowing)
+            val name = "main-projects-editor-fs${(scale * 100).toInt()}"
+            // Choosing typed coordinates shows the latitude and longitude fields, so they are checked too.
+            allViews(dialog.window!!.decorView).filterIsInstance<android.widget.RadioButton>().single { it.text == "Enter latitude and longitude" }.performClick()
+            ShadowLooper.idleMainLooper()
+            assertTrue(allViews(dialog.window!!.decorView).filterIsInstance<android.widget.EditText>().any { it.isShown && it.hint == "Latitude" })
+            findings += LayoutChecker.check(name, dialog.window!!.decorView)
+            dialog.dismiss()
+            controller.pause().stop().destroy(); ShadowLooper.idleMainLooper()
+        }
+        ScreenCapture.writeFindings("projects-editor", findings)
+        assertTouchableAndNamed(findings)
+    }
+
+    /** A long result (a restore that kept and left out items) wraps instead of being cut off, at each font size. */
+    @Test fun projectResultTextRenders() {
+        val findings = mutableListOf<LayoutFinding>()
+        val long = "Restored 3 items and 1 project. Kept on this phone because they differ: capture 11111111-1111-4111-8111-111111111111, " +
+            "survey 22222222-2222-4222-8222-222222222222. Left out: walks (could not be read), projects (could not be read).\nSaved projects could not be read."
+        for (scale in scales) {
+            RuntimeEnvironment.setFontScale(scale)
+            val state = Bundle().apply { putString("destination", Destination.PROJECTS.name) }
+            val controller = Robolectric.buildActivity(MainActivity::class.java).setup(state)
+            val activity = controller.get(); ScreenCapture.settle(activity)
+            allViews(activity.window.decorView).filterIsInstance<com.veilbreaker.companion.ProjectsWorkspace>().single().finish(long)
+            ScreenCapture.settle(activity)
+            assertTrue(allViews(activity.window.decorView).filterIsInstance<TextView>().any { it.isShown && it.text.toString() == long })
+            render(controller, "main-projects-result-fs${(scale * 100).toInt()}", findings)
+        }
+        ScreenCapture.writeFindings("projects-result", findings)
         assertTouchableAndNamed(findings)
     }
 

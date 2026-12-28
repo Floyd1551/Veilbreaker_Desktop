@@ -45,6 +45,17 @@ class FieldStyleTest {
         return view.measuredHeight
     }
 
+    /** A single-line or number input type set after the style replaces TextView's line minimum; the 48 dp minimum must survive it. */
+    @Test fun inputKeepsTouchHeightAfterInputTypeChanges() {
+        for (type in listOf(android.text.InputType.TYPE_CLASS_NUMBER, android.text.InputType.TYPE_CLASS_TEXT)) {
+            val input = EditText(activity).apply { styleFieldInput(); inputType = type; setSingleLine(true) }
+            val box = LinearLayout(activity).apply { addView(input) }
+            activity.setContentView(box); ShadowLooper.idleMainLooper()
+            input.measure(View.MeasureSpec.makeMeasureSpec(dp(300), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            assertTrue("height ${input.measuredHeight} < ${dp(48)}", input.measuredHeight >= dp(48))
+        }
+    }
+
     @Test fun checkBoxIsAtLeast48dp() {
         val box = CheckBox(activity).apply { text = "Cellular measurements"; styleFieldCheckBox() }
         assertTrue(measuredHeight(box) >= dp(48))

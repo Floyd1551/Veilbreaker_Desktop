@@ -49,6 +49,8 @@ internal fun CheckBox.styleFieldCheckBox() {
 /** Text fields meet the 48 dp touch minimum; hints are muted so they never read as entered values. */
 internal fun EditText.styleFieldInput() {
     minHeight = dp(48)
+    // The view minimum too: a later single-line or number input type resets TextView's own minimum to one line.
+    minimumHeight = dp(48)
     textSize = 14f
     setTextColor(Color.parseColor("#edf5f8"))
     setHintTextColor(Color.parseColor("#6f8591"))
