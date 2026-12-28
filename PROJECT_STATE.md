@@ -1,13 +1,13 @@
 # Veilbreaker: verified project state
 
-Snapshot: **2026-12-27 (UTC)**, release 1.0.0. It describes this revision, not a live status. [FEATURE_MATRIX.md](FEATURE_MATRIX.md) has capability detail.
+Snapshot: **2026-12-28 (UTC)**, Desktop 1.1.0 and Mobile 1.0.0 (not yet tagged). It describes this revision, not a live status. [FEATURE_MATRIX.md](FEATURE_MATRIX.md) has capability detail.
 
 ## Revision
 
 | Item | State |
 | --- | --- |
 | Repository | `https://github.com/Floyd1551/Veilbreaker_Desktop`, private |
-| `main` | Release 1.0.0, tag `v1.0.0` |
+| `main` | Desktop 1.1.0 and Mobile 1.0.0, untagged; the last tag is `v1.0.0` |
 | Release record | Each build's `build-manifest.json` records the source commit and whether the checkout was clean |
 
 Use `git log` for the exact head; this file is not updated on every commit.
@@ -16,8 +16,8 @@ Use `git log` for the exact head; this file is not updated on every commit.
 
 | Item | Version |
 | --- | --- |
-| Desktop and CLI source | **1.0.0** in `pyproject.toml` and `src/veilbreaker/__init__.py`, tag `v1.0.0` |
-| Veilbreaker Mobile source | **0.8.40-dev**, version code 49, application ID `com.veilbreaker.companion`: calculators, private networks, branding and notices |
+| Desktop and CLI source | **1.1.0** in `pyproject.toml` and `src/veilbreaker/__init__.py`; 1.0.0 is tag `v1.0.0` |
+| Veilbreaker Mobile source | **1.0.0**, version code 100, application ID `com.veilbreaker.companion`: Home, Analyze, Survey, Tools and Projects, project bundles, release signing from a key kept off the repository |
 | Installed Desktop on the development PC | **1.0.0**, built from `e5944e0` with the map, MCC 310–314 cell reference and FCC snapshot, installed over 0.77.0rc1 on 2026-12-27 with history and offline data kept |
 
 ## Repository structure

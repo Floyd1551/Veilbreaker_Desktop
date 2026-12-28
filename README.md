@@ -1,6 +1,6 @@
 # Veilbreaker Desktop + CLI
 
-An explainable field diagnostic workstation for Windows and Linux. It covers network, cellular, Wi-Fi, RF, satellite and infrastructure work: it collects evidence, ranks possible causes, explains them, and keeps the raw data that supports them. Current version: **1.0.0**.
+An explainable field diagnostic workstation for Windows and Linux. It covers network, cellular, Wi-Fi, RF, satellite and infrastructure work: it collects evidence, ranks possible causes, explains them, and keeps the raw data that supports them. Current version: **1.1.0**.
 
 Veilbreaker keeps track of where each value comes from: measured, calculated, estimated, inferred, entered by the operator, or unknown. Missing values stay unknown and are never shown as zero. Hypothesis scores rank evidence; they are not probabilities. Every hardware path is receive-only or read-only, and no active test runs unless you ask for it.
 
@@ -20,7 +20,7 @@ The [field workflows](docs/field-workflows.md) guide walks through a whole job. 
 
 ## Install on Windows
 
-1. Run `Veilbreaker-1.0.0-Setup-x64.exe`. It installs for your account only, in `%LOCALAPPDATA%\Programs\Veilbreaker`, and does not need administrator rights or Python.
+1. Run `Veilbreaker-1.1.0-Setup-x64.exe`. It installs for your account only, in `%LOCALAPPDATA%\Programs\Veilbreaker`, and does not need administrator rights or Python.
 2. The installer is not code-signed, so Windows 11 SmartScreen may show "Windows protected your PC". Check that the file's SHA-256 matches the published `.sha256` file, then choose **More info** and **Run anyway**.
 3. Setup adds a Start menu shortcut and, if you choose, a desktop shortcut. It does not change your PATH. The CLI is `%LOCALAPPDATA%\Programs\Veilbreaker\veilbreaker.exe`.
 
@@ -32,8 +32,8 @@ To run without installing, use the portable ZIP: it holds `VeilbreakerDesktop.ex
 
 Builds target Ubuntu 24.04 x64. Other distributions, older glibc versions and ARM need their own native build.
 
-- **Debian package (system-wide):** run `sudo apt install ./Veilbreaker-1.0.0-amd64.deb`, then start Veilbreaker from the applications menu or with `veilbreaker-desktop`. To remove it, run `sudo apt remove veilbreaker-desktop`.
-- **Per-user archive:** extract `Veilbreaker-1.0.0-linux-x86_64.tar.gz` and run `sh Veilbreaker/installer/install-linux.sh`. To remove it, run `sh "${XDG_DATA_HOME:-$HOME/.local/share}/veilbreaker-app/installer/uninstall-linux.sh"`.
+- **Debian package (system-wide):** run `sudo apt install ./Veilbreaker-1.1.0-amd64.deb`, then start Veilbreaker from the applications menu or with `veilbreaker-desktop`. To remove it, run `sudo apt remove veilbreaker-desktop`.
+- **Per-user archive:** extract `Veilbreaker-1.1.0-linux-x86_64.tar.gz` and run `sh Veilbreaker/installer/install-linux.sh`. To remove it, run `sh "${XDG_DATA_HOME:-$HOME/.local/share}/veilbreaker-app/installer/uninstall-linux.sh"`.
 
 Neither uninstall deletes your diagnostic data. The desktop needs X11 or Wayland and the system Qt graphics libraries; `ip`, `ping` and optionally `iw` supply network measurements.
 
@@ -115,7 +115,7 @@ Passing tests and CI runs are not hardware validation. No receiver, modem, Starl
 - Frozen builds use a separately installed `grpcurl` for Starlink. External utilities and device drivers are not bundled.
 - Physical Linux desktops and Wayland have not been qualified.
 
-Release history is in the [changelog](docs/history/CHANGELOG.md); the draft [1.0.0 release notes](docs/release-notes-1.0.0.md) summarise this release.
+Release history is in the [changelog](docs/history/CHANGELOG.md); the [1.1.0 release notes](docs/release-notes-1.1.0.md) summarise this release, and the [1.0.0 notes](docs/release-notes-1.0.0.md) the first full release.
 
 ## Licence
 

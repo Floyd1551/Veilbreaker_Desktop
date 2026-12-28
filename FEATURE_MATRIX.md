@@ -1,6 +1,6 @@
 # Veilbreaker feature matrix
 
-First audited on December 20, 2026 and kept current as features landed; counts in the tools table are from 2026-12-26. Desktop **1.0.0**, Mobile source **0.8.40-dev**. This is an inventory of the source, with separately identified qualification evidence. The repository state and verification results are in [PROJECT_STATE.md](PROJECT_STATE.md).
+First audited on December 20, 2026 and kept current as features landed; counts in the tools table are from 2026-12-26. Desktop **1.1.0**, Mobile source **1.0.0**. This is an inventory of the source, with separately identified qualification evidence. The repository state and verification results are in [PROJECT_STATE.md](PROJECT_STATE.md).
 
 ## How to read this inventory
 
@@ -135,7 +135,7 @@ Sources: [combined tool catalog](src/veilbreaker/field_tools.py), [RF calculator
 
 ## Unified Android Mobile/Companion
 
-The unified Android application is Kotlin with Android Views. Its package identity remains `com.veilbreaker.companion`. The source is **0.8.40-dev**, version code **49**, minimum Android API **29**. Current source enables generated `BuildConfig.VERSION_NAME` for the capture envelope. The existing 0.8.39 development APK predates that correction and emits the earlier hardcoded `0.8.30-dev` capture version. Desktop supports the audited shared-receipt capture labels `0.8.25-dev`, `0.8.30-dev`, `0.8.39-dev` and `0.8.40-dev`; other labels remain unsupported for that association. See [Mobile build](android-companion/app/build.gradle.kts), [capture source](android-companion/app/src/main/java/com/veilbreaker/companion/MainActivity.kt), [Desktop contract](src/veilbreaker/mobile_survey_metrics.py) and [compatibility guide](docs/field-areas.md).
+The unified Android application is Kotlin with Android Views. Its package identity remains `com.veilbreaker.companion`. The source is **1.0.0**, version code **100**, minimum Android API **29**. Current source enables generated `BuildConfig.VERSION_NAME` for the capture envelope. The existing 0.8.39 development APK predates that correction and emits the earlier hardcoded `0.8.30-dev` capture version. Desktop supports the audited shared-receipt capture labels `0.8.25-dev`, `0.8.30-dev`, `0.8.39-dev`, `0.8.40-dev` and `1.0.0`; other labels remain unsupported for that association. See [Mobile build](android-companion/app/build.gradle.kts), [capture source](android-companion/app/src/main/java/com/veilbreaker/companion/MainActivity.kt), [Desktop contract](src/veilbreaker/mobile_survey_metrics.py) and [compatibility guide](docs/field-areas.md).
 
 | Feature | Actual current implementation and limits | Source and relevant regression coverage |
 | --- | --- | --- |

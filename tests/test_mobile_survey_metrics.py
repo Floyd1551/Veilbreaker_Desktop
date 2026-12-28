@@ -37,6 +37,19 @@ class MobileSurveyMetricsTests(unittest.TestCase):
                 self.assertEqual(context['observation_id'], 'snapshot-1')
                 self.assertEqual(capture, before)
 
+    def test_shared_receipt_versions_include_release(self):
+        """Mobile 1.0.0 keeps 0.8.40-dev's takeSnapshot timing; similar-looking versions do not inherit it."""
+        for version, accepted in (('1.0.0', True), ('1.0.0-dev', False), ('1.0.1', False)):
+            with self.subTest(version=version):
+                capture = copy.deepcopy(self.capture)
+                capture['device']['companion_version'] = version
+                result = aligned_mobile_metrics(capture)
+                if accepted:
+                    self.assertEqual(result['snapshot-1']['metrics']['phone_lte_rsrp'], -95)
+                    self.assertEqual(result['snapshot-1']['context']['phone_lte_rsrp']['companion_version'], version)
+                else:
+                    self.assertEqual(result, {})
+
     def test_rejects_stale_ambiguous_and_unknown_evidence(self):
         for case in ('old_modem', 'unknown_age', 'offset', 'mock', 'unknown_mock', 'external_location', 'poor_accuracy', 'multiple', 'neighbor', 'unknown_role', 'unverified_version'):
             capture = copy.deepcopy(self.capture)

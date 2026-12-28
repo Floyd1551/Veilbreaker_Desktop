@@ -7,6 +7,7 @@ The README carried these notes from 0.10 to 0.29 until the 1.0 review moved them
 - [0.19.0rc1](RELEASE_NOTES_0.19.0rc1.md)
 - [0.35.0rc1](release-0.35.0rc1.md), [0.35.0rc2](release-0.35.0rc2.md), [0.36.0rc1](release-0.36.0rc1.md), [0.37.0rc1](release-0.37.0rc1.md), [0.38.0rc1](release-0.38.0rc1.md), [0.39.0rc1](release-0.39.0rc1.md), [0.40.0rc1](release-0.40.0rc1.md), [0.41.0rc1](release-0.41.0rc1.md), [0.43.0rc1](release-0.43.0rc1.md)
 - 0.44 to 0.77: no separate notes; see the coordination log. The [1.0.0 notes](../release-notes-1.0.0.md) summarise the release.
+- [1.1.0](../release-notes-1.1.0.md): Mobile projects library; accepts Mobile 1.0.0 captures.
 
 Other history in this folder: the [verification log](VERIFICATION.md) from 0.10, the [recovered inventory](PROJECT_INVENTORY.md), the [reconstruction note](PROJECT_RECONSTRUCTION.md), the [October roadmap](ROADMAP.md), the [GUI polish audit](GUI_POLISH_AUDIT.md), the [mapping queue](MAPPING_QUEUE.md), the [cell and terrain execution record](cell-terrain-execution.md) and the [phone location progress note](phone-location-progress.md).
 

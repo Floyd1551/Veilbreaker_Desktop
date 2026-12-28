@@ -13,8 +13,11 @@ from .location_report import qualify_location
 # 0.8.30-dev envelope version; source now uses its generated package version.
 # 0.8.40-dev (2026-12-26) changed display, lookup and calculators only; its
 # takeSnapshot timing is unchanged from 0.8.39-dev.
+# 1.0.0 (checked 2026-12-28 against 0.8.40-dev): takeSnapshot and save are
+# byte-identical and no class they call changed; only capture-button readiness
+# and display changed. Its timing is that of 0.8.40-dev.
 # Version metadata is self-reported, not proof of collector origin.
-_SHARED_RECEIPT_VERSIONS = frozenset({'0.8.25-dev', '0.8.30-dev', '0.8.39-dev', '0.8.40-dev'})
+_SHARED_RECEIPT_VERSIONS = frozenset({'0.8.25-dev', '0.8.30-dev', '0.8.39-dev', '0.8.40-dev', '1.0.0'})
 _MAX_AGE_MS = 10_000
 _MAX_OFFSET_MS = 2_000
 _SIGNALS = {
